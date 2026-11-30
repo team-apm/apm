@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import React, { type JSX } from 'react';
+import { type JSX } from 'react';
 import { ipcLink } from 'trpc-electron/renderer';
 import { TRPCReact } from '../trpc';
 import About from './About';

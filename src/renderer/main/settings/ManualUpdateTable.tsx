@@ -1,4 +1,4 @@
-import React, { type JSX, useEffect, useSyncExternalStore } from 'react';
+import { type JSX, useEffect, useSyncExternalStore } from 'react';
 import { Button, Spinner } from 'react-bootstrap';
 import { TRPCReact } from '../../trpc';
 import { getInstallationPath } from '../installationPath';

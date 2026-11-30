@@ -1,4 +1,4 @@
-import React, { type JSX, useEffect, useSyncExternalStore } from 'react';
+import { type JSX, useEffect, useSyncExternalStore } from 'react';
 import { ListGroup } from 'react-bootstrap';
 import type { PackageState } from '../../../types/packageState';
 import { TRPCReact } from '../../trpc';

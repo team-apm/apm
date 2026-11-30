@@ -1,6 +1,6 @@
 import type { Core } from 'apm-schema';
 import log from 'electron-log/renderer';
-import React, {
+import {
   type JSX,
   useEffect,
   useRef,

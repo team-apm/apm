@@ -1,5 +1,5 @@
 import log from 'electron-log/renderer';
-import React, { type JSX } from 'react';
+import { type JSX } from 'react';
 import { Button } from 'react-bootstrap';
 import { TRPCReact } from '../../trpc';
 import { getInstallationPath, setInstallationPath } from '../installationPath';
