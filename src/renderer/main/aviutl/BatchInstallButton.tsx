@@ -1,3 +1,4 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { Core } from 'apm-schema';
 import log from 'electron-log/renderer';
 import { type JSX, useEffect, useRef, useState } from 'react';
@@ -5,7 +6,7 @@ import { Button, Spinner } from 'react-bootstrap';
 import { states } from '../../../shared/packageDisplay';
 import { programs } from '../../../shared/programs';
 import type { PackageState } from '../../../types/packageState';
-import { TRPCReact } from '../../trpc';
+import { useTRPC } from '../../trpc';
 import { getInstallationPath } from '../installationPath';
 
 type ButtonPhase =
@@ -27,10 +28,14 @@ function BatchInstallButton(): JSX.Element {
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  const utils = TRPCReact.useUtils();
-  const installProgramMutation = TRPCReact.core.installProgram.useMutation();
-  const installPackageMutation =
-    TRPCReact.packages.installPackage.useMutation();
+  const trpc = useTRPC();
+  const queryClient = useQueryClient();
+  const installProgramMutation = useMutation(
+    trpc.core.installProgram.mutationOptions(),
+  );
+  const installPackageMutation = useMutation(
+    trpc.packages.installPackage.mutationOptions(),
+  );
 
   const finish = (message: string, color: 'success' | 'danger') => {
     clearTimeout(timer.current);
@@ -56,7 +61,9 @@ function BatchInstallButton(): JSX.Element {
 
     try {
       // tRPC の Serialize 型はプロパティを optional 化するため元の型に戻す
-      const coreInfo = (await utils.core.getCoreInfo.fetch()) as Core | null;
+      const coreInfo = (await queryClient.fetchQuery(
+        trpc.core.getCoreInfo.queryOptions(),
+      )) as Core | null;
       if (!coreInfo) throw new Error('The version data do not exist.');
       for (const program of programs) {
         const progInfo = coreInfo[program];
@@ -82,7 +89,11 @@ function BatchInstallButton(): JSX.Element {
       }
 
       const allPackages = (
-        await utils.packages.resolveInstallationStatus.fetch(installationPath)
+        await queryClient.fetchQuery(
+          trpc.packages.resolveInstallationStatus.queryOptions(
+            installationPath,
+          ),
+        )
       ).packages as PackageState[];
       const packagesToInstall = allPackages.filter(
         (p) =>

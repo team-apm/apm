@@ -1,7 +1,8 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import log from 'electron-log/renderer';
 import { type JSX } from 'react';
 import { Button } from 'react-bootstrap';
-import { TRPCReact } from '../../trpc';
+import { useTRPC } from '../../trpc';
 import { getInstallationPath, setInstallationPath } from '../installationPath';
 
 /**
@@ -13,11 +14,15 @@ import { getInstallationPath, setInstallationPath } from '../installationPath';
  * @returns {JSX.Element} The rendered component.
  */
 function SelectInstallationPathButton(): JSX.Element {
-  const utils = TRPCReact.useUtils();
-  const openDirDialogMutation = TRPCReact.openDirDialog.useMutation();
-  const openDialogMutation = TRPCReact.openDialog.useMutation();
-  const changeInstallationPathMutation =
-    TRPCReact.core.changeInstallationPath.useMutation();
+  const trpc = useTRPC();
+  const queryClient = useQueryClient();
+  const openDirDialogMutation = useMutation(
+    trpc.openDirDialog.mutationOptions(),
+  );
+  const openDialogMutation = useMutation(trpc.openDialog.mutationOptions());
+  const changeInstallationPathMutation = useMutation(
+    trpc.core.changeInstallationPath.mutationOptions(),
+  );
 
   const selectInstallationPath = async () => {
     const originalPath = getInstallationPath();
@@ -27,7 +32,11 @@ function SelectInstallationPathButton(): JSX.Element {
       defaultPath: originalPath,
     });
     if (selectedPath.length !== 0 && selectedPath[0] !== originalPath) {
-      if (await utils.core.hasExeditInPluginsFolder.fetch(selectedPath[0])) {
+      if (
+        await queryClient.fetchQuery(
+          trpc.core.hasExeditInPluginsFolder.queryOptions(selectedPath[0]),
+        )
+      ) {
         await openDialogMutation.mutateAsync({
           title: 'エラー',
           message:

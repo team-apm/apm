@@ -1,6 +1,7 @@
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { type JSX, useState } from 'react';
 import { Col, Form, Row } from 'react-bootstrap';
-import { TRPCReact } from '../../trpc';
+import { useTRPC } from '../../trpc';
 
 const ZOOM_OPTIONS = [
   ['50', '50%'],
@@ -27,13 +28,20 @@ const AUTO_UPDATE_OPTIONS = [
  * @returns {JSX.Element} The rendered component.
  */
 function PreferencesSettings() {
-  const { data: storedZoomFactor } =
-    TRPCReact.settings.getZoomFactor.useQuery();
-  const { data: storedAutoUpdate } =
-    TRPCReact.settings.getAutoUpdate.useQuery();
-  const { data: exeVersion } = TRPCReact.isExeVersion.useQuery();
-  const changeZoomFactor = TRPCReact.settings.changeZoomFactor.useMutation();
-  const setAutoUpdate = TRPCReact.settings.setAutoUpdate.useMutation();
+  const trpc = useTRPC();
+  const { data: storedZoomFactor } = useQuery(
+    trpc.settings.getZoomFactor.queryOptions(),
+  );
+  const { data: storedAutoUpdate } = useQuery(
+    trpc.settings.getAutoUpdate.queryOptions(),
+  );
+  const { data: exeVersion } = useQuery(trpc.isExeVersion.queryOptions());
+  const changeZoomFactor = useMutation(
+    trpc.settings.changeZoomFactor.mutationOptions(),
+  );
+  const setAutoUpdate = useMutation(
+    trpc.settings.setAutoUpdate.mutationOptions(),
+  );
 
   const [zoomFactor, setZoomFactor] = useState<string | null>(null);
   const [autoUpdate, setAutoUpdateValue] = useState<string | null>(null);

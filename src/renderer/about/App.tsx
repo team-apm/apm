@@ -1,11 +1,13 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { createTRPCClient } from '@trpc/client';
 import { type JSX } from 'react';
 import { ipcLink } from 'trpc-electron/renderer';
-import { TRPCReact } from '../trpc';
+import type { AppRouter } from '../../main/api';
+import { TRPCProvider } from '../trpc';
 import About from './About';
 
 const queryClient = new QueryClient();
-const trpcClient = TRPCReact.createClient({
+const trpcClient = createTRPCClient<AppRouter>({
   links: [ipcLink()],
 });
 
@@ -15,11 +17,11 @@ const trpcClient = TRPCReact.createClient({
  */
 function App() {
   return (
-    <TRPCReact.Provider client={trpcClient} queryClient={queryClient}>
-      <QueryClientProvider client={queryClient}>
+    <QueryClientProvider client={queryClient}>
+      <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
         <About />
-      </QueryClientProvider>
-    </TRPCReact.Provider>
+      </TRPCProvider>
+    </QueryClientProvider>
   );
 }
 

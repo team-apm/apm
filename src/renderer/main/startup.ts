@@ -1,5 +1,5 @@
 import log from 'electron-log/renderer';
-import type { TRPCReact } from '../trpc';
+import type { useTRPCClient } from '../trpc';
 import { setInstallationPath } from './installationPath';
 
 // 初回起動かどうかのモジュールストア(TutorialAlert が購読する)。
@@ -27,7 +27,7 @@ export function subscribeFirstLaunch(listener: () => void) {
   };
 }
 
-type TrpcClient = ReturnType<(typeof TRPCReact)['useUtils']>['client'];
+type TrpcClient = ReturnType<typeof useTRPCClient>;
 
 /**
  * Initializes the data URL settings (旧 preload の setting.initSettings)。

@@ -1,15 +1,17 @@
+import { useQuery } from '@tanstack/react-query';
 import { type JSX } from 'react';
 import { Col, Container, Image, Row } from 'react-bootstrap';
 import apmLogo from '../../../icon/apm1024.png';
-import { TRPCReact } from '../trpc';
+import { useTRPC } from '../trpc';
 
 /**
  * About component.
  * @returns {JSX.Element} The rendered component.
  */
 function About() {
-  const { data: appVersion } = TRPCReact.getAppVersion.useQuery();
-  const { data: versions } = TRPCReact.getProcessVersions.useQuery();
+  const trpc = useTRPC();
+  const { data: appVersion } = useQuery(trpc.getAppVersion.queryOptions());
+  const { data: versions } = useQuery(trpc.getProcessVersions.queryOptions());
 
   return (
     <Container fluid className="d-flex flex-column py-2 bg-dark text-white">

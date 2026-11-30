@@ -1,10 +1,11 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { Scripts } from 'apm-schema';
 import log from 'electron-log/renderer';
 import { type JSX, useEffect } from 'react';
 import { Button, Spinner } from 'react-bootstrap';
 import { states } from '../../../shared/packageDisplay';
 import type { PackageState } from '../../../types/packageState';
-import { TRPCReact } from '../../trpc';
+import { useTRPC } from '../../trpc';
 import { type ActionPhase, usePhase } from '../usePhase';
 import { runPackagesListCheck } from './packagesListCheck';
 
@@ -92,15 +93,26 @@ function PackageActions({
   const folder = usePhase();
   const share = usePhase();
 
-  const utils = TRPCReact.useUtils();
-  const installPackageMutation =
-    TRPCReact.packages.installPackage.useMutation();
-  const installScriptMutation = TRPCReact.packages.installScript.useMutation();
-  const uninstallPackageMutation =
-    TRPCReact.packages.uninstallPackage.useMutation();
-  const openFolderMutation = TRPCReact.packages.openPackageFolder.useMutation();
-  const writeClipboardMutation = TRPCReact.writeClipboardText.useMutation();
-  const refreshListMutation = TRPCReact.packages.refreshList.useMutation();
+  const trpc = useTRPC();
+  const queryClient = useQueryClient();
+  const installPackageMutation = useMutation(
+    trpc.packages.installPackage.mutationOptions(),
+  );
+  const installScriptMutation = useMutation(
+    trpc.packages.installScript.mutationOptions(),
+  );
+  const uninstallPackageMutation = useMutation(
+    trpc.packages.uninstallPackage.mutationOptions(),
+  );
+  const openFolderMutation = useMutation(
+    trpc.packages.openPackageFolder.mutationOptions(),
+  );
+  const writeClipboardMutation = useMutation(
+    trpc.writeClipboardText.mutationOptions(),
+  );
+  const refreshListMutation = useMutation(
+    trpc.packages.refreshList.mutationOptions(),
+  );
 
   // 一覧(PackagesTab / BatchInstallList)と日付表示(ManualUpdateTable)の
   // 再取得。旧 setPackagesList 相当
@@ -332,7 +344,9 @@ function PackageActions({
     // getShareString は main 側で一覧の取得・状態判定まで辿るので、
     // list.json 未取得や apm.json の読み込み失敗で普通に throw する
     try {
-      const text = await utils.packages.getShareString.fetch(installationPath);
+      const text = await queryClient.fetchQuery(
+        trpc.packages.getShareString.queryOptions(installationPath),
+      );
       await writeClipboardMutation.mutateAsync({ text });
     } catch (e) {
       log.error('Failed to get the share string.', e);

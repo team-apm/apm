@@ -1,6 +1,7 @@
+import { useQuery } from '@tanstack/react-query';
 import { type JSX, useEffect, useRef } from 'react';
 import { Nav, Tab } from 'react-bootstrap';
-import { TRPCReact } from '../trpc';
+import { useTRPC, useTRPCClient } from '../trpc';
 import AviutlTab from './aviutl/AviutlTab';
 import NicommonsTab from './nicommons/NicommonsTab';
 import OthersTab from './others/OthersTab';
@@ -14,15 +15,15 @@ import { runStartupFlow } from './startup';
  * @returns {null} Nothing to render.
  */
 function Startup(): null {
-  const utils = TRPCReact.useUtils();
+  const trpcClient = useTRPCClient();
   const started = useRef(false);
   useEffect(() => {
     // React のマウントより後に開始すれば十分で、完了は待たない
     // (各コンポーネントは installationPath ストアと apm-* イベントで追従する)
     if (started.current) return;
     started.current = true;
-    void runStartupFlow(utils.client);
-  }, [utils]);
+    void runStartupFlow(trpcClient);
+  }, [trpcClient]);
   return null;
 }
 
@@ -31,7 +32,8 @@ function Startup(): null {
  * @returns {JSX.Element} The rendered component.
  */
 function TitleBarAppName(): JSX.Element {
-  const { data: appName } = TRPCReact.getAppName.useQuery();
+  const trpc = useTRPC();
+  const { data: appName } = useQuery(trpc.getAppName.queryOptions());
   return (
     <div className="title-bar app-name d-flex justify-content-center align-items-center text-muted">
       {appName}

@@ -1,3 +1,4 @@
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { type JSX } from 'react';
 import {
   Button,
@@ -7,7 +8,7 @@ import {
   Container,
   Row,
 } from 'react-bootstrap';
-import { TRPCReact } from '../../trpc';
+import { useTRPC } from '../../trpc';
 
 /**
  * The "その他" tab: about, external links, and quitting the app.
@@ -15,10 +16,11 @@ import { TRPCReact } from '../../trpc';
  * @returns {JSX.Element} The rendered component.
  */
 function OthersTab() {
-  const { data: appName } = TRPCReact.getAppName.useQuery();
-  const openAboutWindow = TRPCReact.openAboutWindow.useMutation();
-  const openLogFolder = TRPCReact.openLogFolder.useMutation();
-  const quitApp = TRPCReact.quitApp.useMutation();
+  const trpc = useTRPC();
+  const { data: appName } = useQuery(trpc.getAppName.queryOptions());
+  const openAboutWindow = useMutation(trpc.openAboutWindow.mutationOptions());
+  const openLogFolder = useMutation(trpc.openLogFolder.mutationOptions());
+  const quitApp = useMutation(trpc.quitApp.mutationOptions());
 
   return (
     <Container fluid="lg" className="py-2">

@@ -1,3 +1,4 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Scripts } from 'apm-schema';
 import {
   type JSX,
@@ -25,7 +26,7 @@ import {
   parseShareString,
 } from '../../../shared/shareString';
 import type { PackageState } from '../../../types/packageState';
-import { TRPCReact } from '../../trpc';
+import { useTRPC } from '../../trpc';
 import {
   getInstallationPath,
   subscribeInstallationPath,
@@ -189,32 +190,44 @@ function PackagesTab(): JSX.Element {
   const [filter, setFilter] = useState<Filter>({ kind: 'none' });
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
 
-  const utils = TRPCReact.useUtils();
-  const packagesQuery = TRPCReact.packages.getPackagesWithStatus.useQuery(
-    { installationPath, adoptManuallyInstalled: true },
-    { refetchOnWindowFocus: false },
+  const trpc = useTRPC();
+  const queryClient = useQueryClient();
+  const packagesQuery = useQuery(
+    trpc.packages.getPackagesWithStatus.queryOptions(
+      { installationPath, adoptManuallyInstalled: true },
+      { refetchOnWindowFocus: false },
+    ),
   );
-  const scriptsQuery = TRPCReact.packages.getScriptsList.useQuery(
-    { update: false },
-    { refetchOnWindowFocus: false },
+  const scriptsQuery = useQuery(
+    trpc.packages.getScriptsList.queryOptions(
+      { update: false },
+      { refetchOnWindowFocus: false },
+    ),
   );
-  const coreVersionsQuery = TRPCReact.core.getLedgerCoreVersions.useQuery(
-    installationPath,
-    { refetchOnWindowFocus: false },
+  const coreVersionsQuery = useQuery(
+    trpc.core.getLedgerCoreVersions.queryOptions(installationPath, {
+      refetchOnWindowFocus: false,
+    }),
   );
 
   // 他コンポーネントからの一覧の再取得要求
   useEffect(() => {
     const onPackagesChanged = () => {
-      void utils.packages.getPackagesWithStatus.invalidate();
-      void utils.packages.getScriptsList.invalidate();
-      void utils.core.getLedgerCoreVersions.invalidate();
+      void queryClient.invalidateQueries(
+        trpc.packages.getPackagesWithStatus.pathFilter(),
+      );
+      void queryClient.invalidateQueries(
+        trpc.packages.getScriptsList.pathFilter(),
+      );
+      void queryClient.invalidateQueries(
+        trpc.core.getLedgerCoreVersions.pathFilter(),
+      );
     };
     window.addEventListener('apm-packages-changed', onPackagesChanged);
     return () => {
       window.removeEventListener('apm-packages-changed', onPackagesChanged);
     };
-  }, [utils]);
+  }, [queryClient, trpc]);
 
   // 一覧再取得(runPackagesListCheck)の実行中はオーバーレイを表示する
   const checkPhase = useSyncExternalStore(subscribePhase, getPhase);
