@@ -4,5 +4,11 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts'],
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.{ts,tsx}'],
+      // coverage.txt は CI がジョブサマリーへ貼る用
+      reporter: ['text-summary', ['text', { file: 'coverage.txt' }], 'html'],
+    },
   },
 });
