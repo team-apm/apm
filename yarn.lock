@@ -653,7 +653,6 @@
 
 "@electron/node-gyp@https://github.com/electron/node-gyp#06b29aafb7708acef8b3669835c8a7857ebc92d2":
   version "10.2.0-electron.1"
-  uid "06b29aafb7708acef8b3669835c8a7857ebc92d2"
   resolved "https://github.com/electron/node-gyp#06b29aafb7708acef8b3669835c8a7857ebc92d2"
   dependencies:
     env-paths "^2.2.0"
@@ -2029,20 +2028,20 @@
     minimatch "^11.0.8"
     parse-imports-exports "^0.2.4"
 
-"@trpc/client@^11.32.0":
-  version "11.32.0"
-  resolved "https://registry.yarnpkg.com/@trpc/client/-/client-11.32.0.tgz#eac14e2cdd81eb5f382ce168402cf97ddba0ada7"
-  integrity sha512-B3MdlvKclhVPDMxrFmuHA7IBT7cpUx2IqElUyvy6SRkRtdJDnRlpthRNH1y/bwH1IxO13p3mQC/Ig/a5twlejg==
+"@trpc/client@^11.35.1":
+  version "11.35.1"
+  resolved "https://registry.yarnpkg.com/@trpc/client/-/client-11.35.1.tgz#81c33df4b5f9c00a16c2cd9bf9382f2f2ffb8c78"
+  integrity sha512-acjxYgsPTkUwpaP0mIsoIKREUmJxz6gRQncTOVd54xFXzF1vdGZ5DwzFhCSSZirz+XEw0UqNsg1vkBo3FJWz3Q==
 
-"@trpc/react-query@^11.28.5":
-  version "11.28.5"
-  resolved "https://registry.yarnpkg.com/@trpc/react-query/-/react-query-11.28.5.tgz#9e8446fe0bff53c42292a2d429cfbb5e2a850c51"
-  integrity sha512-ddf/Pu+TQU+CbTUaNr3aK1fCx8bcfWGw0TW9M36mni1fHWDQlrdaScMYzSbw/jBqMutOm0kzMsqvChTvILjKdg==
+"@trpc/react-query@^11.35.1":
+  version "11.35.1"
+  resolved "https://registry.yarnpkg.com/@trpc/react-query/-/react-query-11.35.1.tgz#3687a545e70816bb3325ef617b28c7195574e99b"
+  integrity sha512-qt/ZgEnOWzromWpn0GT7VLLPY84qRnQncvFO6XLJlMF/eLVkbJkqwrm7DU7zPdz9Qj8nKMfKhO0Buz7taiyP0A==
 
-"@trpc/server@^11.32.0":
-  version "11.32.0"
-  resolved "https://registry.yarnpkg.com/@trpc/server/-/server-11.32.0.tgz#b6ec43bc7ea4ce516b7b7a367485e05ac3f25516"
-  integrity sha512-BJ9CcvUpi6SNRJRVv8VC2Rnei4iln81XG+nGVyg3OfGLi3egq0n1+m5h3Dr71mJdeicvOnfAxouqBIOx5FAk+Q==
+"@trpc/server@^11.35.1":
+  version "11.35.1"
+  resolved "https://registry.yarnpkg.com/@trpc/server/-/server-11.35.1.tgz#ca707f2a41c3329952b1d7d58af0f01fac765001"
+  integrity sha512-WCxNeb1PNkBV4Gg6ylK9jCVric2m34ov04V0c5Hh1z3UOAVQ0GM2/LmRT35eRXvVXl61wjBycuUO24crUEg6IA==
 
 "@tsconfig/node10@^1.0.7":
   version "1.0.13"
