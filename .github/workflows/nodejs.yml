@@ -27,4 +27,10 @@ jobs:
       - run: yarn install --frozen-lockfile
       - run: yarn run lint
       - run: yarn run lint:ts
-      - run: yarn test
+      - run: yarn test:coverage
+      # Codecov 等の外部サービスは使わない: トークン管理と第三者への送信が要るため。ジョブサマリーで足りる
+      - name: カバレッジをジョブサマリーに出す
+        if: always()
+        run: |
+          [ -f coverage/coverage.txt ] || exit 0
+          { echo '## Coverage'; echo '```'; cat coverage/coverage.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
