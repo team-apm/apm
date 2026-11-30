@@ -1,4 +1,4 @@
-import React, { type JSX } from 'react';
+import { type JSX } from 'react';
 import { Col, Container, Image, Row } from 'react-bootstrap';
 import apmLogo from '../../../icon/apm1024.png';
 import { TRPCReact } from '../trpc';

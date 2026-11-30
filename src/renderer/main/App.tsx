@@ -1,4 +1,4 @@
-import React, { type JSX, useEffect, useRef } from 'react';
+import { type JSX, useEffect, useRef } from 'react';
 import { Nav, Tab } from 'react-bootstrap';
 import { TRPCReact } from '../trpc';
 import AviutlTab from './aviutl/AviutlTab';

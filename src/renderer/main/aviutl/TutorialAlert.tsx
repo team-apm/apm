@@ -1,4 +1,4 @@
-import React, { type JSX, useState, useSyncExternalStore } from 'react';
+import { type JSX, useState, useSyncExternalStore } from 'react';
 import { Alert, Row } from 'react-bootstrap';
 import { getFirstLaunch, subscribeFirstLaunch } from '../startup';
 

@@ -1,4 +1,4 @@
-import React, { type JSX } from 'react';
+import { type JSX } from 'react';
 import { Card, Col, Container, Form, Row, Table } from 'react-bootstrap';
 import { MonacoEditorRenderer } from '../monacoEditorRenderer';
 import CacheSettings from './CacheSettings';

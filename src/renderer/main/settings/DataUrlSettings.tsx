@@ -1,5 +1,5 @@
 import log from 'electron-log/renderer';
-import React, { type JSX, useEffect, useRef, useState } from 'react';
+import { type JSX, useEffect, useRef, useState } from 'react';
 import { Button, Col, Form, Row, Spinner } from 'react-bootstrap';
 import { TRPCReact } from '../../trpc';
 

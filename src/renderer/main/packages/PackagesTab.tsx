@@ -1,5 +1,5 @@
 import type { Scripts } from 'apm-schema';
-import React, {
+import {
   type JSX,
   useEffect,
   useMemo,

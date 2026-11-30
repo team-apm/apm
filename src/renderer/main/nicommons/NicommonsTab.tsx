@@ -1,4 +1,4 @@
-import React, {
+import {
   type JSX,
   useEffect,
   useMemo,

@@ -1,6 +1,6 @@
 import type { Core } from 'apm-schema';
 import log from 'electron-log/renderer';
-import React, { type JSX, useEffect, useRef, useState } from 'react';
+import { type JSX, useEffect, useRef, useState } from 'react';
 import { Button, Spinner } from 'react-bootstrap';
 import { states } from '../../../shared/packageDisplay';
 import { programs } from '../../../shared/programs';

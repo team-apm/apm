@@ -1,4 +1,4 @@
-import React, { type JSX, useState } from 'react';
+import { type JSX, useState } from 'react';
 import { Col, Form, Row } from 'react-bootstrap';
 import { TRPCReact } from '../../trpc';
 
