@@ -1,3 +1,4 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   type JSX,
   useEffect,
@@ -17,7 +18,7 @@ import {
 } from 'react-bootstrap';
 import { parsePackageType } from '../../../shared/packageDisplay';
 import type { PackageState } from '../../../types/packageState';
-import { TRPCReact } from '../../trpc';
+import { useTRPC } from '../../trpc';
 import {
   getInstallationPath,
   subscribeInstallationPath,
@@ -48,9 +49,12 @@ function NicommonsRow({
   checked: boolean;
   onChange: (checked: boolean) => void;
 }): JSX.Element {
-  const dataQuery = TRPCReact.nicommons.getData.useQuery(item.nicommons, {
-    refetchOnWindowFocus: false,
-  });
+  const trpc = useTRPC();
+  const dataQuery = useQuery(
+    trpc.nicommons.getData.queryOptions(item.nicommons, {
+      refetchOnWindowFocus: false,
+    }),
+  );
   const nicommonsData = dataQuery.data as
     { node?: { thumbnailURL?: string } } | false | undefined;
   const thumbnailURL =
@@ -132,13 +136,15 @@ function NicommonsTab(): JSX.Element {
     new Set(),
   );
 
-  const utils = TRPCReact.useUtils();
-  const writeClipboardMutation = TRPCReact.writeClipboardText.useMutation();
-  const packagesQuery = TRPCReact.packages.getPackages.useQuery(
-    installationPath,
-    {
+  const trpc = useTRPC();
+  const queryClient = useQueryClient();
+  const writeClipboardMutation = useMutation(
+    trpc.writeClipboardText.mutationOptions(),
+  );
+  const packagesQuery = useQuery(
+    trpc.packages.getPackages.queryOptions(installationPath, {
       refetchOnWindowFocus: false,
-    },
+    }),
   );
   const packages = useMemo(
     () => (packagesQuery.data ?? []) as PackageState[],
@@ -149,15 +155,21 @@ function NicommonsTab(): JSX.Element {
     () => packages.filter((p) => p.info.nicommons).map((p) => p.id),
     [packages],
   );
-  const installedIdsQuery = TRPCReact.packages.getLedgerInstalledIds.useQuery(
-    { installationPath, ids: candidateIds },
-    { refetchOnWindowFocus: false, enabled: packagesQuery.isSuccess },
+  const installedIdsQuery = useQuery(
+    trpc.packages.getLedgerInstalledIds.queryOptions(
+      { installationPath, ids: candidateIds },
+      { refetchOnWindowFocus: false, enabled: packagesQuery.isSuccess },
+    ),
   );
 
   useEffect(() => {
     const onPackagesChanged = () => {
-      void utils.packages.getPackages.invalidate();
-      void utils.packages.getLedgerInstalledIds.invalidate();
+      void queryClient.invalidateQueries(
+        trpc.packages.getPackages.pathFilter(),
+      );
+      void queryClient.invalidateQueries(
+        trpc.packages.getLedgerInstalledIds.pathFilter(),
+      );
       // 旧実装は再描画のたびに全チェック済みへ戻していた
       setUncheckedIds(new Set());
     };
@@ -165,7 +177,7 @@ function NicommonsTab(): JSX.Element {
     return () => {
       window.removeEventListener('apm-packages-changed', onPackagesChanged);
     };
-  }, [utils]);
+  }, [queryClient, trpc]);
 
   const items = useMemo<NicommonsItem[]>(() => {
     const installedIds = new Set(installedIdsQuery.data ?? []);

@@ -1,8 +1,9 @@
+import { useMutation, useQuery } from '@tanstack/react-query';
 import log from 'electron-log/renderer';
 import { type JSX } from 'react';
 import { Button, Col, Form, Row, Spinner } from 'react-bootstrap';
 import { formatBytes } from '../../../shared/formatBytes';
-import { TRPCReact } from '../../trpc';
+import { useTRPC } from '../../trpc';
 import { usePhase } from '../usePhase';
 
 /**
@@ -10,8 +11,9 @@ import { usePhase } from '../usePhase';
  * @returns {JSX.Element} The rendered component.
  */
 function CacheSettings(): JSX.Element {
-  const cacheSize = TRPCReact.settings.getCacheSize.useQuery();
-  const clearCache = TRPCReact.settings.clearCache.useMutation();
+  const trpc = useTRPC();
+  const cacheSize = useQuery(trpc.settings.getCacheSize.queryOptions());
+  const clearCache = useMutation(trpc.settings.clearCache.mutationOptions());
   const clear = usePhase();
 
   const onClick = async () => {

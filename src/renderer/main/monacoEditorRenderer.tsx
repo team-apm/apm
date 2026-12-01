@@ -3,6 +3,7 @@ import MonacoEditor, {
   loader,
   OnMount,
 } from '@monaco-editor/react';
+import { useMutation } from '@tanstack/react-query';
 import { Packages } from 'apm-schema';
 import schema from 'apm-schema/v3/schema/packages.json';
 import log from 'electron-log/renderer';
@@ -14,7 +15,7 @@ import log from 'electron-log/renderer';
 import type { editor } from 'monaco-editor';
 import React, { useRef } from 'react';
 import { Button, Col, Spinner } from 'react-bootstrap';
-import { TRPCReact } from '../trpc';
+import { useTRPC, useTRPCClient } from '../trpc';
 import {
   getInstallationPath,
   subscribeInstallationPath,
@@ -174,9 +175,11 @@ export const MonacoEditorRenderer: React.FC = () => {
   const editorRef = useRef<editor.IStandaloneCodeEditor | null>(null);
   const monacoRef = useRef<Monaco | null>(null);
   const save = usePhase();
-  const utils = TRPCReact.useUtils();
-  const setEditorPackagesMutation =
-    TRPCReact.packages.setEditorPackages.useMutation();
+  const trpc = useTRPC();
+  const trpcClient = useTRPCClient();
+  const setEditorPackagesMutation = useMutation(
+    trpc.packages.setEditorPackages.mutationOptions(),
+  );
 
   const saveEditorData = async () => {
     const editor = editorRef.current;
@@ -276,7 +279,7 @@ export const MonacoEditorRenderer: React.FC = () => {
       if (!installationPath) return;
       loaded = true;
       try {
-        const packages = (await utils.client.packages.getEditorPackages.query(
+        const packages = (await trpcClient.packages.getEditorPackages.query(
           installationPath,
         )) as Packages['packages'];
         if (packages.length === 0) return;

@@ -2033,15 +2033,15 @@
   resolved "https://registry.yarnpkg.com/@trpc/client/-/client-11.35.1.tgz#81c33df4b5f9c00a16c2cd9bf9382f2f2ffb8c78"
   integrity sha512-acjxYgsPTkUwpaP0mIsoIKREUmJxz6gRQncTOVd54xFXzF1vdGZ5DwzFhCSSZirz+XEw0UqNsg1vkBo3FJWz3Q==
 
-"@trpc/react-query@^11.35.1":
-  version "11.35.1"
-  resolved "https://registry.yarnpkg.com/@trpc/react-query/-/react-query-11.35.1.tgz#3687a545e70816bb3325ef617b28c7195574e99b"
-  integrity sha512-qt/ZgEnOWzromWpn0GT7VLLPY84qRnQncvFO6XLJlMF/eLVkbJkqwrm7DU7zPdz9Qj8nKMfKhO0Buz7taiyP0A==
-
 "@trpc/server@^11.35.1":
   version "11.35.1"
   resolved "https://registry.yarnpkg.com/@trpc/server/-/server-11.35.1.tgz#ca707f2a41c3329952b1d7d58af0f01fac765001"
   integrity sha512-WCxNeb1PNkBV4Gg6ylK9jCVric2m34ov04V0c5Hh1z3UOAVQ0GM2/LmRT35eRXvVXl61wjBycuUO24crUEg6IA==
+
+"@trpc/tanstack-react-query@^11.35.1":
+  version "11.35.1"
+  resolved "https://registry.yarnpkg.com/@trpc/tanstack-react-query/-/tanstack-react-query-11.35.1.tgz#705147c5329508fcda7eee2692f7f00f495cecbc"
+  integrity sha512-FlxeMUGDip67cndmDXkogcZ0k/f6WSAyUO3HsczKboxuoU9IJ3/6hG5nr7o5DSO7LbX9Gtu7h2RaOC4fJpWzOA==
 
 "@tsconfig/node10@^1.0.7":
   version "1.0.13"

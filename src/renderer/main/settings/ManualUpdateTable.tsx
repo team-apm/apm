@@ -1,6 +1,7 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type JSX, useEffect, useSyncExternalStore } from 'react';
 import { Button, Spinner } from 'react-bootstrap';
-import { TRPCReact } from '../../trpc';
+import { useTRPC } from '../../trpc';
 import { getInstallationPath } from '../installationPath';
 import {
   getPhase,
@@ -81,13 +82,17 @@ function formatDates(dates: { modDate: number; checkDate: number } | null) {
  * @returns {JSX.Element} The rendered component.
  */
 function ManualUpdateTable(): JSX.Element {
-  const utils = TRPCReact.useUtils();
-  const coreDatesQuery = TRPCReact.core.getDates.useQuery();
-  const packagesDatesQuery = TRPCReact.packages.getDates.useQuery();
-  const checkLatestVersionMutation =
-    TRPCReact.core.checkLatestVersion.useMutation();
-  const refreshListMutation = TRPCReact.packages.refreshList.useMutation();
-  const checkUpdateMutation = TRPCReact.checkUpdate.useMutation();
+  const trpc = useTRPC();
+  const queryClient = useQueryClient();
+  const coreDatesQuery = useQuery(trpc.core.getDates.queryOptions());
+  const packagesDatesQuery = useQuery(trpc.packages.getDates.queryOptions());
+  const checkLatestVersionMutation = useMutation(
+    trpc.core.checkLatestVersion.mutationOptions(),
+  );
+  const refreshListMutation = useMutation(
+    trpc.packages.refreshList.mutationOptions(),
+  );
+  const checkUpdateMutation = useMutation(trpc.checkUpdate.mutationOptions());
 
   const core = usePhase();
   const packagesPhase = useSyncExternalStore(subscribePhase, getPhase);
@@ -105,10 +110,10 @@ function ManualUpdateTable(): JSX.Element {
   // メインワールドのコンポーネントで、同じ window に対して撃っている
   useEffect(() => {
     const onCoreChanged = () => {
-      void utils.core.getDates.invalidate();
+      void queryClient.invalidateQueries(trpc.core.getDates.pathFilter());
     };
     const onPackagesChanged = () => {
-      void utils.packages.getDates.invalidate();
+      void queryClient.invalidateQueries(trpc.packages.getDates.pathFilter());
     };
     const onCheckPackagesList = () => {
       void checkPackagesList();
@@ -132,7 +137,7 @@ function ManualUpdateTable(): JSX.Element {
     try {
       // ダウンロードと日付更新は main プロセス側(services/core.ts)へ移設済み
       await checkLatestVersionMutation.mutateAsync();
-      await utils.core.getDates.invalidate();
+      await queryClient.invalidateQueries(trpc.core.getDates.pathFilter());
       // AviUtl タブの ProgramRow が再取得する
       window.dispatchEvent(new Event('apm-core-changed'));
       core.finish('更新完了', 'success');

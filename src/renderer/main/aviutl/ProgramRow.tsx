@@ -1,3 +1,4 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Core } from 'apm-schema';
 import log from 'electron-log/renderer';
 import {
@@ -9,7 +10,7 @@ import {
 } from 'react';
 import { Dropdown, Spinner } from 'react-bootstrap';
 import { releaseLabel } from '../../../shared/coreVersionText';
-import { TRPCReact } from '../../trpc';
+import { useTRPC } from '../../trpc';
 import {
   getInstallationPath,
   subscribeInstallationPath,
@@ -57,11 +58,15 @@ function ProgramRow({
   // 「インストール完了」が読み上げから消えてしまう
   const idleName = phase === 'idle' ? `${label}をインストール` : undefined;
 
-  const utils = TRPCReact.useUtils();
-  const coreInfoQuery = TRPCReact.core.getCoreInfo.useQuery();
-  const installedTextsQuery =
-    TRPCReact.core.getInstalledVersionTexts.useQuery(installationPath);
-  const installProgram = TRPCReact.core.installProgram.useMutation();
+  const trpc = useTRPC();
+  const queryClient = useQueryClient();
+  const coreInfoQuery = useQuery(trpc.core.getCoreInfo.queryOptions());
+  const installedTextsQuery = useQuery(
+    trpc.core.getInstalledVersionTexts.queryOptions(installationPath),
+  );
+  const installProgram = useMutation(
+    trpc.core.installProgram.mutationOptions(),
+  );
 
   // 通知元(startup / SelectInstallationPathButton / BatchInstallButton /
   // ManualUpdateTable)とは親子関係に無く、タブもまたぐため props でも
@@ -70,12 +75,14 @@ function ProgramRow({
   // インストール先そのものはストアの購読で別に追う
   useEffect(() => {
     const listener = () => {
-      void utils.core.getCoreInfo.invalidate();
-      void utils.core.getInstalledVersionTexts.invalidate();
+      void queryClient.invalidateQueries(trpc.core.getCoreInfo.pathFilter());
+      void queryClient.invalidateQueries(
+        trpc.core.getInstalledVersionTexts.pathFilter(),
+      );
     };
     window.addEventListener('apm-core-changed', listener);
     return () => window.removeEventListener('apm-core-changed', listener);
-  }, [utils]);
+  }, [queryClient, trpc]);
 
   // tRPC の Serialize 型はプロパティを optional 化するため元の型に戻す
   const coreInfo = (coreInfoQuery.data ?? null) as Core | null;
@@ -136,7 +143,9 @@ function ProgramRow({
       return;
     }
 
-    await utils.core.getInstalledVersionTexts.invalidate();
+    await queryClient.invalidateQueries(
+      trpc.core.getInstalledVersionTexts.pathFilter(),
+    );
     // パッケージ一覧・日付表示・ニコニ・コモンズ ID 一覧を再描画する
     // (旧 setPackagesList 相当)
     window.dispatchEvent(new Event('apm-packages-changed'));

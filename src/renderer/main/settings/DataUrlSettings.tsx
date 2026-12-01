@@ -1,7 +1,8 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import log from 'electron-log/renderer';
 import { type JSX, useEffect, useRef, useState } from 'react';
 import { Button, Col, Form, Row, Spinner } from 'react-bootstrap';
-import { TRPCReact } from '../../trpc';
+import { useTRPC } from '../../trpc';
 
 type ButtonPhase = 'idle' | 'loading' | 'success' | 'danger';
 
@@ -12,17 +13,18 @@ type ButtonPhase = 'idle' | 'loading' | 'success' | 'danger';
  * @returns {JSX.Element} The rendered component.
  */
 function DataUrlSettings() {
-  const { data } = TRPCReact.settings.getDataUrls.useQuery();
+  const trpc = useTRPC();
+  const { data } = useQuery(trpc.settings.getDataUrls.queryOptions());
   const [mainUrl, setMainUrl] = useState<string | null>(null);
   const [extraUrls, setExtraUrls] = useState<string | null>(null);
   const [phase, setPhase] = useState<ButtonPhase>('idle');
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  const setDataUrls = TRPCReact.settings.setDataUrls.useMutation();
-  const updateInfo = TRPCReact.modList.updateInfo.useMutation();
-  const openDialog = TRPCReact.openDialog.useMutation();
-  const utils = TRPCReact.useUtils();
+  const setDataUrls = useMutation(trpc.settings.setDataUrls.mutationOptions());
+  const updateInfo = useMutation(trpc.modList.updateInfo.mutationOptions());
+  const openDialog = useMutation(trpc.openDialog.mutationOptions());
+  const queryClient = useQueryClient();
 
   const mainValue = mainUrl ?? data?.main ?? '';
   const extraValue = extraUrls ?? data?.extra ?? '';
@@ -52,7 +54,9 @@ function DataUrlSettings() {
       }
       if (result.errors.length === 0) {
         await updateInfo.mutateAsync();
-        await utils.settings.getDataUrls.invalidate();
+        await queryClient.invalidateQueries(
+          trpc.settings.getDataUrls.pathFilter(),
+        );
         setPhase('success');
       } else {
         setPhase('danger');
