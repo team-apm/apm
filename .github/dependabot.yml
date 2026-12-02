@@ -4,7 +4,7 @@ updates:
   - package-ecosystem: 'npm'
     directory: '/'
     schedule:
-      # daily だと 1 人で追い切れず PR が滞留する
+      # daily だと 1 人ではレビューが追いつかない
       interval: 'weekly'
     open-pull-requests-limit: 5
     ignore:
@@ -16,7 +16,7 @@ updates:
         update-types: ['version-update:semver-major']
       - dependency-name: '@trpc/*'
         update-types: ['version-update:semver-major']
-      # major は tRPC の peer 依存と絡むので tRPC と一緒に上げる
+      # major だけ上げると tRPC の peer 依存を満たさなくなるので、tRPC と同時に上げる
       - dependency-name: '@tanstack/react-query'
         update-types: ['version-update:semver-major']
       - dependency-name: 'eslint'
@@ -28,10 +28,10 @@ updates:
       - dependency-name: 'matcher'
         update-types: ['version-update:semver-major']
     groups:
-      # 依存は最初に当たったグループに入るので先頭に置く
+      # 依存は条件に合う最初のグループに入る。下のグループに major だけを残すため先頭に置く
       minor-and-patch:
         update-types: ['minor', 'patch']
-      # groups を書いたエコシステムには Web の grouped security updates が効かないので明示する
+      # groups を書いたエコシステムのセキュリティ更新は、リポジトリ設定の grouped security updates ではまとまらない
       security:
         applies-to: security-updates
         update-types: ['minor', 'patch']
