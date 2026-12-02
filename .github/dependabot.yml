@@ -60,6 +60,11 @@ updates:
           - '@types/react-dom'
           - 'react'
           - 'react-dom'
+      # @vitest/coverage-v8 は vitest とまったく同じバージョンを peer 依存として要求するので、別々の PR だと lock が壊れる
+      vitest:
+        patterns:
+          - 'vitest'
+          - '@vitest/*'
 
   - package-ecosystem: 'bundler'
     directory: '/docs'
