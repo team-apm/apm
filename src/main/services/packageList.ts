@@ -90,9 +90,12 @@ export async function convertPackageIds(
   inst: Installation,
   modTime: number,
 ) {
+  // 辞書の取得(ネットワーク)を待つ間に addPackage が入ると、先に写した
+  // packages で置き換えたときに消える。写すのは待ち終わってからにする
+  const idDict = await getIdDict(ctx, true);
   const ledger = await inst.ledger();
   const packages = { ...(await ledger.getPackages()) };
-  convertV1LedgerPackages(packages, await getIdDict(ctx, true));
+  convertV1LedgerPackages(packages, idDict);
   await ledger.replacePackages(packages, { convertMod: modTime });
 }
 
