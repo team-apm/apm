@@ -1,11 +1,12 @@
 import type { Packages } from 'apm-schema';
 import log from 'electron-log/main';
-import { existsSync, readJson, rm, writeJson } from 'fs-extra';
+import { existsSync, readJson, rm } from 'fs-extra';
 import path from 'node:path';
 import { convertV1PackageIds } from '../../shared/packageId';
 import { safeRemove } from '../../shared/safeRemove';
 import { PackageState } from '../../types/packageState';
 import type { Installation } from '../installation';
+import { writeJsonAtomic } from '../writeJsonAtomic';
 import { getIdDict } from './packageList';
 import type { ServiceContext } from './serviceContext';
 
@@ -86,7 +87,7 @@ async function removeScriptPackage(
   convertV1PackageIds(localPackages, await getIdDict(ctx));
   const newLocalPackages = localPackages.filter((p) => p.id !== packageId);
   if (newLocalPackages.length > 0) {
-    await writeJson(localPackagesPath, {
+    await writeJsonAtomic(localPackagesPath, {
       version: 3,
       packages: newLocalPackages,
     });

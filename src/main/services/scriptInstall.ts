@@ -8,7 +8,6 @@ import {
   readJson,
   rename,
   rm,
-  writeJson,
 } from 'fs-extra';
 import * as matcher from 'matcher';
 import path from 'node:path';
@@ -16,8 +15,9 @@ import { resolveInside } from '../../shared/apmPath';
 import { asyncFlatMap } from '../../shared/asyncFlatMap';
 import { getHash } from '../../shared/getHash';
 import { convertV1PackageIds } from '../../shared/packageId';
-import unzip from '../../shared/unzip';
+import { unzipOrMove } from '../../shared/unzip';
 import type { Installation } from '../installation';
+import { writeJsonAtomic } from '../writeJsonAtomic';
 import { openBrowser } from './browser';
 import { downloadFile } from './download';
 import { getInfo, getScriptsDataUrl } from './modList';
@@ -45,12 +45,17 @@ export async function getScriptsList(ctx: ServiceContext, update: boolean) {
   };
 
   for (const url of dictUrl) {
-    const scriptsJson = await downloadFile(win, url, {
-      loadCache: !update,
-      subDir: 'package',
-      keyText: url,
-    });
-    if (!scriptsJson) continue;
+    let scriptsJson: string;
+    try {
+      scriptsJson = await downloadFile(win, url, {
+        loadCache: !update,
+        subDir: 'package',
+        keyText: url,
+      });
+    } catch (e) {
+      log.error(e);
+      continue;
+    }
     const json: Scripts = await readJson(scriptsJson);
     result.webpage = result.webpage.concat(json.webpage);
     result.scripts = result.scripts.concat(json.scripts);
@@ -135,24 +140,7 @@ export async function installScriptArchive(
   };
 
   try {
-    const getUnzippedPath = async () => {
-      if (['.zip', '.lzh', '.7z', '.rar'].includes(path.extname(archivePath))) {
-        return await unzip(archivePath);
-      } else {
-        // In this line, path.dirname(archivePath) always refers to the 'Data/package' folder.
-        const newFolder = path.join(
-          path.dirname(archivePath),
-          'tmp_' + path.basename(archivePath),
-        );
-        await mkdir(newFolder, { recursive: true });
-        await rename(
-          archivePath,
-          path.join(newFolder, path.basename(archivePath)),
-        );
-        return newFolder;
-      }
-    };
-    const unzippedPath = await getUnzippedPath();
+    const unzippedPath = await unzipOrMove(archivePath);
 
     if (!(await extExists(unzippedPath, scriptExtRegex))) {
       log.error('No script files are included.');
@@ -243,7 +231,7 @@ export async function installScriptArchive(
     convertV1PackageIds(localPackages, await getIdDict(ctx));
     const newLocalPackages = localPackages.filter((p) => p.id !== id);
     newLocalPackages.push(newPackage as Packages['packages'][number]);
-    await writeJson(localPackagesPath, {
+    await writeJsonAtomic(localPackagesPath, {
       version: 3,
       packages: newLocalPackages,
     });

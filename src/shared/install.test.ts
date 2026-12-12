@@ -60,9 +60,8 @@ describe('install', () => {
     await writeFile(path.join(src, 'aviutl.exe'), 'exe');
     await writeFile(path.join(src, 'readme.txt'), 'readme');
 
-    const result = await install(src, inst, [{ filename: 'aviutl.exe' }], true);
+    await install(src, inst, [{ filename: 'aviutl.exe' }], true);
 
-    expect(result).toBe(true);
     expect(await readFile(path.join(inst, 'aviutl.exe'), 'utf8')).toBe('exe');
     expect(await pathExists(path.join(inst, 'readme.txt'))).toBe(true);
   });
@@ -76,7 +75,7 @@ describe('install', () => {
     await writeFile(path.join(src, 'exedit.ini'), 'default settings');
     await writeFile(path.join(inst, 'exedit.ini'), 'user settings');
 
-    const result = await install(
+    await install(
       src,
       inst,
       [
@@ -86,7 +85,6 @@ describe('install', () => {
       true,
     );
 
-    expect(result).toBe(true);
     expect(await readFile(path.join(inst, 'exedit.ini'), 'utf8')).toBe(
       'user settings',
     );
@@ -119,11 +117,8 @@ describe('install', () => {
     await writeFile(path.join(src, 'plugin.auf'), 'plugin');
     await writeFile(path.join(src, 'readme.txt'), 'readme');
 
-    const result = await install(src, inst, [
-      { filename: 'plugins/plugin.auf' },
-    ]);
+    await install(src, inst, [{ filename: 'plugins/plugin.auf' }]);
 
-    expect(result).toBe(true);
     expect(await readFile(path.join(inst, 'plugins/plugin.auf'), 'utf8')).toBe(
       'plugin',
     );

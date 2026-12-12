@@ -12,7 +12,7 @@ import { add } from 'node-7z';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import unzip, { removeSymlinks } from './unzip';
+import unzip, { isArchive, removeSymlinks, unzipOrMove } from './unzip';
 
 // The prebuilt 7za binary shipped by 7zip-bin is not always installed with
 // the executable bit set (observed on some package manager / CI setups).
@@ -167,4 +167,61 @@ describe('removeSymlinks', () => {
       expect(await pathExists(outside)).toBe(true);
     },
   );
+});
+
+describe('isArchive', () => {
+  it.each(['a.zip', 'a.lzh', 'a.7z', 'a.rar', 'https://example.com/a.zip'])(
+    '%s はアーカイブ',
+    (file) => {
+      expect(isArchive(file)).toBe(true);
+    },
+  );
+
+  it.each(['a.auf', 'a.exe', 'a'])('%s はアーカイブではない', (file) => {
+    expect(isArchive(file)).toBe(false);
+  });
+});
+
+describe('unzipOrMove', () => {
+  const tempDirs: string[] = [];
+
+  afterEach(async () => {
+    await Promise.all(tempDirs.splice(0).map((dir) => remove(dir)));
+  });
+
+  it('アーカイブでないファイルは指定した名前のフォルダへ移す', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'apm-unzip-'));
+    tempDirs.push(dir);
+    const file = path.join(dir, 'plugin.auf');
+    await writeFile(file, 'auf');
+
+    const folder = await unzipOrMove(file, 'author/pkg');
+
+    expect(folder).toBe(path.join(dir, 'author/pkg'));
+    expect(await pathExists(path.join(folder, 'plugin.auf'))).toBe(true);
+    expect(await pathExists(file)).toBe(false);
+  });
+
+  it('名前を渡さなければ tmp_ + ファイル名のフォルダへ移す', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'apm-unzip-'));
+    tempDirs.push(dir);
+    const file = path.join(dir, 'script.anm');
+    await writeFile(file, 'anm');
+
+    const folder = await unzipOrMove(file);
+
+    expect(folder).toBe(path.join(dir, 'tmp_script.anm'));
+    expect(await pathExists(path.join(folder, 'script.anm'))).toBe(true);
+  });
+
+  it('フォルダ名がファイルのあるフォルダの外を指していれば拒否する', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'apm-unzip-'));
+    tempDirs.push(dir);
+    const file = path.join(dir, 'plugin.auf');
+    await writeFile(file, 'auf');
+
+    await expect(unzipOrMove(file, '../escape')).rejects.toThrow(
+      'An invalid path outside the base folder was specified.',
+    );
+  });
 });
