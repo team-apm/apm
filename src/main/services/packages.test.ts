@@ -339,12 +339,12 @@ describe('packages service', () => {
       await expect(query(true)).rejects.toThrow(/EISDIR/);
     });
 
-    it('apm.json に packages キーが無いと query が失敗する', async () => {
+    it('apm.json に packages キーが無ければ、記録が空のときと同じ結果を返す', async () => {
       await writeJson(apmJsonPath(), { dataVersion: '3', core: {} });
 
-      await expect(query(false)).rejects.toThrow(
-        /Cannot convert undefined or null to object/,
-      );
+      const { packages } = await query(false);
+
+      expect(packages[0].installationStatus).toBe(states.manuallyInstalled);
     });
 
     it('採認の途中で例外が起きると、それまでに採認した分は書いてから失敗する', async () => {
@@ -453,18 +453,18 @@ describe('packages service', () => {
       });
     });
 
-    it('apm.json に packages キーが無いと失敗し、convertMod を書かない', async () => {
+    it('apm.json に packages キーが無ければ、空の packages と convertMod を書く', async () => {
       await writeJson(apmJsonPath(), { dataVersion: '3', core: {} });
       const release = await holdDictDownload({});
       release();
 
-      await expect(convertPackageIds(ctx, inst, 123)).rejects.toThrow(
-        TypeError,
-      );
+      await convertPackageIds(ctx, inst, 123);
 
       expect(await readJson(apmJsonPath())).toEqual({
         dataVersion: '3',
         core: {},
+        packages: {},
+        convertMod: 123,
       });
     });
   });
