@@ -1,5 +1,5 @@
 import { ipcRenderer } from 'electron';
-import { IPC_CHANNELS } from '../common/ipc';
+import { IPC_CHANNELS } from '../shared/ipcChannels';
 
 /**
  * Opens an error dialog.
