@@ -87,11 +87,13 @@ export function parsePackageType(packageType: string[]) {
   return result;
 }
 
-// 依存 ID は `author/pkg` `aviutl1.10` `exedit0.92` のいずれかで、後ろに
-// `>=1.0` のようなバージョン指定が付きうる(packageUtil の isInstalled と
-// 同じ形)。表示では指定を落として名前だけを出す
-const DEPENDENCY_ID =
-  /^((?:[A-Za-z0-9]+\/[A-Za-z0-9]+)|(?:aviutl[A-Za-z0-9.]+)|(?:exedit[A-Za-z0-9.]+))(?:(?:<|<=|=|>=|>)(?:[^<=>&|\n]+))?$/u;
+/**
+ * A dependency ID: `author/pkg`, `aviutl1.10` or `exedit0.92`, optionally
+ * followed by a version specifier such as `>=1.0`.
+ * Groups: 1 = ID, 2 = operator, 3 = version.
+ */
+export const DEPENDENCY_ID =
+  /^((?:[A-Za-z0-9]+\/[A-Za-z0-9]+)|(?:aviutl[A-Za-z0-9.]+)|(?:exedit[A-Za-z0-9.]+))(?:(<|<=|=|>=|>)([^<=>&|\n]+))?$/u;
 
 /**
  * Converts a dependency ID into a name shown to the user.

@@ -9,6 +9,7 @@ import type {
 import { compareVersionOp } from './compareVersion';
 import { verifyFilesByCount } from './install';
 import {
+  DEPENDENCY_ID,
   type InstallationStatus,
   parsePackageType,
   states,
@@ -219,10 +220,7 @@ export function computePackagesStatus(
     }
   };
   const isInstalled = (rawId: string): boolean => {
-    const [, id, operator, version] =
-      rawId.match(
-        /^((?:[A-Za-z0-9]+\/[A-Za-z0-9]+)|(?:aviutl[A-Za-z0-9.]+)|(?:exedit[A-Za-z0-9.]+))(?:(<|<=|=|>=|>)([^<=>&|\n]+))?$/u,
-      ) ?? [];
+    const [, id, operator, version] = rawId.match(DEPENDENCY_ID) ?? [];
     const thisPackage = byId.get(id);
     if (thisPackage) {
       const statusInstalled =
@@ -264,22 +262,16 @@ export function computePackagesStatus(
     } else return [];
   };
 
-  // doNotInstall の理由のうち「依存が満たせない」ものを取り出す。
-  // computeInstallable の isDepsInstallable と同じ式で、false になった
-  // グループだけを残す。missingDeps と違って導入済みかどうかを問わないので、
-  // まだ入れていないパッケージでも「何が足りないか」が出せる
   const unmetDeps = (id: string): string[] => {
-    const thisPackage = packages.filter((p) => p.id === id).find(() => true);
+    const thisPackage = byId.get(id);
     if (!thisPackage) return [];
     return (thisPackage.info.dependencies ?? []).filter(
       (orOfID) => !orOfID.split('|').some((id2) => isInstallable(id2)),
     );
   };
 
-  // doNotInstall のもう 1 つの理由。computeInstallable の conflictsInstalled と
-  // 同じ式で、実際に成立している競合だけを残す
   const activeConflicts = (id: string): string[] => {
-    const thisPackage = packages.filter((p) => p.id === id).find(() => true);
+    const thisPackage = byId.get(id);
     if (!thisPackage) return [];
     return (thisPackage.info.conflicts ?? []).filter((andOfID) =>
       andOfID.split('&').every((id2) => isInstalled(id2)),
