@@ -614,12 +614,6 @@ function PackagesTab(): JSX.Element {
                                                 .join('、')}
                                             </span>
                                           )}
-                                          {row.p.installationStatus ===
-                                            states.otherInstalled && (
-                                            <span className="d-block fw-normal">
-                                              別のバージョンが導入済み
-                                            </span>
-                                          )}
                                         </div>
                                       )}
                                     {row.kind === 'package' &&
