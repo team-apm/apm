@@ -6,7 +6,7 @@ const INSTALL_PATH_PLACEHOLDER = '$instpath';
  *
  * 引用符はシェルと同じく引数の区切りを打ち消す用途にのみ使い、トークンからは
  * 取り除く(`/DIR="$instpath"` → `/DIR=<installationPath>`)。シェルを介さず
- * execFileSync へ渡すため、メタ文字(`&` `|` `;` など)は展開されず
+ * execFile へ渡すため、メタ文字(`&` `|` `;` など)は展開されず
  * ただの文字として実行ファイルに届く。
  * @param {string} installArg - The raw `installArg` from the package data.
  * @returns {string[]} The tokenized arguments.
