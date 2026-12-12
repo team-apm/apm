@@ -55,8 +55,7 @@ function NicommonsRow({
       refetchOnWindowFocus: false,
     }),
   );
-  const nicommonsData = dataQuery.data as
-    { node?: { thumbnailURL?: string } } | false | undefined;
+  const nicommonsData = dataQuery.data;
   const thumbnailURL =
     nicommonsData && nicommonsData.node?.thumbnailURL
       ? nicommonsData.node.thumbnailURL.replace('size=l', 'size=s')
