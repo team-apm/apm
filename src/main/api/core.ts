@@ -1,3 +1,5 @@
+import log from 'electron-log/main';
+import { openInstallation } from '../installation';
 import {
   adoptManuallyInstalledCore,
   changeInstallationPath,
@@ -9,7 +11,6 @@ import {
   getLedgerCoreVersions,
   hasExeditInPluginsFolder,
   installCoreProgram,
-  updateAviUtlShortcut,
 } from '../services/core';
 import {
   instProcedure,
@@ -59,14 +60,15 @@ export const coreRouter = t.router({
     .query(async ({ ctx }) => await getLedgerCoreVersions(ctx.inst)),
   getInstalledVersionTexts: winInstProcedure
     .input(stringInput)
-    .query(async ({ ctx }) => {
-      await adoptManuallyInstalledCore(ctx, ctx.inst);
-      const texts = await getInstalledVersionTexts(ctx, ctx.inst);
-      updateAviUtlShortcut(ctx.inst);
-      return texts;
-    }),
+    .query(async ({ ctx }) => await getInstalledVersionTexts(ctx, ctx.inst)),
   checkLatestVersion: winProcedure.mutation(async ({ ctx }) => {
     await checkCoreLatestVersion(ctx);
+    // 新しい core.json で手動インストールの版が分かることがある
+    if (ctx.config.hasInstallationPath())
+      await adoptManuallyInstalledCore(
+        ctx,
+        openInstallation(ctx.config.getInstallationPath()),
+      ).catch(log.error);
   }),
   installProgram: winInstProcedure
     .input(installProgramInput)

@@ -15,8 +15,7 @@ import {
  * AviutlTab の ul(#batch-install-packages)内に li 群として描画する
  * (pane の React 化前は portal で静的 HTML の ul へ差し込んでいた)。
  * 旧 package.ts の updateBatchInstallList と同一の表示。
- * クエリは PackagesTab と同じキー(adoptManuallyInstalled: true)でキャッシュを共有する
- * (apm.json の整合性補正は冪等のため表示結果は旧実装と変わらない)。
+ * クエリは PackagesTab と同じキーでキャッシュを共有する。
  * インストール先は installationPath ストアの購読で追う。apm-packages-changed
  * を待つと、起動フロー(startup.ts)も SelectInstallationPathButton も
  * setInstallationPath より前にそれを撃つため、確定前の値を読んでしまう。
@@ -31,10 +30,10 @@ function BatchInstallList(): JSX.Element {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const packagesQuery = useQuery(
-    trpc.packages.getPackagesWithStatus.queryOptions(
-      { installationPath, adoptManuallyInstalled: true },
-      { refetchOnWindowFocus: false, enabled: installationPath !== '' },
-    ),
+    trpc.packages.getPackagesWithStatus.queryOptions(installationPath, {
+      refetchOnWindowFocus: false,
+      enabled: installationPath !== '',
+    }),
   );
 
   // 他コンポーネント(BatchInstallButton / PackageActions / packagesListCheck)
