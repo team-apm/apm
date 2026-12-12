@@ -46,17 +46,24 @@ export function getPackagesDataUrl(config: Config, inst: Installation) {
     );
 }
 
+export async function getIdDict(
+  ctx: ServiceContext,
+): Promise<{ [key: string]: string }>;
+export async function getIdDict(
+  ctx: ServiceContext,
+  update: true,
+): Promise<{ [key: string]: string } | null>;
 /**
  * Returns the id conversion dictionary.
  * 旧 src/lib/convertId.ts の getIdDict と同一の挙動。
  * @param {ServiceContext} ctx - The service context.
  * @param {boolean} [update] - Download the json file.
- * @returns {Promise<{ [key: string]: string }>} Dictionary of id relationships.
+ * @returns {Promise<{ [key: string]: string } | null>} Dictionary of id relationships, or null if the download failed.
  */
 export async function getIdDict(
   ctx: ServiceContext,
   update = false,
-): Promise<{ [key: string]: string }> {
+): Promise<{ [key: string]: string } | null> {
   const { win, config } = ctx;
   const dictUrl = await getConvertDataUrl(win, config);
   if (update) {
@@ -68,7 +75,7 @@ export async function getIdDict(
       });
     } catch (e) {
       log.error(e);
-      return {};
+      return null;
     }
     return await readJson(convertJson);
   }
@@ -97,6 +104,7 @@ export async function convertPackageIds(
   modTime: number,
 ) {
   const convDict = await getIdDict(ctx, true);
+  if (!convDict) return;
   const ledger = await inst.ledger();
   const packages = await ledger.getPackages();
   convertV1LedgerPackages(packages, convDict);
