@@ -8,6 +8,7 @@ import { states } from '../../shared/packageDisplay';
 import {
   convertV1LedgerPackages,
   convertV1PackageIds,
+  type PackageIdDict,
 } from '../../shared/packageId';
 import {
   computePackagesStatus,
@@ -15,6 +16,7 @@ import {
   getInstalledVersionOfPackage,
   getManuallyInstalledFiles,
 } from '../../shared/packageUtil';
+import { parseIdDict } from '../../shared/parse/idDict';
 import {
   parsePackagesFile,
   type VerifiedPackageInfo,
@@ -82,17 +84,29 @@ export async function getIdDict(
       log.error(e);
       return null;
     }
-    return await readJson(convertJson);
+    return readIdDict(convertJson);
   }
   const convertJson = existsTempFile(
     path.join('package', path.basename(dictUrl)),
     dictUrl,
   );
   if (convertJson.exists) {
-    return await readJson(convertJson.path);
+    return readIdDict(convertJson.path);
   } else {
     return {};
   }
+}
+
+/**
+ * Reads a convert.json file, logging the entries that were left out.
+ * @param {string} filePath - The path of the convert.json file.
+ * @returns {Promise<PackageIdDict>} The verified dictionary.
+ */
+async function readIdDict(filePath: string): Promise<PackageIdDict> {
+  const { dict, rejected } = parseIdDict(await readJson(filePath));
+  for (const { oldId, reason } of rejected)
+    log.warn(`Skipped an invalid id conversion. id:${oldId} ${reason}`);
+  return dict;
 }
 
 /**
