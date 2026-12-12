@@ -454,7 +454,7 @@ describe('packages service', () => {
       });
     });
 
-    it('辞書の取得を待つ間の addPackage は、変換が終わるまでディスクに書かれない', async () => {
+    it('辞書の取得を待つ間の addPackage はすぐディスクに書かれ、変換の後も残る', async () => {
       await writeJson(apmJsonPath(), {
         dataVersion: '3',
         core: {},
@@ -468,6 +468,7 @@ describe('packages service', () => {
       await ledger.addPackage('author/installed', '2.0');
       expect(Object.keys((await readJson(apmJsonPath())).packages)).toEqual([
         'old',
+        'author/installed',
       ]);
 
       release();

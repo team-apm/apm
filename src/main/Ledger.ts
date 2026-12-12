@@ -23,8 +23,6 @@ class Ledger {
   // コンストラクタからは追えないため明示する
   private path!: string;
   private object!: LedgerObject;
-  private inTransaction = false;
-  private dirty = false;
   // 後から呼んだ save の内容がファイルに残るよう直列化する
   private saveQueue: Promise<void> = Promise.resolve();
 
@@ -102,50 +100,6 @@ class Ledger {
   }
 
   /**
-   * Starts a transaction. Subsequent writes are kept in memory (still visible
-   * to readers) until commit() is called.
-   */
-  private begin() {
-    this.inTransaction = true;
-  }
-
-  /**
-   * Saves the changes accumulated since begin() to `apm.json` at once and
-   * ends the transaction. Does not write when nothing has changed.
-   * @returns {Promise<void>} A promise that resolves when the object is saved.
-   */
-  private async commit() {
-    this.inTransaction = false;
-    if (this.dirty) {
-      this.dirty = false;
-      await this.save();
-    }
-  }
-
-  /**
-   * Runs the given operation, writing everything it changed to `apm.json` in
-   * one go.
-   * begin / commit を公開せず必ずこの経路を通すのは、例外で commit を飛ばすと
-   * inTransaction が立ったままになり、以降の書き込みが「遅延する」側へ
-   * 落ちて二度とディスクに書かれないため(インストール記録が黙って
-   * 消える)。
-   * 失敗時に変更を破棄して復元しないのは、インスタンスがプロセス内で共有され
-   * ておりスナップショットへ戻すと、同じ間に別経路が行った即時書き込み
-   * (インストールの addPackage 等)まで巻き戻してしまうため。途中まで書かれても
-   * 次回の実行でやり直せる(冪等な)処理だけをここへ渡す。
-   * @param {() => Promise<T>} operation - The operation to run in the transaction.
-   * @returns {Promise<T>} The value returned by the operation.
-   */
-  public async transaction<T>(operation: () => Promise<T>): Promise<T> {
-    this.begin();
-    try {
-      return await operation();
-    } finally {
-      await this.commit();
-    }
-  }
-
-  /**
    * Gets the recorded version of the core program.
    * @param {'aviutl' | 'exedit'} program - A name of the program
    * @returns {Promise<string | undefined>} The version, or undefined if not recorded.
@@ -165,7 +119,7 @@ class Ledger {
     if (typeof this.object.core !== 'object' || this.object.core === null)
       this.object.core = {};
     this.object.core[program] = version;
-    await this.recordChange(true);
+    await this.save();
   }
 
   /**
@@ -193,7 +147,9 @@ class Ledger {
   }
 
   /**
-   * Replaces the packages record and updates the given fields.
+   * Replaces the packages record and updates the given fields, writing once.
+   * パッケージと dataVersion / convertMod を別々に書くと、間で落ちたときに
+   * 変換済みのパッケージと変換前の dataVersion / convertMod が残る。
    * @param {LedgerObject['packages']} packages - The new packages record
    * @param {Pick<LedgerObject, 'dataVersion' | 'convertMod'>} fields - The fields to update
    */
@@ -202,7 +158,7 @@ class Ledger {
     fields: Partial<Pick<LedgerObject, 'dataVersion' | 'convertMod'>>,
   ) {
     Object.assign(this.object, { packages, ...fields });
-    await this.recordChange(true);
+    await this.save();
   }
 
   /**
@@ -213,19 +169,6 @@ class Ledger {
   private packagesRecord(): LedgerObject['packages'] {
     this.object.packages ??= {};
     return this.object.packages;
-  }
-
-  /**
-   * Records the change: defers the write inside a transaction, writes
-   * immediately otherwise.
-   * @param {boolean} changed - Whether the object actually changed.
-   */
-  private async recordChange(changed: boolean) {
-    if (this.inTransaction) {
-      if (changed) this.dirty = true;
-    } else {
-      await this.save();
-    }
   }
 
   /**
@@ -243,8 +186,18 @@ class Ledger {
    * @param {string} version - The version of the package
    */
   public async addPackage(id: string, version: string) {
-    this.packagesRecord()[id] = { id, version };
-    await this.recordChange(true);
+    await this.addPackages([{ id, version }]);
+  }
+
+  /**
+   * Adds the information of the packages to `apm.json`, writing once.
+   * @param {{ id: string; version: string }[]} entries - The packages to add
+   */
+  public async addPackages(entries: { id: string; version: string }[]) {
+    if (entries.length === 0) return;
+    const packages = this.packagesRecord();
+    for (const { id, version } of entries) packages[id] = { id, version };
+    await this.save();
   }
 
   /**
@@ -253,9 +206,8 @@ class Ledger {
    */
   public async removePackage(id: string) {
     const packages = this.packagesRecord();
-    const existed = Object.hasOwn(packages, id);
-    if (existed) delete packages[id];
-    await this.recordChange(existed);
+    if (Object.hasOwn(packages, id)) delete packages[id];
+    await this.save();
   }
 }
 

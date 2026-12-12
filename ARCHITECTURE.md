@@ -99,7 +99,7 @@ runStartupFlow(startup.ts)
 
 1. apm.json を `{userData}/Data/migration/` へ退避する。**失敗したら例外**を投げ、破壊的な書き換えへ進まない
 2. 各パッケージから `repository` を削除する(v3 のデータモデルに無い)
-3. `dataVersion: '3'` を書く(2 と合わせて `Ledger.transaction` で 1 回の書き込みにする)
+3. `dataVersion: '3'` を書く(2 と合わせて `Ledger.replacePackages` で 1 回の書き込みにする)
 4. ローカルリポジトリ(`packages.xml`、v1 なら `packages_list.xml`)を `packages.json` へ変換する
 
 4 を 3 の後に置くのは、手書きの XML が 1 つ壊れているだけで apm.json の移行が毎起動やり直しになるのを避けるため。変換に失敗しても apm.json は v3 で確定させ、元の XML は消さずに残してユーザーへ知らせる。形式の差分は `src/shared/convertPackagesV2toV3.ts` に集約している。
