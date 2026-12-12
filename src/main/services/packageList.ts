@@ -60,17 +60,17 @@ export async function getIdDict(
   const { win, config } = ctx;
   const dictUrl = await getConvertDataUrl(win, config);
   if (update) {
+    let convertJson: string;
     try {
-      return await readJson(
-        await downloadFile(win, dictUrl, {
-          subDir: 'package',
-          keyText: dictUrl,
-        }),
-      );
+      convertJson = await downloadFile(win, dictUrl, {
+        subDir: 'package',
+        keyText: dictUrl,
+      });
     } catch (e) {
       log.error(e);
       return {};
     }
+    return await readJson(convertJson);
   }
   const convertJson = existsTempFile(
     path.join('package', path.basename(dictUrl)),

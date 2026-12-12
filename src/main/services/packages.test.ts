@@ -22,6 +22,7 @@ import {
   openPackageFolder,
 } from './packageInstall';
 import {
+  getIdDict,
   getLedgerInstalledIds,
   getPackages,
   getPackagesDataUrl,
@@ -196,6 +197,22 @@ describe('packages service', () => {
       config.dataUrl.setPackages(['https://example.com/nocache.json']);
       expect(await getPackages(ctx, inst)).toEqual([]);
       expect(mocks.showMessageBox).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('getIdDict', () => {
+    it('変換辞書を取得できなければ空の辞書を返す', async () => {
+      mocks.downloadFile.mockRejectedValueOnce(new Error('offline'));
+
+      expect(await getIdDict(ctx, true)).toEqual({});
+    });
+
+    it('取得した変換辞書が壊れていれば throw する', async () => {
+      const file = path.join(mocks.userDataDir.value, 'broken-convert.json');
+      await writeFile(file, 'not a json');
+      mocks.downloadFile.mockResolvedValueOnce(file);
+
+      await expect(getIdDict(ctx, true)).rejects.toThrow();
     });
   });
 

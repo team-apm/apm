@@ -185,7 +185,7 @@ export async function migrationByFolder(
 
   log.info(`Start migration: migrationByFolder(${inst.path})`);
 
-  // 1. apm.json を退避する。取れなければ downloadFile が throw し、破壊的な書き換えへ進まない
+  // 1. apm.json を退避する
   await downloadFile(win, jsonPath, {
     subDir: BACKUP_SUBDIR,
     keyText: jsonPath,
