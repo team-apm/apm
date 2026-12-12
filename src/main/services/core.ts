@@ -75,8 +75,8 @@ export async function getLedgerCoreVersions(
 ): Promise<{ aviutl?: string; exedit?: string }> {
   const ledger = await inst.ledger();
   return {
-    aviutl: (await ledger.get('core.aviutl')) as string | undefined,
-    exedit: (await ledger.get('core.exedit')) as string | undefined,
+    aviutl: await ledger.getCore('aviutl'),
+    exedit: await ledger.getCore('exedit'),
   };
 }
 
@@ -94,7 +94,7 @@ export async function adoptManuallyInstalledCore(
   if (!inst.path || !coreInfo) return;
   const ledger = await inst.ledger();
   for (const program of ['aviutl', 'exedit'] as const) {
-    if (await ledger.has('core.' + program)) continue;
+    if ((await ledger.getCore(program)) !== undefined) continue;
     for (const release of coreInfo[program].releases) {
       if (await checkIntegrity(inst.path, release.integrity.file))
         await ledger.setCore(program, release.version);
@@ -140,9 +140,7 @@ export async function getInstalledVersionTexts(
     const ledger = await inst.ledger();
     for (const program of ['aviutl', 'exedit'] as const) {
       const progInfo: Program = coreInfo[program];
-      const installedVersion = (await ledger.has('core.' + program))
-        ? ((await ledger.get('core.' + program)) as string)
-        : null;
+      const installedVersion = (await ledger.getCore(program)) ?? null;
       const filesVerified = verifyFilesByCount(inst.path, progInfo.files);
       texts[program] = installedVersionText(
         installedVersion,
@@ -265,9 +263,7 @@ export async function changeInstallationPath(
 
     if (existsSync(Ledger.getPath(inst.path)) && currentMod.convert) {
       const ledger = await inst.ledger();
-      const oldConvertMod = new Date(
-        (await ledger.get('convertMod', 0)) as number,
-      );
+      const oldConvertMod = new Date(await ledger.getConvertMod());
       const currentConvertMod = new Date(currentMod.convert.modified).getTime();
 
       if (oldConvertMod.getTime() < currentConvertMod)

@@ -320,6 +320,14 @@ describe('migration service', () => {
       expect(ledger.packages['author/pkg'].repository).toBe('x');
     });
 
+    it('packages キーの無い v1 の apm.json は移行が例外で止まり、apm.json を書き換えない', async () => {
+      await writeLedger({ core: {} });
+
+      await expect(migrationByFolder(ctx, inst)).rejects.toThrow(TypeError);
+
+      expect(await readLedger()).toEqual({ core: {} });
+    });
+
     it('v3 済みの apm.json には触れない', async () => {
       await writeLedger({ dataVersion: '3', core: {}, packages: {} });
 

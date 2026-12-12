@@ -11,9 +11,8 @@ vi.mock('electron-log', () => ({
 }));
 
 /**
- * Ledger の特性化テスト。
- * トランザクション化(begin/commit)の前準備として、現行の
- * 「set/delete のたびに即座に apm.json へ書き込む」挙動を仕様として固定する。
+ * Ledger の特性化テスト。書き込みのたびに apm.json へ書く挙動と、
+ * transaction の中ではまとめて 1 回だけ書く挙動を、ディスクの内容で固定する。
  */
 describe('Ledger', () => {
   const tempDirs: string[] = [];
@@ -41,9 +40,13 @@ describe('Ledger', () => {
       const installationPath = await makeInstPath();
       const ledger = await Ledger.load(installationPath);
 
-      expect(await ledger.get('dataVersion')).toBe('3');
-      expect(await ledger.get('core')).toEqual({});
-      expect(await ledger.get('packages')).toEqual({});
+      await ledger.removePackage('author/missing');
+
+      expect(await readJson(Ledger.getPath(installationPath))).toEqual({
+        dataVersion: '3',
+        core: {},
+        packages: {},
+      });
     });
 
     it('apm.json が存在しなくても load だけではファイルを作成しない', async () => {
@@ -60,11 +63,16 @@ describe('Ledger', () => {
 
       const ledger = await Ledger.load(installationPath);
 
-      expect(await ledger.get('dataVersion')).toBe('3');
-      // 次の set まで壊れたファイルはそのまま残る(現行仕様)
+      // 次の書き込みまで壊れたファイルはそのまま残る(現行仕様)
       expect(await fsPromises.readFile(jsonPath, 'utf8')).toBe(
         'not a json {{{',
       );
+      await ledger.removePackage('author/missing');
+      expect(await readJson(jsonPath)).toEqual({
+        dataVersion: '3',
+        core: {},
+        packages: {},
+      });
     });
 
     it('中身が null の apm.json は壊れているものとして扱う', async () => {
@@ -76,7 +84,6 @@ describe('Ledger', () => {
 
       const ledger = await Ledger.load(installationPath);
 
-      expect(await ledger.get('dataVersion')).toBe('3');
       // 既定値へ倒れていれば書き込みが効く
       await ledger.addPackage('author/plugin', '1.0');
       expect(await ledger.hasPackage('author/plugin')).toBe(true);
@@ -93,7 +100,6 @@ describe('Ledger', () => {
 
       const ledger = await Ledger.load(installationPath);
 
-      expect(await ledger.get('dataVersion')).toBe('3');
       await ledger.setCore('aviutl', '1.10');
       expect((await readJson(Ledger.getPath(installationPath))).core).toEqual({
         aviutl: '1.10',
@@ -101,46 +107,41 @@ describe('Ledger', () => {
     });
   });
 
-  describe('get / has', () => {
-    it('ドット区切りのパスでネストした値を取得できる', async () => {
+  describe('既存の apm.json', () => {
+    it('読み込んだ内容を保ったまま書き足す', async () => {
       const installationPath = await makeInstPath();
-      await writeJson(Ledger.getPath(installationPath), {
+      const jsonPath = Ledger.getPath(installationPath);
+      await writeJson(jsonPath, {
+        dataVersion: '3',
+        core: { aviutl: '1.10' },
+        packages: {
+          'author/plugin': { id: 'author/plugin', version: 'v1.0.0' },
+        },
+        convertMod: 1,
+      });
+      const ledger = await Ledger.load(installationPath);
+
+      expect(await ledger.hasPackage('author/plugin')).toBe(true);
+      await ledger.setCore('exedit', '0.92');
+
+      expect(await readJson(jsonPath)).toEqual({
         dataVersion: '3',
         core: { aviutl: '1.10', exedit: '0.92' },
         packages: {
           'author/plugin': { id: 'author/plugin', version: 'v1.0.0' },
         },
+        convertMod: 1,
       });
-      const ledger = await Ledger.load(installationPath);
-
-      expect(await ledger.get('core.aviutl')).toBe('1.10');
-      expect(await ledger.get('packages')).toEqual({
-        'author/plugin': { id: 'author/plugin', version: 'v1.0.0' },
-      });
-      expect(await ledger.has('core.exedit')).toBe(true);
-      expect(await ledger.has('core.missing')).toBe(false);
-    });
-
-    it('存在しないキーは undefined、defaultValue 指定時はそれを返す', async () => {
-      const installationPath = await makeInstPath();
-      const ledger = await Ledger.load(installationPath);
-
-      expect(await ledger.get('convertMod')).toBeUndefined();
-      expect(await ledger.get('convertMod', 0)).toBe(0);
-      // キーが存在する場合は defaultValue を使わない
-      expect(await ledger.get('dataVersion', 'fallback')).toBe('3');
-      // 引数なし(空パス)はルートオブジェクトではなく undefined を返す(dot-prop 由来の現行仕様)
-      expect(await ledger.get()).toBeUndefined();
     });
   });
 
-  describe('set / delete(即時書き込み)', () => {
-    it('set は即座にファイルへ書き込む(ファイルが無ければ新規作成する)', async () => {
+  describe('即時書き込み', () => {
+    it('setCore は即座にファイルへ書き込む(ファイルが無ければ新規作成する)', async () => {
       const installationPath = await makeInstPath();
       const jsonPath = Ledger.getPath(installationPath);
       const ledger = await Ledger.load(installationPath);
 
-      await ledger.set('core.aviutl', '1.10');
+      await ledger.setCore('aviutl', '1.10');
 
       // メモリ上のインスタンスを経由せず、ディスクの内容を直接検証する
       expect(await readJson(jsonPath)).toEqual({
@@ -150,35 +151,27 @@ describe('Ledger', () => {
       });
     });
 
-    it('連続した set はそのたびに全体を書き込む', async () => {
+    it('連続した書き込みはそのたびに全体を書き込む', async () => {
       const installationPath = await makeInstPath();
       const jsonPath = Ledger.getPath(installationPath);
       const ledger = await Ledger.load(installationPath);
 
-      await ledger.set('core.aviutl', '1.10');
+      await ledger.setCore('aviutl', '1.10');
       const afterFirst = await readJson(jsonPath);
-      await ledger.set('core.exedit', '0.92');
+      await ledger.setCore('exedit', '0.92');
       const afterSecond = await readJson(jsonPath);
 
       expect(afterFirst.core).toEqual({ aviutl: '1.10' });
       expect(afterSecond.core).toEqual({ aviutl: '1.10', exedit: '0.92' });
     });
 
-    it('delete はキーが無くてもファイルへ書き込み、親パスが辿れる限り true を返す', async () => {
+    it('removePackage は記録が無くてもファイルへ書き込む', async () => {
       const installationPath = await makeInstPath();
-      const jsonPath = Ledger.getPath(installationPath);
       const ledger = await Ledger.load(installationPath);
 
-      // 存在しないキーの delete でも save が走り、ファイルが作成される(現行仕様)
-      // 戻り値は「削除したかどうか」ではなく「親パスまで辿れたかどうか」(dot-prop 由来の現行仕様)
-      expect(await ledger.delete('core.missing')).toBe(true);
-      expect(await pathExists(jsonPath)).toBe(true);
-      // 中間パスが存在しない場合のみ false
-      expect(await ledger.delete('nonexistent.parent.key')).toBe(false);
+      await ledger.removePackage('author/missing');
 
-      await ledger.set('core.aviutl', '1.10');
-      expect(await ledger.delete('core.aviutl')).toBe(true);
-      expect((await readJson(jsonPath)).core).toEqual({});
+      expect(await pathExists(Ledger.getPath(installationPath))).toBe(true);
     });
   });
 
@@ -209,16 +202,12 @@ describe('Ledger', () => {
 
       await ledger.addPackage('author/plugin.en', 'v1.0.0');
 
-      expect(await ledger.get('packages')).toEqual({
+      expect(
+        (await readJson(Ledger.getPath(installationPath))).packages,
+      ).toEqual({
         'author/plugin.en': { id: 'author/plugin.en', version: 'v1.0.0' },
       });
       expect(await ledger.hasPackage('author/plugin.en')).toBe(true);
-      // 読み出し側は packages をフラットな Record として引く
-      expect(
-        ((await ledger.get('packages')) as Record<string, unknown>)[
-          'author/plugin.en'
-        ],
-      ).toBeDefined();
     });
 
     it('ドットを含む ID と含まない ID が同居しても互いを壊さない', async () => {
@@ -230,7 +219,9 @@ describe('Ledger', () => {
 
       // パス経由だと addPackage('author/plugin') が
       // packages['author/plugin'] を丸ごと置き換えて前者を消していた
-      expect(await ledger.get('packages')).toEqual({
+      expect(
+        (await readJson(Ledger.getPath(installationPath))).packages,
+      ).toEqual({
         'author/plugin.en': { id: 'author/plugin.en', version: 'v1.0.0' },
         'author/plugin': { id: 'author/plugin', version: 'v2.0.0' },
       });
@@ -243,52 +234,53 @@ describe('Ledger', () => {
       await ledger.addPackage('author/plugin.en', 'v1.0.0');
       await ledger.removePackage('author/plugin.en');
 
-      expect(await ledger.get('packages')).toEqual({});
+      expect(
+        (await readJson(Ledger.getPath(installationPath))).packages,
+      ).toEqual({});
     });
   });
 
   describe('transaction(まとめ書き)', () => {
-    it('中の set は書き込みを遅延し、抜けるときに 1 回だけ書き込む', async () => {
+    it('中の書き込みは遅延し、抜けるときに 1 回だけ書き込む', async () => {
       const installationPath = await makeInstPath();
       const jsonPath = Ledger.getPath(installationPath);
       const ledger = await Ledger.load(installationPath);
 
       await ledger.transaction(async () => {
-        await ledger.set('core.aviutl', '1.10');
-        await ledger.set('core.exedit', '0.92');
+        await ledger.setCore('aviutl', '1.10');
+        await ledger.addPackage('author/plugin', '1.0');
 
         // 抜けるまではディスクに書き込まれない
         expect(await pathExists(jsonPath)).toBe(false);
-        // read-your-writes: メモリ上では set した値が見える
-        expect(await ledger.get('core.aviutl')).toBe('1.10');
-        expect(await ledger.has('core.exedit')).toBe(true);
+        // read-your-writes: メモリ上では書いた値が見える
+        expect(await ledger.hasPackage('author/plugin')).toBe(true);
       });
 
       expect(await readJson(jsonPath)).toEqual({
         dataVersion: '3',
-        core: { aviutl: '1.10', exedit: '0.92' },
-        packages: {},
+        core: { aviutl: '1.10' },
+        packages: { 'author/plugin': { id: 'author/plugin', version: '1.0' } },
       });
     });
 
-    it('中の delete も遅延され、戻り値の意味は変わらない', async () => {
+    it('中の removePackage も遅延される', async () => {
       const installationPath = await makeInstPath();
       const jsonPath = Ledger.getPath(installationPath);
       await writeJson(jsonPath, {
         dataVersion: '3',
-        core: { aviutl: '1.10' },
-        packages: {},
+        core: {},
+        packages: { 'author/plugin': { id: 'author/plugin', version: '1.0' } },
       });
       const ledger = await Ledger.load(installationPath);
 
       await ledger.transaction(async () => {
-        // 戻り値は「親パスまで辿れたかどうか」(即時書き込み時と同じ)
-        expect(await ledger.delete('core.aviutl')).toBe(true);
-        expect(await ledger.delete('nonexistent.parent.key')).toBe(false);
-        expect((await readJson(jsonPath)).core).toEqual({ aviutl: '1.10' });
+        await ledger.removePackage('author/plugin');
+        expect(Object.keys((await readJson(jsonPath)).packages)).toEqual([
+          'author/plugin',
+        ]);
       });
 
-      expect((await readJson(jsonPath)).core).toEqual({});
+      expect((await readJson(jsonPath)).packages).toEqual({});
     });
 
     it('変更がないまま抜けてもファイルを書き込まない', async () => {
@@ -296,23 +288,23 @@ describe('Ledger', () => {
       const ledger = await Ledger.load(installationPath);
 
       await ledger.transaction(async () => {
-        // 存在しないキーの delete はオブジェクトを変更しないため dirty にならない
-        await ledger.delete('nonexistent.parent.key');
+        // 記録の無い removePackage はオブジェクトを変更しないため dirty にならない
+        await ledger.removePackage('author/missing');
       });
 
       expect(await pathExists(Ledger.getPath(installationPath))).toBe(false);
     });
 
-    it('抜けた後の set は従来どおり即時書き込みに戻る', async () => {
+    it('抜けた後の書き込みは従来どおり即時書き込みに戻る', async () => {
       const installationPath = await makeInstPath();
       const jsonPath = Ledger.getPath(installationPath);
       const ledger = await Ledger.load(installationPath);
 
       await ledger.transaction(async () => {
-        await ledger.set('core.aviutl', '1.10');
+        await ledger.setCore('aviutl', '1.10');
       });
 
-      await ledger.set('core.exedit', '0.92');
+      await ledger.setCore('exedit', '0.92');
       expect((await readJson(jsonPath)).core).toEqual({
         aviutl: '1.10',
         exedit: '0.92',
@@ -326,7 +318,7 @@ describe('Ledger', () => {
 
       await expect(
         ledger.transaction(async () => {
-          await ledger.set('core.aviutl', '1.10');
+          await ledger.setCore('aviutl', '1.10');
           throw new Error('boom');
         }),
       ).rejects.toThrow('boom');
@@ -334,7 +326,7 @@ describe('Ledger', () => {
       expect((await readJson(jsonPath)).core).toEqual({ aviutl: '1.10' });
     });
 
-    it('中で例外が起きた後も set は即時書き込みに戻る(トランザクションを閉じ忘れない)', async () => {
+    it('中で例外が起きた後も書き込みは即時に戻る(トランザクションを閉じ忘れない)', async () => {
       const installationPath = await makeInstPath();
       const jsonPath = Ledger.getPath(installationPath);
       const ledger = await Ledger.load(installationPath);
@@ -345,14 +337,14 @@ describe('Ledger', () => {
         }),
       ).rejects.toThrow('boom');
 
-      // 閉じ忘れると以降の set が遅延側へ落ち、二度と書き込まれない
-      await ledger.set('core.exedit', '0.92');
+      // 閉じ忘れると以降の書き込みが遅延側へ落ち、二度と書き込まれない
+      await ledger.setCore('exedit', '0.92');
       expect((await readJson(jsonPath)).core).toEqual({ exedit: '0.92' });
     });
   });
 
   describe('round-trip', () => {
-    it('書き込んだ内容がディスクへ反映され、読み直しても同じ値になる', async () => {
+    it('書き込んだ内容がディスクへ反映される', async () => {
       const installationPath = await makeInstPath();
 
       const writer = await Ledger.load(installationPath);
@@ -366,14 +358,6 @@ describe('Ledger', () => {
         packages: {
           'author/plugin': { id: 'author/plugin', version: 'v1.2.3' },
         },
-      });
-
-      const reader = await Ledger.load(installationPath);
-      expect(await reader.get('core.aviutl')).toBe('1.10');
-      expect(await reader.get('core.exedit')).toBe('0.92');
-      expect(await reader.get('packages.author/plugin')).toEqual({
-        id: 'author/plugin',
-        version: 'v1.2.3',
       });
     });
   });
@@ -416,11 +400,27 @@ describe('Ledger', () => {
 
       const writer = await Ledger.load(installationPath);
       await writer.transaction(async () => {
-        await writer.setCore('aviutl', '1.10');
+        await writer.addPackage('author/plugin', '1.0');
 
         const reader = await Ledger.load(installationPath);
-        expect(await reader.get('core.aviutl')).toBe('1.10');
+        expect(await reader.hasPackage('author/plugin')).toBe(true);
       });
+    });
+
+    it('トランザクション中は別経路の書き込みもディスクへの反映を待つ', async () => {
+      const installationPath = await makeInstPath();
+      const jsonPath = Ledger.getPath(installationPath);
+
+      const writer = await Ledger.load(installationPath);
+      await writer.transaction(async () => {
+        const other = await Ledger.load(installationPath);
+        await other.addPackage('author/installed', '1.0');
+        expect(await pathExists(jsonPath)).toBe(false);
+      });
+
+      expect(Object.keys((await readJson(jsonPath)).packages)).toEqual([
+        'author/installed',
+      ]);
     });
   });
 

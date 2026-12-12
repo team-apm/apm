@@ -382,8 +382,9 @@ describe('core service', () => {
       expect(await pathExists(path.join(installationPath, 'aviutl.exe'))).toBe(
         true,
       );
-      const ledger = await Ledger.load(installationPath);
-      expect(await ledger.get('core.aviutl')).toBe('1.10');
+      expect(
+        (await readJson(path.join(installationPath, 'apm.json'))).core.aviutl,
+      ).toBe('1.10');
     });
 
     it('win32 ではインストールに成功するとショートカットを作る', async () => {
@@ -457,8 +458,9 @@ describe('core service', () => {
       expect(await pathExists(path.join(installationPath, 'aviutl.exe'))).toBe(
         true,
       );
-      const ledger = await Ledger.load(installationPath);
-      expect(await ledger.get('core.aviutl')).toBe('1.10');
+      expect(
+        (await readJson(path.join(installationPath, 'apm.json'))).core.aviutl,
+      ).toBe('1.10');
     });
   });
 
@@ -565,8 +567,12 @@ describe('core service', () => {
       config.modDate.setCore(new Date('2026-01-02').getTime());
       config.modDate.setPackages(new Date('2026-01-02').getTime());
       // apm.json が存在し convertMod が古い
-      const ledger = await Ledger.load(installationPath);
-      await ledger.set('convertMod', new Date('2026-01-01').getTime());
+      await writeJson(path.join(installationPath, 'apm.json'), {
+        dataVersion: '3',
+        core: {},
+        packages: {},
+        convertMod: new Date('2026-01-01').getTime(),
+      });
 
       await changeInstallationPath(ctx, inst);
 

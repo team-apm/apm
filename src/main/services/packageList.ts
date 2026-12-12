@@ -16,7 +16,6 @@ import {
   getManuallyInstalledFiles,
   states,
 } from '../../shared/packageUtil';
-import { LedgerObject } from '../../types/ledger';
 import type {
   PackageDefinition,
   PackageState,
@@ -99,15 +98,12 @@ export async function convertPackageIds(
 ) {
   const ledger = await inst.ledger();
   await ledger.transaction(async () => {
-    const packages = (await ledger.get('packages')) as {
-      [key: string]: { id: string };
-    };
+    const packages = await ledger.getPackages();
 
     const convDict = await getIdDict(ctx, true);
     convertV1LedgerPackages(packages, convDict);
 
-    await ledger.set('packages', packages);
-    await ledger.set('convertMod', modTime);
+    await ledger.replacePackages(packages, { convertMod: modTime });
   });
 }
 
@@ -225,9 +221,7 @@ export async function resolveInstallationStatus(
 ): Promise<{ manuallyInstalledFiles: string[]; packages: ResolvedPackage[] }> {
   const packages = await getPackages(ctx, inst);
   const ledger = await inst.ledger();
-  const ledgerPackages = (await ledger.get(
-    'packages',
-  )) as LedgerObject['packages'];
+  const ledgerPackages = await ledger.getPackages();
   const installedFiles = await getInstalledFiles(inst.path);
   const manuallyInstalledFiles = getManuallyInstalledFiles(
     installedFiles,
@@ -311,8 +305,8 @@ export async function getPackagesWithStatus(
   let exeditVer = '';
   try {
     const ledger = await inst.ledger();
-    aviUtlVer = (await ledger.get('core.' + 'aviutl', '')) as string;
-    exeditVer = (await ledger.get('core.' + 'exedit', '')) as string;
+    aviUtlVer = (await ledger.getCore('aviutl')) ?? '';
+    exeditVer = (await ledger.getCore('exedit')) ?? '';
   } catch (e) {
     log.info(e);
   }
@@ -382,9 +376,6 @@ export function getPackagesDates(
 
 /**
  * Returns the subset of the given package ids recorded in the ledger.
- * 旧 displayNicommonsIdList の apmJson.has('packages.' + id) 判定に相当する
- * (ID をパスとして渡さないので '.' を含む ID でも正しく引ける)
- * (dot-prop のパス解釈に依存するため判定ごと main 側で行う)。
  * @param {Installation} inst - The target installation.
  * @param {string[]} ids - Package ids to check.
  * @returns {Promise<string[]>} The ids recorded in the ledger.

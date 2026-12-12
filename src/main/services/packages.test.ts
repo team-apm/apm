@@ -26,6 +26,7 @@ import {
   openPackageFolder,
 } from './packageInstall';
 import {
+  convertPackageIds,
   getIdDict,
   getLedgerInstalledIds,
   getPackages,
@@ -361,6 +362,136 @@ describe('packages service', () => {
         caller().refreshList(installationPath),
       ).resolves.toBeUndefined();
     });
+
+    it('apm.json に packages キーが無いと一覧の表示が失敗する', async () => {
+      await writeJson(apmJsonPath(), { dataVersion: '3', core: {} });
+
+      await expect(
+        caller().getPackagesWithStatus(installationPath),
+      ).rejects.toThrow(/Cannot convert undefined or null to object/);
+    });
+
+    it('採認の途中で例外が起きても、それまでに採認した分は書く', async () => {
+      mocks.getInfo.mockResolvedValueOnce({
+        packages: [{ path: 'p.json', modified: '2026-01-01' }],
+      });
+      await writeCachedRepo(repo, {
+        version: 3,
+        packages: [
+          {
+            id: 'author/plugin',
+            name: 'プラグイン',
+            files: [{ filename: 'plugins/test.auf' }],
+            releases: [
+              {
+                version: '1.0',
+                integrity: {
+                  file: [
+                    {
+                      target: 'plugins/test.auf',
+                      hash: fromData('x').toString(),
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+          {
+            id: 'author/broken',
+            name: '壊れた版情報',
+            files: [{ filename: 'plugins/broken.auf' }],
+            releases: [{ version: '1.0' }],
+          },
+        ],
+      });
+      await writeFile(path.join(installationPath, 'plugins/broken.auf'), 'y');
+
+      await caller().refreshList(installationPath);
+
+      expect((await readJson(apmJsonPath())).packages).toEqual({
+        'author/plugin': { id: 'author/plugin', version: '1.0' },
+      });
+    });
+  });
+
+  describe('convertPackageIds', () => {
+    const apmJsonPath = () => path.join(installationPath, 'apm.json');
+
+    /**
+     * Makes the dictionary download wait until the returned function is called.
+     * @param {Record<string, string>} dict - The dictionary to serve.
+     * @returns {Promise<() => void>} Releases the pending download.
+     */
+    const holdDictDownload = async (dict: Record<string, string>) => {
+      const file = path.join(mocks.userDataDir.value, 'held-convert.json');
+      await writeJson(file, dict);
+      let release!: () => void;
+      const released = new Promise<void>((resolve) => (release = resolve));
+      mocks.downloadFile.mockImplementationOnce(async () => {
+        await released;
+        return file;
+      });
+      return release;
+    };
+
+    it('旧 ID の記録を新 ID へ写し、convertMod を書く', async () => {
+      await writeJson(apmJsonPath(), {
+        dataVersion: '3',
+        core: {},
+        packages: { old: { id: 'old', version: '1.0' } },
+      });
+      const release = await holdDictDownload({ old: 'author/new' });
+      release();
+
+      await convertPackageIds(ctx, inst, 123);
+
+      expect(await readJson(apmJsonPath())).toEqual({
+        dataVersion: '3',
+        core: {},
+        packages: { 'author/new': { id: 'author/new', version: '1.0' } },
+        convertMod: 123,
+      });
+    });
+
+    it('辞書の取得を待つ間の addPackage は、変換が終わるまでディスクに書かれない', async () => {
+      await writeJson(apmJsonPath(), {
+        dataVersion: '3',
+        core: {},
+        packages: { old: { id: 'old', version: '1.0' } },
+      });
+      const release = await holdDictDownload({ old: 'author/new' });
+
+      const converting = convertPackageIds(ctx, inst, 123);
+      await vi.waitFor(() => expect(mocks.downloadFile).toHaveBeenCalled());
+      const ledger = await Ledger.load(installationPath);
+      await ledger.addPackage('author/installed', '2.0');
+      expect(Object.keys((await readJson(apmJsonPath())).packages)).toEqual([
+        'old',
+      ]);
+
+      release();
+      await converting;
+
+      expect((await readJson(apmJsonPath())).packages).toEqual({
+        'author/new': { id: 'author/new', version: '1.0' },
+        'author/installed': { id: 'author/installed', version: '2.0' },
+      });
+    });
+
+    it('apm.json に packages キーが無いと失敗し、convertMod を書かない', async () => {
+      await writeJson(apmJsonPath(), { dataVersion: '3', core: {} });
+      const release = await holdDictDownload({});
+      release();
+
+      await expect(convertPackageIds(ctx, inst, 123)).rejects.toThrow(
+        TypeError,
+      );
+
+      expect(await readJson(apmJsonPath())).toEqual({
+        dataVersion: '3',
+        core: {},
+      });
+    });
   });
 
   describe('installPackageArchive', () => {
@@ -393,8 +524,11 @@ describe('packages service', () => {
       expect(await pathExists(path.join(installationPath, 'test.auf'))).toBe(
         true,
       );
-      const ledger = await Ledger.load(installationPath);
-      expect(await ledger.get('packages.author/plugin.version')).toBe('1.2');
+      expect(
+        (await readJson(path.join(installationPath, 'apm.json'))).packages[
+          'author/plugin'
+        ].version,
+      ).toBe('1.2');
     });
 
     it('isContinuous のパッケージはインストール日をバージョンとして記録する', async () => {
@@ -411,10 +545,9 @@ describe('packages service', () => {
 
       await installPackageArchive(inst, archivePath, packageState);
 
-      const ledger = await Ledger.load(installationPath);
-      const version = (await ledger.get(
-        'packages.author/continuous.version',
-      )) as string;
+      const { version } = (
+        await readJson(path.join(installationPath, 'apm.json'))
+      ).packages['author/continuous'];
       expect(version).toMatch(/^\d{4}\/\d{2}\/\d{2}$/);
     });
 
@@ -437,7 +570,7 @@ describe('packages service', () => {
 
       expect(result).toBe(false);
       const ledger = await Ledger.load(installationPath);
-      expect(await ledger.has('packages.author/missing')).toBe(false);
+      expect(await ledger.hasPackage('author/missing')).toBe(false);
     });
   });
 
@@ -674,7 +807,7 @@ describe('packages service', () => {
         await pathExists(path.join(installationPath, 'plugins/target.auf')),
       ).toBe(false);
       const ledger2 = await Ledger.load(installationPath);
-      expect(await ledger2.has('packages.a/b')).toBe(false);
+      expect(await ledger2.hasPackage('a/b')).toBe(false);
     });
 
     it('isInstallOnly のファイルは削除しない', async () => {
@@ -713,7 +846,7 @@ describe('packages service', () => {
       expect(result).toBe('removeFailed');
       // 失敗時は apm.json に残る(削除処理まで到達しない)
       const ledger2 = await Ledger.load(installationPath);
-      expect(await ledger2.has('packages.a/evil')).toBe(true);
+      expect(await ledger2.hasPackage('a/evil')).toBe(true);
     });
 
     it('script_ パッケージはローカル packages.json からも取り除く', async () => {
@@ -778,7 +911,7 @@ describe('packages service', () => {
       expect(local.packages[0].id).toMatch(/^script_/);
       expect(local.packages[0].developer).toBe('dev');
       const ledger = await Ledger.load(installationPath);
-      expect(await ledger.has('packages.' + local.packages[0].id)).toBe(true);
+      expect(await ledger.hasPackage(local.packages[0].id)).toBe(true);
     });
 
     it('スクリプトファイルが無ければ noScript', async () => {
