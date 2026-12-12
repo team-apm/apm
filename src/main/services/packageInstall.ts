@@ -1,4 +1,4 @@
-import { app, shell } from 'electron';
+import { app, type BrowserWindow, shell } from 'electron';
 import log from 'electron-log/main';
 import { existsSync, readdir as fsReaddir } from 'fs-extra';
 import { execFile } from 'node:child_process';
@@ -12,7 +12,7 @@ import type { Installation } from '../installation';
 import { unzipOrMove } from '../unzip';
 import { openBrowser } from './browser';
 import { downloadFile } from './download';
-import { runInstallFlow } from './installFlow';
+import { type ArchiveResolution, runInstallFlow } from './installFlow';
 import type { ServiceContext } from './serviceContext';
 
 /**
@@ -106,6 +106,62 @@ export type InstallPackageResult =
   | 'redownloadFailed'
   | 'installFailed';
 
+type ArchiveSource =
+  | { kind: 'local'; path: string }
+  | { kind: 'direct'; url: string }
+  | { kind: 'browser'; url: string };
+
+/**
+ * Fetches the archive from the source.
+ * @param {BrowserWindow} win - A browser window used for the download.
+ * @param {ArchiveSource} source - Where to fetch the archive from.
+ * @param {object} options - Options.
+ * @param {boolean} options.redownload - Whether this re-fetches after an integrity mismatch.
+ * @returns {Promise<ArchiveResolution<'downloadFailed' | 'redownloadFailed' | 'canceled'>>} The archive path or the failure status.
+ */
+async function fetchArchive(
+  win: BrowserWindow,
+  source: ArchiveSource,
+  { redownload }: { redownload: boolean },
+): Promise<
+  ArchiveResolution<'downloadFailed' | 'redownloadFailed' | 'canceled'>
+> {
+  const failure = redownload ? 'redownloadFailed' : 'downloadFailed';
+  switch (source.kind) {
+    case 'local':
+      return { archivePath: source.path };
+    case 'direct':
+      try {
+        return {
+          archivePath: await downloadFile(
+            win,
+            source.url,
+            redownload
+              ? { subDir: 'package' }
+              : { loadCache: true, subDir: 'package' },
+          ),
+        };
+      } catch (e) {
+        log.error(e);
+        return { failure };
+      }
+    case 'browser': {
+      const result = await openBrowser(win, source.url, 'package');
+      if (result.status === 'closed') {
+        log.info('The installation was canceled.');
+        return { failure: 'canceled' };
+      }
+      if (result.status === 'failed') {
+        log.error(
+          `The ${redownload ? 're-download' : 'download'} did not complete. URL:${source.url}`,
+        );
+        return { failure };
+      }
+      return { archivePath: result.savePath };
+    }
+  }
+}
+
 /**
  * Resolves the archive (local file / direct link / interactive browser) and
  * installs the package.
@@ -126,49 +182,28 @@ export async function installPackageFlow(
   { direct = false, archivePath }: { direct?: boolean; archivePath?: string },
 ): Promise<InstallPackageResult> {
   const { win } = ctx;
-  return await runInstallFlow<
-    'downloadFailed' | 'canceled' | 'redownloadFailed'
-  >(win, {
-    resolveArchive: async () => {
-      if (archivePath) return { archivePath };
-      if (direct) {
-        // direct 指定なのに directURL を持たないパッケージは、この先の
-        // ダウンロードで必ず失敗する
-        const directURL = packageState.info.directURL;
-        if (!directURL) {
-          throw new Error(
-            `The package has no direct URL. id:${packageState.id}`,
-          );
-        }
-        try {
-          return {
-            archivePath: await downloadFile(win, directURL, {
-              loadCache: true,
-              subDir: 'package',
-            }),
-          };
-        } catch (e) {
-          log.error(e);
-          return { failure: 'downloadFailed' as const };
-        }
-      }
-      const downloadResult = await openBrowser(
-        win,
-        packageState.info.downloadURLs[0],
-        'package',
-      );
-      if (downloadResult.status === 'closed') {
-        log.info('The installation was canceled.');
-        return { failure: 'canceled' as const };
-      }
-      if (downloadResult.status === 'failed') {
-        log.error(
-          `The download did not complete. URL:${packageState.info.downloadURLs[0]}`,
-        );
-        return { failure: 'downloadFailed' as const };
-      }
-      return { archivePath: downloadResult.savePath };
-    },
+  // downloadURLs は省略できるので、ブラウザ窓の経路になるまで読まない
+  const browserSource = (): ArchiveSource => ({
+    kind: 'browser',
+    url: packageState.info.downloadURLs[0],
+  });
+  let source: ArchiveSource;
+  if (archivePath) {
+    source = { kind: 'local', path: archivePath };
+  } else if (direct) {
+    // direct 指定なのに directURL を持たないパッケージは、この先の
+    // ダウンロードで必ず失敗する
+    const directURL = packageState.info.directURL;
+    if (!directURL) {
+      throw new Error(`The package has no direct URL. id:${packageState.id}`);
+    }
+    source = { kind: 'direct', url: directURL };
+  } else {
+    source = browserSource();
+  }
+
+  return await runInstallFlow(win, {
+    resolveArchive: () => fetchArchive(win, source, { redownload: false }),
     // integrity があるなら取得経路(直リンク・手動 DL・archivePath 渡し)に
     // よらず検証する。無いパッケージ(公式データの約 1/4)を弾かないのは、
     // 検証必須化すると既存パッケージのインストールが広く壊れるため
@@ -176,43 +211,11 @@ export async function installPackageFlow(
       (r) => r.version === packageState.info.latestVersion,
     )?.integrity?.archive,
     corruptLogUrl: packageState.info.directURL,
-    redownloadArchive: async () => {
-      if (direct) {
-        const directURL = packageState.info.directURL;
-        if (!directURL) {
-          throw new Error(
-            `The package has no direct URL. id:${packageState.id}`,
-          );
-        }
-        try {
-          return {
-            archivePath: await downloadFile(win, directURL, {
-              subDir: 'package',
-            }),
-          };
-        } catch (e) {
-          log.error(e);
-          return { failure: 'redownloadFailed' as const };
-        }
-      }
-      // 手動 DL・archivePath 渡しの経路はブラウザ窓での再取得になる
-      const redownloadResult = await openBrowser(
-        win,
-        packageState.info.downloadURLs[0],
-        'package',
-      );
-      if (redownloadResult.status === 'closed') {
-        log.info('The installation was canceled.');
-        return { failure: 'canceled' as const };
-      }
-      if (redownloadResult.status === 'failed') {
-        log.error(
-          `The re-download did not complete. URL:${packageState.info.downloadURLs[0]}`,
-        );
-        return { failure: 'redownloadFailed' as const };
-      }
-      return { archivePath: redownloadResult.savePath };
-    },
+    // 手動 DL・archivePath 渡しの経路はブラウザ窓での再取得になる
+    redownloadArchive: () =>
+      fetchArchive(win, source.kind === 'direct' ? source : browserSource(), {
+        redownload: true,
+      }),
     install: (resolvedArchivePath) =>
       installPackageArchive(inst, resolvedArchivePath, packageState),
   });

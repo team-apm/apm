@@ -678,6 +678,147 @@ describe('packages service', () => {
       );
 
       expect(result).toBe('downloadFailed');
+      expect(mocks.downloadFile).toHaveBeenCalledWith(win, 'u', {
+        loadCache: true,
+        subDir: 'package',
+      });
+    });
+
+    it('direct 指定なのに directURL が無ければダウンロードせずに失敗する', async () => {
+      await expect(
+        installPackageFlow(
+          ctx,
+          inst,
+          {
+            id: 'a/b',
+            info: { name: 'x', latestVersion: '1', files: [] },
+          } as unknown as Parameters<typeof installPackageFlow>[2],
+          { direct: true },
+        ),
+      ).rejects.toThrow('The package has no direct URL. id:a/b');
+      expect(mocks.downloadFile).not.toHaveBeenCalled();
+    });
+
+    it('ブラウザ経由で保存したファイルをインストールする', async () => {
+      const dir = path.join(mocks.userDataDir.value, 'Data/package');
+      const file = path.join(dir, 'browser.auf');
+      await writeFile(file, 'plugin');
+      mocks.openBrowser.mockResolvedValueOnce({
+        status: 'completed',
+        savePath: file,
+      });
+
+      const result = await installPackageFlow(
+        ctx,
+        inst,
+        {
+          id: 'a/browser',
+          info: {
+            name: 'x',
+            latestVersion: '1',
+            files: [{ filename: 'browser.auf' }],
+            downloadURLs: ['https://example.com/dl'],
+          },
+        } as unknown as Parameters<typeof installPackageFlow>[2],
+        {},
+      );
+
+      expect(result).toBe('success');
+      expect(await pathExists(path.join(installationPath, 'browser.auf'))).toBe(
+        true,
+      );
+    });
+
+    it.each([
+      ['completed', 'success'],
+      ['failed', 'redownloadFailed'],
+      ['closed', 'canceled'],
+    ] as const)(
+      'archivePath 渡しの integrity 不一致の再ダウンロードはブラウザ窓で行う(%s なら %s)',
+      async (status, expected) => {
+        const dir = path.join(mocks.userDataDir.value, 'Data/package');
+        const file = path.join(dir, 'given.auf');
+        await writeFile(file, 'tampered');
+        const fresh = path.join(dir, 'fresh.auf');
+        await writeFile(fresh, 'plugin');
+        mocks.showMessageBox.mockResolvedValueOnce({ response: 0 });
+        mocks.openBrowser.mockResolvedValueOnce({ status, savePath: fresh });
+
+        const result = await installPackageFlow(
+          ctx,
+          inst,
+          {
+            id: 'a/given',
+            info: {
+              name: 'x',
+              latestVersion: '1',
+              files: [{ filename: 'fresh.auf' }],
+              downloadURLs: ['https://example.com/dl'],
+              releases: [
+                {
+                  version: '1',
+                  integrity: {
+                    archive: fromData(Buffer.from('plugin')).toString(),
+                    file: [],
+                  },
+                },
+              ],
+            },
+          } as unknown as Parameters<typeof installPackageFlow>[2],
+          { archivePath: file },
+        );
+
+        expect(result).toBe(expected);
+        expect(mocks.openBrowser).toHaveBeenCalledOnce();
+        expect(mocks.openBrowser).toHaveBeenCalledWith(
+          win,
+          'https://example.com/dl',
+          'package',
+        );
+        expect(mocks.downloadFile).not.toHaveBeenCalled();
+      },
+    );
+
+    it('ブラウザ経由の integrity 不一致の再ダウンロードもブラウザ窓で行う', async () => {
+      const dir = path.join(mocks.userDataDir.value, 'Data/package');
+      const file = path.join(dir, 'viaBrowser.auf');
+      await writeFile(file, 'tampered');
+      mocks.openBrowser.mockResolvedValueOnce({
+        status: 'completed',
+        savePath: file,
+      });
+      mocks.showMessageBox.mockResolvedValueOnce({ response: 0 });
+      mocks.openBrowser.mockResolvedValueOnce({ status: 'failed' });
+
+      const result = await installPackageFlow(
+        ctx,
+        inst,
+        {
+          id: 'a/b',
+          info: {
+            name: 'x',
+            latestVersion: '1',
+            files: [],
+            directURL: 'https://example.com/x.auf',
+            downloadURLs: ['https://example.com/dl'],
+            releases: [
+              {
+                version: '1',
+                integrity: {
+                  archive:
+                    'sha384-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+                  file: [],
+                },
+              },
+            ],
+          },
+        } as unknown as Parameters<typeof installPackageFlow>[2],
+        {},
+      );
+
+      expect(result).toBe('redownloadFailed');
+      expect(mocks.openBrowser).toHaveBeenCalledTimes(2);
+      expect(mocks.downloadFile).not.toHaveBeenCalled();
     });
 
     it('ブラウザ経由のキャンセルは canceled', async () => {
