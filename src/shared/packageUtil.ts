@@ -1,7 +1,11 @@
 import type { Packages } from 'apm-schema';
 import path from 'node:path';
 import { LedgerObject } from '../types/ledger';
-import { PackageState } from '../types/packageState';
+import type {
+  PackageDefinition,
+  PackageState,
+  ResolvedPackage,
+} from '../types/packageState';
 import { compareVersionOp } from './compareVersion';
 import { verifyFilesByCount } from './install';
 import {
@@ -60,7 +64,7 @@ export function detectPackageTypes(
 export function getManuallyInstalledFiles(
   files: string[],
   installedPackages: LedgerObject['packages'],
-  packages: PackageState[],
+  packages: PackageDefinition[],
 ) {
   let retFiles = [...files];
   for (const packageState of packages) {
@@ -96,7 +100,7 @@ export function getManuallyInstalledFiles(
  * @returns {object} Installed version or installation status of the package
  */
 export function getInstalledVersionOfPackage(
-  packageState: PackageState,
+  packageState: PackageDefinition,
   installedFiles: string[],
   manuallyInstalledFiles: string[],
   installedPackages: LedgerObject['packages'],
@@ -151,11 +155,11 @@ export function getInstalledVersionOfPackage(
  * @returns {object[]} - packages
  */
 export function computePackagesStatus(
-  _packages: PackageState[],
+  _packages: ResolvedPackage[],
   aviUtlVer: string,
   exeditVer: string,
-) {
-  const packages = [..._packages].map((p) => {
+): PackageState[] {
+  const packages: PackageState[] = [..._packages].map((p) => {
     return { ...p };
   });
   const aviUtlR = /aviutl\d/;
