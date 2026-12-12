@@ -1,15 +1,11 @@
-import { mkdtemp, remove, writeFile } from 'fs-extra';
-import os from 'node:os';
-import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { PackageState } from '../types/packageState';
+import { parsePackageType, states } from './packageDisplay';
 import {
   computePackagesStatus,
   detectPackageTypes,
   getInstalledVersionOfPackage,
   getManuallyInstalledFiles,
-  parsePackageType,
-  states,
 } from './packageUtil';
 
 // 旧 src/renderer/main/packageUtil.ts の計算部分の特性化テスト
@@ -171,58 +167,44 @@ describe('getManuallyInstalledFiles', () => {
 });
 
 describe('getInstalledVersionOfPackage', () => {
-  const tempDirs: string[] = [];
+  const filesPresent = () => true;
+  const filesMissing = () => false;
 
-  /**
-   * Creates a temporary directory removed after each test.
-   * @param {string} prefix - A prefix of the directory name.
-   * @returns {Promise<string>} The created directory.
-   */
-  async function makeTempDir(prefix: string) {
-    const dir = await mkdtemp(path.join(os.tmpdir(), prefix));
-    tempDirs.push(dir);
-    return dir;
-  }
-
-  afterEach(async () => {
-    await Promise.all(tempDirs.splice(0).map((dir) => remove(dir)));
-  });
-
-  it('apm.json に無くファイルも無ければ未インストール', async () => {
-    const inst = await makeTempDir('apm-pkgstatus-');
+  it('apm.json に無くファイルも無ければ未インストール', () => {
     const p = makePackage('author/pkg', {
       files: [{ filename: 'pkg.auf' }],
     });
-    expect(getInstalledVersionOfPackage(p, [], [], {}, inst)).toEqual([
+    expect(getInstalledVersionOfPackage(p, [], [], {}, filesMissing)).toEqual([
       states.notInstalled,
       undefined,
     ]);
   });
 
-  it('ファイルが手動インストール扱いなら手動インストール済み', async () => {
-    const inst = await makeTempDir('apm-pkgstatus-');
+  it('ファイルが手動インストール扱いなら手動インストール済み', () => {
     const p = makePackage('author/pkg', {
       files: [{ filename: 'pkg.auf' }],
     });
     expect(
-      getInstalledVersionOfPackage(p, ['pkg.auf'], ['pkg.auf'], {}, inst),
+      getInstalledVersionOfPackage(
+        p,
+        ['pkg.auf'],
+        ['pkg.auf'],
+        {},
+        filesMissing,
+      ),
     ).toEqual([states.manuallyInstalled, undefined]);
   });
 
-  it('ファイルはあるが apm.json に無ければ他バージョンがインストール済み', async () => {
-    const inst = await makeTempDir('apm-pkgstatus-');
+  it('ファイルはあるが apm.json に無ければ他バージョンがインストール済み', () => {
     const p = makePackage('author/pkg', {
       files: [{ filename: 'pkg.auf' }],
     });
-    expect(getInstalledVersionOfPackage(p, ['pkg.auf'], [], {}, inst)).toEqual([
-      states.otherInstalled,
-      undefined,
-    ]);
+    expect(
+      getInstalledVersionOfPackage(p, ['pkg.auf'], [], {}, filesMissing),
+    ).toEqual([states.otherInstalled, undefined]);
   });
 
-  it('apm.json にあり実ファイルの検証が通ればインストール済み + バージョン', async () => {
-    const inst = await makeTempDir('apm-pkgstatus-');
-    await writeFile(path.join(inst, 'pkg.auf'), '');
+  it('apm.json にあり実ファイルの検証が通ればインストール済み + バージョン', () => {
     const p = makePackage('author/pkg', {
       files: [{ filename: 'pkg.auf' }],
     });
@@ -232,13 +214,12 @@ describe('getInstalledVersionOfPackage', () => {
         ['pkg.auf'],
         [],
         { 'author/pkg': { id: 'author/pkg', version: '1.2' } },
-        inst,
+        filesPresent,
       ),
     ).toEqual([states.installed, '1.2']);
   });
 
-  it('apm.json にあるが実ファイルが欠けていれば未導入ファイルあり', async () => {
-    const inst = await makeTempDir('apm-pkgstatus-');
+  it('apm.json にあるが実ファイルが欠けていれば未導入ファイルあり', () => {
     const p = makePackage('author/pkg', {
       files: [{ filename: 'pkg.auf' }],
     });
@@ -248,13 +229,12 @@ describe('getInstalledVersionOfPackage', () => {
         [],
         [],
         { 'author/pkg': { id: 'author/pkg', version: '1.2' } },
-        inst,
+        filesMissing,
       ),
     ).toEqual([states.installedButBroken, undefined]);
   });
 
-  it('isObsolete を含むパッケージは検証せずインストール済みになる', async () => {
-    const inst = await makeTempDir('apm-pkgstatus-');
+  it('isObsolete を含むパッケージは検証せずインストール済みになる', () => {
     const p = makePackage('author/pkg', {
       files: [
         { filename: 'pkg.auf' },
@@ -267,13 +247,12 @@ describe('getInstalledVersionOfPackage', () => {
         [],
         [],
         { 'author/pkg': { id: 'author/pkg', version: '1.2' } },
-        inst,
+        filesMissing,
       ),
     ).toEqual([states.installed, '1.2']);
   });
 
-  it('isInstallOnly のファイルは判定に使わない', async () => {
-    const inst = await makeTempDir('apm-pkgstatus-');
+  it('isInstallOnly のファイルは判定に使わない', () => {
     const p = makePackage('author/pkg', {
       files: [
         { filename: 'shared.dll', isInstallOnly: true },
@@ -282,7 +261,7 @@ describe('getInstalledVersionOfPackage', () => {
     });
     // shared.dll が存在しても otherInstalled にはならない
     expect(
-      getInstalledVersionOfPackage(p, ['shared.dll'], [], {}, inst),
+      getInstalledVersionOfPackage(p, ['shared.dll'], [], {}, filesMissing),
     ).toEqual([states.notInstalled, undefined]);
   });
 });

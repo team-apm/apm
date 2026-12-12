@@ -1,6 +1,4 @@
 import type { Packages } from 'apm-schema';
-import path from 'node:path';
-import { verifyFilesByCount } from '../main/install';
 import { LedgerObject } from '../types/ledger';
 import type {
   PackageDefinition,
@@ -8,10 +6,10 @@ import type {
   ResolvedPackage,
 } from '../types/packageState';
 import { compareVersionOp } from './compareVersion';
+import { extname } from './extname';
 import {
   DEPENDENCY_ID,
   type InstallationStatus,
-  parsePackageType,
   states,
 } from './packageDisplay';
 
@@ -31,11 +29,6 @@ const typeForExtention = {
 };
 type aviutlExtention = keyof typeof typeForExtention;
 
-/** Installation state of packages */
-// states / parsePackageType は fs 非依存の表示用モジュール
-// (src/shared/packageDisplay.ts)へ移設した。既存の import 経路を維持する
-export { parsePackageType, states };
-
 /**
  * Detects package types from the extensions of the files.
  * @param {object[]} files - A list of files of the package.
@@ -45,7 +38,7 @@ export function detectPackageTypes(
   files: Packages['packages'][number]['files'],
 ) {
   const types = files.flatMap((f) => {
-    const extention = path.extname(f.filename);
+    const extention = extname(f.filename);
     if (extention in typeForExtention) {
       return [typeForExtention[extention as aviutlExtention]];
     } else {
@@ -97,7 +90,7 @@ export function getManuallyInstalledFiles(
  * @param {string[]} installedFiles - List of installed files
  * @param {string[]} manuallyInstalledFiles - List of manually installed files
  * @param {object[]} installedPackages - A list of object from ledger
- * @param {string} installationPath - An installation path
+ * @param {(files: object[]) => boolean} filesExist - Whether all the files to be installed exist.
  * @returns {object} Installed version or installation status of the package
  */
 export function getInstalledVersionOfPackage(
@@ -105,7 +98,7 @@ export function getInstalledVersionOfPackage(
   installedFiles: string[],
   manuallyInstalledFiles: string[],
   installedPackages: LedgerObject['packages'],
-  installationPath: string,
+  filesExist: (files: PackageDefinition['info']['files']) => boolean,
 ): [InstallationStatus, string | undefined] {
   let installationStatus: InstallationStatus;
   let version: string | undefined;
@@ -133,7 +126,7 @@ export function getInstalledVersionOfPackage(
         version = installedPackage.version;
       } else {
         // Determine if the package has been installed properly.
-        if (verifyFilesByCount(installationPath, packageState.info.files)) {
+        if (filesExist(packageState.info.files)) {
           installationStatus = states.installed;
           version = installedPackage.version;
         } else {
