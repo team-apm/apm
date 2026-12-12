@@ -1,8 +1,12 @@
 import log from 'electron-log';
-import { readJson, rename } from 'fs-extra';
+import { copy, readJson, rename } from 'fs-extra';
 import path from 'node:path';
+import { parseLedger } from '../shared/parse/ledger';
 import { type LedgerObject } from '../types/ledger';
 import { writeJsonAtomic } from './writeJsonAtomic';
+
+const backupPathOf = (path: string) =>
+  `${path}.broken-${new Date().toISOString().replace(/[:.]/g, '-')}`;
 
 // 導入記録(ユビキタス言語の Ledger)。ディスク上の実体はインストール
 // フォルダ直下の apm.json で、ファイル名は互換のため変えない
@@ -74,17 +78,28 @@ class Ledger {
       // 次の書き込みで元の記録を消すので、退避もせず呼び出し元へ投げる
       if (!(e instanceof SyntaxError)) throw e;
     }
-    // typeof null === 'object' なので null と配列も通ってしまう。通すと
-    // 書き込みが例外になり(null)、あるいは JSON.stringify が付加プロパティを
-    // 落として(配列)、以後の書き込みが永久に捨てられる。壊れたファイルとして扱う
-    if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
-      this.object = value as LedgerObject;
-    } else {
+    let parsed: ReturnType<typeof parseLedger>;
+    try {
+      parsed = parseLedger(value);
+    } catch {
       // 手で直せるよう、上書きする前に元のファイルを残す
-      const backupPath = `${path}.broken-${new Date().toISOString().replace(/[:.]/g, '-')}`;
+      const backupPath = backupPathOf(path);
       await rename(path, backupPath);
       log.error(`Invalid apm.json was moved to ${backupPath}.`);
       this.object = { dataVersion: '3', core: {}, packages: {} };
+      return this;
+    }
+    this.object = parsed.ledger;
+    if (parsed.problems.length > 0) {
+      // 退避だけして書き戻しを次の書き込みまで待つと、書き込みの無いまま
+      // 起動するたびに退避が増える。移動にすると、書き戻す前に落ちたとき
+      // 残した記録まで apm.json から消える
+      const backupPath = backupPathOf(path);
+      await copy(path, backupPath);
+      log.error(
+        `${parsed.problems.join(' ')} Removed them from apm.json and copied the original to ${backupPath}.`,
+      );
+      await this.save();
     }
 
     return this;
