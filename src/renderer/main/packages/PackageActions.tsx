@@ -6,6 +6,7 @@ import { Button, Spinner } from 'react-bootstrap';
 import { states } from '../../../shared/packageDisplay';
 import type { PackageState } from '../../../types/packageState';
 import { useTRPC } from '../../trpc';
+import { installFailureMessage } from '../installResultMessages';
 import { type ActionPhase, usePhase } from '../usePhase';
 import { runPackagesListCheck } from './packagesListCheck';
 
@@ -151,16 +152,6 @@ function PackageActions({
 
     if (!result) {
       install.finish('エラーが発生しました。', 'danger');
-    } else if (result.route === 'flow') {
-      if (result.status === 'canceled') {
-        install.finish('インストールがキャンセルされました。', 'info');
-      } else if (result.status === 'downloadFailed') {
-        install.finish('ダウンロード中にエラーが発生しました。', 'danger');
-      } else if (result.status === 'notSupported') {
-        install.finish('未対応のスクリプトです。', 'danger');
-      } else {
-        install.finish('指定されたパッケージは存在しません。', 'danger');
-      }
     } else if (result.route === 'redirect') {
       if (result.status === 'success') {
         refreshLists();
@@ -168,18 +159,12 @@ function PackageActions({
       } else {
         install.finish('エラーが発生しました。', 'danger');
       }
-    } else if (result.status === 'noScript') {
-      install.finish('スクリプトが含まれていません。', 'danger');
-    } else if (result.status === 'containsPlugin') {
-      install.finish(
-        'プラグインが含まれているためインストールできません。',
-        'danger',
-      );
     } else if (result.status === 'success') {
       await checkPackagesList();
       install.finish('インストール完了', 'success');
     } else {
-      install.finish('エラーが発生しました。', 'danger');
+      const { message, color } = installFailureMessage(result.status);
+      install.finish(message, color);
     }
   };
 
@@ -232,19 +217,12 @@ function PackageActions({
       result = 'installFailed';
     }
 
-    if (result === 'canceled') {
-      install.finish('インストールがキャンセルされました。', 'info');
-    } else if (result === 'downloadFailed') {
-      install.finish('ダウンロード中にエラーが発生しました。', 'danger');
-    } else if (result === 'corrupt') {
-      install.finish('ファイルが一致しないため中止しました。', 'danger');
-    } else if (result === 'redownloadFailed') {
-      install.finish('ファイルのダウンロードに失敗しました。', 'danger');
-    } else if (result === 'success') {
+    if (result === 'success') {
       refreshLists();
       install.finish('インストール完了', 'success');
     } else {
-      install.finish('エラーが発生しました。', 'danger');
+      const { message, color } = installFailureMessage(result);
+      install.finish(message, color);
     }
   };
 
