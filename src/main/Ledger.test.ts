@@ -76,9 +76,6 @@ describe('Ledger', () => {
     });
 
     it('中身が null の apm.json は壊れているものとして扱う', async () => {
-      // typeof null === 'object' なので素通りしていた。素通りすると
-      // dot-prop の setProperty が無言で何もせず、以後の書き込みが
-      // 永久に捨てられる
       const installationPath = await makeInstPath();
       await fsPromises.writeFile(Ledger.getPath(installationPath), 'null');
 
