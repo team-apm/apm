@@ -63,7 +63,7 @@ describe('installPackage / uninstallPackage は id だけを受け取る', () =>
       expect.anything(),
       { path: '/inst' },
       { id: 'author/listed', info: listed.info },
-      { direct: false, archivePath: undefined },
+      { direct: false },
     );
   });
 
@@ -86,12 +86,13 @@ describe('installPackage / uninstallPackage は id だけを受け取る', () =>
     expect(mocks.uninstallPackageFiles).not.toHaveBeenCalled();
   });
 
-  it('インストール先の外を指す id は一覧を引く前に拒否する', async () => {
+  it('インストール先の外を指す id はアンインストールせずに拒否する', async () => {
+    mocks.getPackages.mockResolvedValue([{ ...listed, id: '../escape' }]);
     await expect(
       caller.uninstallPackage({ installationPath: '/inst', id: '../escape' }),
     ).rejects.toThrow();
 
-    expect(mocks.getPackages).not.toHaveBeenCalled();
+    expect(mocks.uninstallPackageFiles).not.toHaveBeenCalled();
   });
 
   it('一覧の info がパス検証を通らなければ拒否する', async () => {

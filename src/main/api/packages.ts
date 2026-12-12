@@ -81,25 +81,18 @@ const installPackageInput = (
   installationPath: string;
   id: string;
   direct: boolean;
-  archivePath?: string;
 } => {
   if (typeof value !== 'object' || value === null)
     throw new TypeError('An object is expected.');
-  const { installationPath, id, direct, archivePath } = value as Record<
-    string,
-    unknown
-  >;
+  const { installationPath, id, direct } = value as Record<string, unknown>;
   if (typeof installationPath !== 'string')
     throw new TypeError('installationPath is expected to be a string.');
   if (typeof direct !== 'boolean')
     throw new TypeError('direct is expected to be a boolean.');
-  if (archivePath !== undefined && typeof archivePath !== 'string')
-    throw new TypeError('archivePath is expected to be a string.');
   return {
     installationPath,
     id: packageIdInput(id),
     direct,
-    archivePath: archivePath as string | undefined,
   };
 };
 
@@ -237,7 +230,7 @@ export const packagesRouter = t.router({
         (await findPackage(ctx, ctx.inst, input.id)) as Parameters<
           typeof installPackageFlow
         >[2],
-        { direct: input.direct, archivePath: input.archivePath },
+        { direct: input.direct },
       );
     }),
   uninstallPackage: winInstProcedure
