@@ -27,6 +27,15 @@ describe('getNicommonsData', () => {
     );
   });
 
+  it('thumbnailURL が文字列でなければ捨てる', async () => {
+    mocks.fetch.mockResolvedValueOnce({
+      status: 200,
+      json: async () => ({ data: { node: { thumbnailURL: 1 } } }),
+    });
+
+    expect(await getNicommonsData('sm123')).toEqual({ node: {} });
+  });
+
   it('URL の構文になる文字を含む ID でも works エンドポイントから外れない', async () => {
     mocks.fetch.mockResolvedValueOnce({ status: 404 });
 
