@@ -304,7 +304,7 @@ export async function installScriptFlow(
 
   if ('redirect' in matchInfo) {
     // Determine which of the redirections can be installed and install them.
-    const packages = (await getPackagesWithStatus(ctx, inst, false)).packages;
+    const packages = (await getPackagesWithStatus(ctx, inst)).packages;
     const packageId = matchInfo.redirect
       .split('|')
       .find((candidate: string) =>

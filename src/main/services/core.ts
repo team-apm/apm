@@ -77,10 +77,45 @@ export async function getLedgerCoreVersions(
 }
 
 /**
+ * Records the core programs whose release integrity matches the installed
+ * files in the ledger, for those not recorded yet (manually installed ones).
+ * @param {ServiceContext} ctx - The service context.
+ * @param {Installation} inst - The target installation.
+ */
+export async function adoptManuallyInstalledCore(
+  ctx: ServiceContext,
+  inst: Installation,
+): Promise<void> {
+  const coreInfo = await getCoreInfo(ctx);
+  if (!inst.path || !coreInfo) return;
+  const ledger = await inst.ledger();
+  for (const program of ['aviutl', 'exedit'] as const) {
+    if (await ledger.has('core.' + program)) continue;
+    for (const release of coreInfo[program].releases) {
+      if (await checkIntegrity(inst.path, release.integrity.file))
+        await ledger.setCore(program, release.version);
+    }
+  }
+}
+
+/**
+ * Adds the AviUtl shortcut to the Start menu, or removes it if AviUtl is not
+ * installed or apm is not the installed version (win32 only).
+ * @param {Installation} inst - The target installation.
+ */
+export function updateAviUtlShortcut(inst: Installation): void {
+  if (process.platform !== 'win32') return;
+  const appDataPath = app.getPath('appData');
+  const aviutlPath = path.join(inst.path, 'aviutl.exe');
+  if (existsSync(aviutlPath) && isExeVersion()) {
+    addAviUtlShortcut(appDataPath, aviutlPath);
+  } else {
+    removeAviUtlShortcut(appDataPath);
+  }
+}
+
+/**
  * Returns the installed-version texts of AviUtl and 拡張編集.
- * 旧 src/renderer/main/core.ts の displayInstalledVersion の計算部分と同一の挙動。
- * 表示テキストの算出に加えて、整合性検証による導入記録の補正書き込みと
- * Start メニューショートカットの更新(win32 のみ)という副作用を持つ。
  * @param {ServiceContext} ctx - The service context.
  * @param {Installation} inst - The target installation.
  * @returns {Promise<{ aviutl: string; exedit: string }>} The texts to display.
@@ -92,18 +127,9 @@ export async function getInstalledVersionTexts(
   const coreInfo = await getCoreInfo(ctx);
   const texts = { aviutl: '未取得', exedit: '未取得' };
   if (inst.path && coreInfo) {
+    const ledger = await inst.ledger();
     for (const program of ['aviutl', 'exedit'] as const) {
       const progInfo: Program = coreInfo[program];
-
-      // Set the version of the manually installed program
-      const ledger = await inst.ledger();
-      if (!(await ledger.has('core.' + program))) {
-        for (const release of progInfo.releases) {
-          if (await checkIntegrity(inst.path, release.integrity.file))
-            await ledger.setCore(program, release.version);
-        }
-      }
-
       const installedVersion = (await ledger.has('core.' + program))
         ? ((await ledger.get('core.' + program)) as string)
         : null;
@@ -115,18 +141,6 @@ export async function getInstalledVersionTexts(
       );
     }
   }
-
-  // Add a shortcut to the Start menu
-  if (process.platform === 'win32') {
-    const appDataPath = app.getPath('appData');
-    const aviutlPath = path.join(inst.path, 'aviutl.exe');
-    if (existsSync(aviutlPath) && isExeVersion()) {
-      addAviUtlShortcut(appDataPath, aviutlPath);
-    } else {
-      removeAviUtlShortcut(appDataPath);
-    }
-  }
-
   return texts;
 }
 

@@ -273,35 +273,33 @@ export async function adoptManuallyInstalledPackages(
 }
 
 /**
- * Returns the packages with their status (doNotInstall / detached) computed.
- * 旧 src/renderer/main/package.ts の setPackagesList 前半
- * (getPackages → resolveInstallationStatus → 整合性による導入記録の補正 →
- * getPackagesStatus)と同一の挙動。adoptManuallyInstalled = false の場合は
- * 補正を行わない(旧 installScript の redirect 解決と同一)。
+ * Records the manually installed packages whose release integrity matches an
+ * installed file in the ledger.
  * @param {ServiceContext} ctx - The service context.
  * @param {Installation} inst - The target installation.
- * @param {boolean} adoptManuallyInstalled - Whether to guess installed packages from integrity.
+ */
+export async function adoptManuallyInstalled(
+  ctx: ServiceContext,
+  inst: Installation,
+): Promise<void> {
+  const { packages } = await resolveInstallationStatus(ctx, inst);
+  await adoptManuallyInstalledPackages(inst, packages);
+}
+
+/**
+ * Returns the packages with their status (doNotInstall / detached) computed.
+ * @param {ServiceContext} ctx - The service context.
+ * @param {Installation} inst - The target installation.
  * @returns {Promise<object>} List of manually installed files and packages.
  */
 export async function getPackagesWithStatus(
   ctx: ServiceContext,
   inst: Installation,
-  adoptManuallyInstalled: boolean,
 ): Promise<{ manuallyInstalledFiles: string[]; packages: PackageState[] }> {
-  let { manuallyInstalledFiles, packages } = await resolveInstallationStatus(
+  const { manuallyInstalledFiles, packages } = await resolveInstallationStatus(
     ctx,
     inst,
   );
-
-  if (adoptManuallyInstalled) {
-    // guess which packages are installed from integrity
-    const modified = await adoptManuallyInstalledPackages(inst, packages);
-    if (modified) {
-      const resolved = await resolveInstallationStatus(ctx, inst);
-      manuallyInstalledFiles = resolved.manuallyInstalledFiles;
-      packages = resolved.packages;
-    }
-  }
 
   let aviUtlVer = '';
   let exeditVer = '';
@@ -312,9 +310,10 @@ export async function getPackagesWithStatus(
   } catch (e) {
     log.info(e);
   }
-  packages = computePackagesStatus(packages, aviUtlVer, exeditVer);
-
-  return { manuallyInstalledFiles, packages };
+  return {
+    manuallyInstalledFiles,
+    packages: computePackagesStatus(packages, aviUtlVer, exeditVer),
+  };
 }
 
 /**
