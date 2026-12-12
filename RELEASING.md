@@ -4,7 +4,7 @@ This project uses [release-it](https://github.com/release-it/release-it) with [@
 
 ## Prerequisites
 
-- Node.js 24 or 22 (see `package.json` engines). Release CI uses Node 24.
+- Node.js 24 (see `package.json` engines). Release CI uses Node 24.
 - Yarn 1.x
 - `GITHUB_TOKEN` with permission to create releases (when publishing release notes to GitHub)
 - Write access to this repository
