@@ -56,23 +56,49 @@ describe('Ledger', () => {
       expect(await pathExists(Ledger.getPath(installationPath))).toBe(false);
     });
 
-    it('apm.json が壊れているときは既定値になり、ファイルは書き換えられない', async () => {
+    it('apm.json が壊れているときは退避してから既定値で始める', async () => {
       const installationPath = await makeInstPath();
       const jsonPath = Ledger.getPath(installationPath);
       await fsPromises.writeFile(jsonPath, 'not a json {{{');
 
       const ledger = await Ledger.load(installationPath);
-
-      // 次の書き込みまで壊れたファイルはそのまま残る(現行仕様)
-      expect(await fsPromises.readFile(jsonPath, 'utf8')).toBe(
-        'not a json {{{',
-      );
       await ledger.removePackage('author/missing');
+
+      const backups = (await fsPromises.readdir(installationPath)).filter(
+        (name) => name.startsWith('apm.json.broken-'),
+      );
+      expect(backups).toHaveLength(1);
+      expect(
+        await fsPromises.readFile(
+          path.join(installationPath, backups[0]),
+          'utf8',
+        ),
+      ).toBe('not a json {{{');
       expect(await readJson(jsonPath)).toEqual({
         dataVersion: '3',
         core: {},
         packages: {},
       });
+    });
+
+    it('壊れている以外の理由で読めないときは例外を投げ、次の load で読み直す', async () => {
+      const installationPath = await makeInstPath();
+      const jsonPath = Ledger.getPath(installationPath);
+      // ディレクトリを置くと readFile が EISDIR で失敗する(ロックや権限で
+      // 読めない状況の代わり)
+      await fsPromises.mkdir(jsonPath);
+
+      await expect(Ledger.load(installationPath)).rejects.toThrow();
+      expect(await pathExists(jsonPath)).toBe(true);
+
+      await fsPromises.rmdir(jsonPath);
+      await writeJson(jsonPath, {
+        dataVersion: '3',
+        core: { aviutl: '1.10' },
+        packages: {},
+      });
+      const ledger = await Ledger.load(installationPath);
+      expect(await ledger.getCore('aviutl')).toBe('1.10');
     });
 
     it('中身が null の apm.json は壊れているものとして扱う', async () => {
