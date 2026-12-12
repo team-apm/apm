@@ -289,16 +289,14 @@ describe('core service', () => {
     });
 
     it('採認に失敗してもインストール先の変更は失敗しない(core で失敗するとパッケージは採認しない)', async () => {
-      // apm.json の位置にディレクトリを置き、保存の rename を失敗させる
+      // apm.json の位置にディレクトリを置き、導入記録の読み書きを失敗させる
       await ensureDir(ledgerPath());
 
       await changeInstallationPath(ctx, inst);
 
       expect(config.getInstallationPath()).toBe(installationPath);
-      // ディレクトリへの rename は macOS / Linux では EISDIR、Windows では EPERM になる
-      expect(log.error).toHaveBeenCalledWith(
-        expect.objectContaining({ syscall: 'rename' }),
-      );
+      // エラーの種類は OS で違う(Windows の rename は EPERM)ので、種類までは見ない
+      expect(log.error).toHaveBeenCalledWith(expect.any(Error));
       expect(mocks.adoptManuallyInstalled).not.toHaveBeenCalled();
     });
 
