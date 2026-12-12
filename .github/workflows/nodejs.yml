@@ -19,12 +19,18 @@ jobs:
     name: Lint
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: '24'
           cache: 'yarn'
       - run: yarn install --frozen-lockfile
       - run: yarn run lint
       - run: yarn run lint:ts
-      - run: yarn test
+      - run: yarn test:coverage
+      # Codecov 等の外部サービスは使わない: トークン管理と第三者への送信が要るため。ジョブサマリーで足りる
+      - name: カバレッジをジョブサマリーに出す
+        if: always()
+        run: |
+          [ -f coverage/coverage.txt ] || exit 0
+          { echo '## Coverage'; echo '```'; cat coverage/coverage.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

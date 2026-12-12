@@ -1,4 +1,4 @@
-import React, { type JSX, useSyncExternalStore } from 'react';
+import { type JSX, useSyncExternalStore } from 'react';
 import { Card, Container, Form, ListGroup, Navbar } from 'react-bootstrap';
 import apmIcon from '../../../../icon/apm32.png';
 import {

@@ -5,6 +5,7 @@ import {
   pathExists,
   readJson,
   remove,
+  utimes,
   writeFile,
   writeJson,
 } from 'fs-extra';
@@ -190,6 +191,25 @@ describe('packages service', () => {
 
       expect(packages).toEqual([]);
       expect(mocks.showMessageBox).toHaveBeenCalledOnce();
+    });
+
+    it('同じ壊れた一覧のダイアログは 1 回だけ出し、ファイルが変われば再び出す', async () => {
+      const repo = 'https://example.com/broken.json';
+      config.dataUrl.setPackages([repo]);
+      const file = path.join(
+        mocks.userDataDir.value,
+        'Data/package',
+        `${getHash(repo)}_broken.json`,
+      );
+      await writeFile(file, 'not a json');
+
+      await getPackages(ctx, inst);
+      await getPackages(ctx, inst);
+      expect(mocks.showMessageBox).toHaveBeenCalledOnce();
+
+      await utimes(file, new Date(), new Date(Date.now() + 60_000));
+      await getPackages(ctx, inst);
+      expect(mocks.showMessageBox).toHaveBeenCalledTimes(2);
     });
 
     it('キャッシュが無い取得先は黙ってスキップする', async () => {

@@ -2,6 +2,18 @@
 // されるため、fs や electron に依存するモジュールを import しないこと
 
 export const states = {
+  installed: 'installed',
+  installedButBroken: 'installedButBroken',
+  manuallyInstalled: 'manuallyInstalled',
+  otherInstalled: 'otherInstalled',
+  notInstalled: 'notInstalled',
+} as const;
+
+export type InstallationStatus = (typeof states)[keyof typeof states];
+
+// 判定は states のキーで行い、日本語は表示するときだけ引く。表示文字列で
+// 判定すると、文言を変えたときに判定が黙って壊れる
+export const installationStatusLabels: Record<InstallationStatus, string> = {
   installed: 'インストール済み',
   installedButBroken: 'インストール済み（未導入ファイルあり）',
   manuallyInstalled: '手動インストール済み',

@@ -1,7 +1,9 @@
-import React, { type JSX, useEffect, useSyncExternalStore } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { type JSX, useEffect, useSyncExternalStore } from 'react';
 import { ListGroup } from 'react-bootstrap';
+import { installationStatusLabels } from '../../../shared/packageDisplay';
 import type { PackageState } from '../../../types/packageState';
-import { TRPCReact } from '../../trpc';
+import { useTRPC } from '../../trpc';
 import {
   getInstallationPath,
   subscribeInstallationPath,
@@ -26,10 +28,13 @@ function BatchInstallList(): JSX.Element {
     getInstallationPath,
   );
 
-  const utils = TRPCReact.useUtils();
-  const packagesQuery = TRPCReact.packages.getPackagesWithStatus.useQuery(
-    { installationPath, adoptManuallyInstalled: true },
-    { refetchOnWindowFocus: false },
+  const trpc = useTRPC();
+  const queryClient = useQueryClient();
+  const packagesQuery = useQuery(
+    trpc.packages.getPackagesWithStatus.queryOptions(
+      { installationPath, adoptManuallyInstalled: true },
+      { refetchOnWindowFocus: false, enabled: installationPath !== '' },
+    ),
   );
 
   // 他コンポーネント(BatchInstallButton / PackageActions / packagesListCheck)
@@ -38,11 +43,13 @@ function BatchInstallList(): JSX.Element {
   // ストアの購読で別に追う
   useEffect(() => {
     const listener = () => {
-      void utils.packages.getPackagesWithStatus.invalidate();
+      void queryClient.invalidateQueries(
+        trpc.packages.getPackagesWithStatus.pathFilter(),
+      );
     };
     window.addEventListener('apm-packages-changed', listener);
     return () => window.removeEventListener('apm-packages-changed', listener);
-  }, [utils]);
+  }, [queryClient, trpc]);
 
   // tRPC の Serialize 型はプロパティを optional 化するため元の型に戻す
   const packages = (packagesQuery.data?.packages ?? []) as PackageState[];
@@ -61,7 +68,10 @@ function BatchInstallList(): JSX.Element {
             <div className="name">{p.info.name}</div>
           </div>
           <div>
-            <span className="installed-version">{p.installationStatus}</span>
+            <span className="installed-version">
+              {p.installationStatus &&
+                installationStatusLabels[p.installationStatus]}
+            </span>
           </div>
         </ListGroup.Item>
       ))}

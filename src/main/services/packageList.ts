@@ -1,7 +1,7 @@
 import type { Packages } from 'apm-schema';
 import { dialog } from 'electron';
 import log from 'electron-log/main';
-import { existsSync, readdir as fsReaddir, readJson } from 'fs-extra';
+import { existsSync, readdir as fsReaddir, readJson, statSync } from 'fs-extra';
 import path from 'node:path';
 import { asyncFlatMap } from '../../shared/asyncFlatMap';
 import { checkIntegrity } from '../../shared/integrity';
@@ -17,7 +17,11 @@ import {
   states,
 } from '../../shared/packageUtil';
 import { LedgerObject } from '../../types/ledger';
-import { PackageState } from '../../types/packageState';
+import type {
+  PackageDefinition,
+  PackageState,
+  ResolvedPackage,
+} from '../../types/packageState';
 import type Config from '../Config';
 import type { Installation } from '../installation';
 import { downloadFile } from './download';
@@ -38,10 +42,7 @@ export function getPackagesDataUrl(config: Config, inst: Installation) {
     .getPackages()
     .concat(
       inst.path && inst.path.length > 0
-        ? [
-            inst.localRepoPath,
-            path.join(inst.path, 'editorPackages.json'),
-          ].filter((p) => existsSync(p))
+        ? [inst.localRepoPath, inst.editorRepoPath].filter((p) => existsSync(p))
         : [],
     );
 }
@@ -104,18 +105,22 @@ export async function convertPackageIds(
   });
 }
 
+// 壊れた一覧のダイアログを出したファイル(パスと更新時刻)。一覧は表示の
+// query のたびに読み直すので、覚えておかないと refetch ごとに同じダイアログが出る
+const reportedBrokenLists = new Set<string>();
+
 /**
  * Returns an object parsed from packages.json
  * 旧 src/renderer/main/packageUtil.ts の getPackages
  * (+ src/lib/parseJson.ts の getPackages の ID 変換)と同一の挙動。
  * @param {ServiceContext} ctx - The service context.
  * @param {Installation} inst - The target installation.
- * @returns {Promise<PackageState[]>} - A list of object parsed from packages.json
+ * @returns {Promise<PackageDefinition[]>} - A list of object parsed from packages.json
  */
 export async function getPackages(
   ctx: ServiceContext,
   inst: Installation,
-): Promise<PackageState[]> {
+): Promise<PackageDefinition[]> {
   const jsonList: Packages['packages'][] = [];
 
   for (const packageRepository of getPackagesDataUrl(ctx.config, inst)) {
@@ -132,6 +137,9 @@ export async function getPackages(
         jsonList.push(packagesInfo);
       } catch {
         log.error('Failed data processing.');
+        const key = `${packagesListFile.path}\n${statSync(packagesListFile.path).mtimeMs}`;
+        if (reportedBrokenLists.has(key)) continue;
+        reportedBrokenLists.add(key);
         await dialog.showMessageBox({
           title: 'データ解析エラー',
           message:
@@ -145,7 +153,7 @@ export async function getPackages(
     }
   }
 
-  const packages: PackageState[] = [];
+  const packages: PackageDefinition[] = [];
   for (const packagesInfo of jsonList) {
     for (const packageInfo of packagesInfo) {
       packages.push({
@@ -208,7 +216,7 @@ async function getInstalledFiles(installationPath: string) {
 export async function resolveInstallationStatus(
   ctx: ServiceContext,
   inst: Installation,
-): Promise<{ manuallyInstalledFiles: string[]; packages: PackageState[] }> {
+): Promise<{ manuallyInstalledFiles: string[]; packages: ResolvedPackage[] }> {
   const packages = await getPackages(ctx, inst);
   const ledger = await inst.ledger();
   const ledgerPackages = (await ledger.get(
@@ -220,18 +228,18 @@ export async function resolveInstallationStatus(
     ledgerPackages,
     packages,
   );
-  packages.forEach((p) => {
-    [p.installationStatus, p.version] = getInstalledVersionOfPackage(
-      p,
-      installedFiles,
-      manuallyInstalledFiles,
-      ledgerPackages,
-      inst.path,
-    );
-  });
   return {
     manuallyInstalledFiles: manuallyInstalledFiles,
-    packages: packages,
+    packages: packages.map((p) => {
+      const [installationStatus, version] = getInstalledVersionOfPackage(
+        p,
+        installedFiles,
+        manuallyInstalledFiles,
+        ledgerPackages,
+        inst.path,
+      );
+      return { ...p, installationStatus, version };
+    }),
   };
 }
 
@@ -240,12 +248,12 @@ export async function resolveInstallationStatus(
  * installed in the ledger, and returns whether the ledger was modified.
  * 旧 getPackagesWithStatus 内の fixIntegrity 分岐の切り出し(挙動同一)。
  * @param {Installation} inst - The target installation.
- * @param {PackageState[]} packages - Packages with their installation status.
+ * @param {ResolvedPackage[]} packages - Packages with their installation status.
  * @returns {Promise<boolean>} Whether the ledger was modified.
  */
 export async function adoptManuallyInstalledPackages(
   inst: Installation,
-  packages: PackageState[],
+  packages: ResolvedPackage[],
 ): Promise<boolean> {
   const ledger = await inst.ledger();
   let modified = false;
