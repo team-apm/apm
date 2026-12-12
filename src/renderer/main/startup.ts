@@ -1,31 +1,13 @@
 import log from 'electron-log/renderer';
 import type { useTRPCClient } from '../trpc';
+import { createStore } from './createStore';
 import { setInstallationPath } from './installationPath';
 
 // 初回起動かどうかのモジュールストア(TutorialAlert が購読する)。
 // 値は起動フローが一度だけ false → true に変えうるのみ
-let firstLaunch = false;
-const listeners = new Set<() => void>();
-
-/**
- * Returns whether this is the first launch (for useSyncExternalStore).
- * @returns {boolean} Whether this is the first launch.
- */
-export function getFirstLaunch(): boolean {
-  return firstLaunch;
-}
-
-/**
- * Subscribes to the first-launch flag changes (for useSyncExternalStore).
- * @param {() => void} listener - Called on change.
- * @returns {() => void} The unsubscribe function.
- */
-export function subscribeFirstLaunch(listener: () => void) {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
+const firstLaunchStore = createStore(false);
+export const { get: getFirstLaunch, subscribe: subscribeFirstLaunch } =
+  firstLaunchStore;
 
 type TrpcClient = ReturnType<typeof useTRPCClient>;
 
@@ -87,10 +69,7 @@ export async function runStartupFlow(client: TrpcClient): Promise<void> {
     window.dispatchEvent(new Event('apm-packages-changed'));
 
     // *UI*
-    if (isFirstLaunch) {
-      firstLaunch = true;
-      listeners.forEach((listener) => listener());
-    }
+    if (isFirstLaunch) firstLaunchStore.set(true);
     setInstallationPath(installationPath);
     // インストール先確定後に ProgramRow・データエディタへ再描画を通知する
     // (旧 preload と同じく、確定前にも一度発火している)
