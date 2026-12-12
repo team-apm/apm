@@ -4,9 +4,14 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const JAPANESE_LITERAL = /(['"`])((?:(?!\1).)*[぀-ヿ一-鿿](?:(?!\1).)*)\1/g;
+// 引用符で囲んだリテラル単位で拾うと、JSX のテキスト・複数行のテンプレート・HTML を見落とすので、日本語の連なりを数える
+const JAPANESE_RUN = /[々぀-ヿ一-鿿、。「」（）！？]+/g;
+const COMMENT_LINE = /^\s*(\/\/|\/?\*|<!--)/;
+const TRAILING_COMMENT = /\s\/\/.*$/;
 const TEST_FILE = /\.(test|spec)\.[cm]?[jt]sx?$/;
-const TEST_CASE = /^\s*(it|test|describe)(\.\w+)?\(/;
+const TEST_CASE = /^\s*(it|test|describe)(\.\w+)*\(/;
+const WEAKENED_TEST = /\.(skip|only|skipIf|runIf|todo|fails)\b/;
+const VERSION_LINE = /^\s+"[@\w./-]+": "[\^~]?\d[^"]*",?$/;
 
 /**
  * Parses `git diff --unified=0` output into added and removed lines per file.
@@ -32,12 +37,14 @@ export function parseDiff(diff) {
   return files;
 }
 
-const COMMENT = /^\s*(\/\/|\/?\*)/;
-const japaneseLiterals = (lines) =>
+// 集合で比べる: 重複した文言を表の 1 か所にまとめる変更を、文言の変更と見なさないため
+const japaneseRuns = (lines) =>
   new Set(
     lines
-      .filter((l) => !COMMENT.test(l))
-      .flatMap((l) => [...l.matchAll(JAPANESE_LITERAL)].map((m) => m[2])),
+      .filter((l) => !COMMENT_LINE.test(l))
+      .flatMap(
+        (l) => l.replace(TRAILING_COMMENT, '').match(JAPANESE_RUN) ?? [],
+      ),
   );
 
 /**
@@ -64,6 +71,14 @@ export function classify(pr, policy) {
       reasons.push(
         `AGENTS.md「既知の固定」の依存に触れる: ${pinned.join(', ')}`,
       );
+    // dependabot のブランチに後から積んだコミット(scripts や resolutions の変更)を免除しないため
+    const other = touched.filter(
+      (l) => l.trim() !== '' && !VERSION_LINE.test(l),
+    );
+    if (other.length > 0)
+      reasons.push(
+        `package.json のバージョン以外の行が変わる: ${other[0].trim()}`,
+      );
   } else if (!type) {
     reasons.push('タイトルが Conventional Commits ではない');
   } else if (type[3]) {
@@ -76,7 +91,12 @@ export function classify(pr, policy) {
   const exempt = isDependabot ? ['package.json', 'yarn.lock'] : [];
   const hits = pr.files
     .map((f) => f.path)
-    .filter((p) => !exempt.includes(p) && judgePaths.some((re) => re.test(p)));
+    .filter(
+      (p) =>
+        !exempt.includes(p) &&
+        !TEST_FILE.test(p) &&
+        judgePaths.some((re) => re.test(p)),
+    );
   if (hits.length > 0) reasons.push(`判断が要るファイル: ${hits.join(', ')}`);
 
   if (!isDependabot) {
@@ -99,17 +119,19 @@ export function classify(pr, policy) {
     reasons.push(
       `テストケースが減る: -${removedCases.length} +${addedCases.length}`,
     );
-  if (tests.some((f) => f.added.some((l) => /\.(skip|only)\(/.test(l))))
-    reasons.push('.skip / .only を足している');
+  if (tests.some((f) => f.added.some((l) => WEAKENED_TEST.test(l))))
+    reasons.push(
+      'テストを止める修飾(.skip / .only / .skipIf など)を足している',
+    );
 
   const source = pr.files.filter(
     (f) => f.path.startsWith('src/') && !TEST_FILE.test(f.path),
   );
-  const before = japaneseLiterals(source.flatMap((f) => f.removed));
-  const after = japaneseLiterals(source.flatMap((f) => f.added));
+  const before = japaneseRuns(source.flatMap((f) => f.removed));
+  const after = japaneseRuns(source.flatMap((f) => f.added));
   const changed = [
-    ...[...before].filter((s) => !after.has(s)),
-    ...[...after].filter((s) => !before.has(s)),
+    ...[...before].filter((x) => !after.has(x)),
+    ...[...after].filter((x) => !before.has(x)),
   ];
   if (changed.length > 0)
     reasons.push(
@@ -134,13 +156,16 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     GITHUB_OUTPUT,
     GITHUB_STEP_SUMMARY,
   } = process.env;
+  // --text: PR が .gitattributes で差分を binary 扱いにして中身の検査を外せないようにする
   const diff = execFileSync(
     'git',
     [
       'diff',
+      '--text',
       '--unified=0',
       '--no-color',
       '--no-renames',
+      '--no-ext-diff',
       `${BASE_SHA}...${HEAD_SHA}`,
     ],
     { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },

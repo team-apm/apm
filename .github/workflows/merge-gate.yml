@@ -2,8 +2,10 @@
 # 基準は .github/merge-policy.json。マージはしない(auto-merge の有効化は別の判断)
 name: merge-gate
 
+# pull_request ではなく pull_request_target: pull_request だと PR 側の workflow が動き、
+# PR が自分の判定を書き換えられる。PR のコードは実行せず、git diff で読むだけにする
 on:
-  pull_request:
+  pull_request_target:
     types: [opened, synchronize, reopened, edited, ready_for_review]
 
 permissions:
@@ -12,7 +14,7 @@ permissions:
   issues: write
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: merge-gate-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
@@ -22,10 +24,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
         with:
+          ref: ${{ github.event.pull_request.base.sha }}
           fetch-depth: 0
           persist-credentials: false
-      # 基準は base 側のものを使う。PR 自身が基準を書き換えて auto-ok を得られないようにするため
-      - run: git checkout ${{ github.event.pull_request.base.sha }} -- .github/merge-policy.json scripts/merge-gate.mjs scripts/merge-gate.test.mjs || true
+      - run: git fetch --no-tags origin "+refs/pull/${PR}/head:refs/remotes/pr/head"
+        env:
+          PR: ${{ github.event.pull_request.number }}
       - run: node --test scripts/merge-gate.test.mjs
       - id: gate
         run: node scripts/merge-gate.mjs
@@ -34,9 +38,9 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
-      # fork からの PR はトークンが読み取り専用でラベルを付けられない。判定はサマリーに残る
+      # 判定が失敗しても前回の auto-ok を残さない(VERDICT が空なら needs-maintainer になる)
       - name: ラベルを付ける
-        continue-on-error: true
+        if: always()
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
