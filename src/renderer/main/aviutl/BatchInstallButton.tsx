@@ -1,19 +1,15 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { Core } from 'apm-schema';
 import log from 'electron-log/renderer';
-import { type JSX, useEffect, useRef, useState } from 'react';
+import type { JSX } from 'react';
 import { Button, Spinner } from 'react-bootstrap';
 import { states } from '../../../shared/packageDisplay';
 import { programs } from '../../../shared/programs';
 import type { PackageState } from '../../../types/packageState';
 import { useTRPC } from '../../trpc';
 import { getInstallationPath } from '../installationPath';
+import { usePhase } from '../usePhase';
 import { abortsBatchInstall } from './batchInstallAbort';
-
-type ButtonPhase =
-  | { kind: 'idle' }
-  | { kind: 'loading' }
-  | { kind: 'message'; message: string; color: 'success' | 'danger' };
 
 const IDLE_LABEL = 'AviUtl・拡張編集とおすすめプラグインのインストール';
 
@@ -25,9 +21,7 @@ const IDLE_LABEL = 'AviUtl・拡張編集とおすすめプラグインのイン
  * @returns {JSX.Element} The rendered component.
  */
 function BatchInstallButton(): JSX.Element {
-  const [phase, setPhase] = useState<ButtonPhase>({ kind: 'idle' });
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
+  const { phase, start, finish } = usePhase();
 
   const trpc = useTRPC();
   const queryClient = useQueryClient();
@@ -38,17 +32,9 @@ function BatchInstallButton(): JSX.Element {
     trpc.packages.installPackage.mutationOptions(),
   );
 
-  const finish = (message: string, color: 'success' | 'danger') => {
-    clearTimeout(timer.current);
-    setPhase({ kind: 'message', message, color });
-    timer.current = setTimeout(() => setPhase({ kind: 'idle' }), 3000);
-  };
-
   const onClick = async () => {
     if (phase.kind === 'loading') return;
-    // 前回の復帰タイマーが残っていると loading 中に idle へ戻されるため消す
-    clearTimeout(timer.current);
-    setPhase({ kind: 'loading' });
+    start();
 
     const installationPath = getInstallationPath();
     if (!installationPath) {

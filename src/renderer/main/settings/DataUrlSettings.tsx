@@ -1,10 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import log from 'electron-log/renderer';
-import { type JSX, useEffect, useRef, useState } from 'react';
+import { type JSX, useState } from 'react';
 import { Button, Col, Form, Row, Spinner } from 'react-bootstrap';
 import { useTRPC } from '../../trpc';
-
-type ButtonPhase = 'idle' | 'loading' | 'success' | 'danger';
+import { usePhase } from '../usePhase';
 
 /**
  * The data files URL settings form (データ取得先・追加データ取得先).
@@ -17,9 +16,7 @@ function DataUrlSettings() {
   const { data } = useQuery(trpc.settings.getDataUrls.queryOptions());
   const [mainUrl, setMainUrl] = useState<string | null>(null);
   const [extraUrls, setExtraUrls] = useState<string | null>(null);
-  const [phase, setPhase] = useState<ButtonPhase>('idle');
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
+  const { phase, start, finish, reset } = usePhase();
 
   const setDataUrls = useMutation(trpc.settings.setDataUrls.mutationOptions());
   const updateInfo = useMutation(trpc.modList.updateInfo.mutationOptions());
@@ -30,9 +27,7 @@ function DataUrlSettings() {
   const extraValue = extraUrls ?? data?.extra ?? '';
 
   const onSet = async () => {
-    // 前回の復帰タイマーが残っていると loading 中に idle へ戻されるため消す
-    clearTimeout(timer.current);
-    setPhase('loading');
+    start();
     try {
       const result = await setDataUrls.mutateAsync({
         mainUrl: mainValue,
@@ -41,7 +36,7 @@ function DataUrlSettings() {
       // 未承認オリジンの確認ダイアログでキャンセルされたときは保存されて
       // いないので、成功でも失敗でもなく入力へ戻る
       if (result.canceled) {
-        setPhase('idle');
+        reset();
         return;
       }
       setMainUrl(result.mainUrl);
@@ -57,19 +52,15 @@ function DataUrlSettings() {
         await queryClient.invalidateQueries(
           trpc.settings.getDataUrls.pathFilter(),
         );
-        setPhase('success');
+        finish('設定完了', 'success');
       } else {
-        setPhase('danger');
+        finish('エラーが発生しました。', 'danger');
       }
     } catch (e) {
       log.error('Failed to set the data URLs.', e);
-      setPhase('danger');
+      finish('エラーが発生しました。', 'danger');
     }
-    timer.current = setTimeout(() => setPhase('idle'), 3000);
   };
-
-  const variant =
-    phase === 'success' ? 'success' : phase === 'danger' ? 'danger' : 'primary';
 
   return (
     <>
@@ -89,13 +80,13 @@ function DataUrlSettings() {
         </Col>
         <Col sm={3}>
           <Button
-            variant={variant}
+            variant={phase.kind === 'message' ? phase.color : 'primary'}
             className="w-100"
             id="set-data-url"
-            disabled={phase === 'loading'}
+            disabled={phase.kind === 'loading'}
             onClick={onSet}
           >
-            {phase === 'loading' ? (
+            {phase.kind === 'loading' ? (
               <>
                 <Spinner
                   as="span"
@@ -106,10 +97,8 @@ function DataUrlSettings() {
                 />
                 <span className="visually-hidden">Loading...</span>
               </>
-            ) : phase === 'success' ? (
-              '設定完了'
-            ) : phase === 'danger' ? (
-              'エラーが発生しました。'
+            ) : phase.kind === 'message' ? (
+              phase.message
             ) : (
               '設定'
             )}

@@ -1,5 +1,4 @@
-import { createStore } from '../createStore';
-import type { ActionPhase } from '../usePhase';
+import { createPhaseStore } from '../usePhase';
 
 // 旧 package.ts の checkPackagesList(パッケージ一覧の再取得ボタンフロー)の
 // React 側実装。設定タブの更新ボタン(ManualUpdateTable)・スクリプト
@@ -9,10 +8,8 @@ import type { ActionPhase } from '../usePhase';
 // Context ではなくモジュールシングルトン + useSyncExternalStore で共有する
 // (installationPath / startup の firstLaunch も同じパターン)。
 
-const phaseStore = createStore<ActionPhase>({ kind: 'idle' });
-const setPhase = phaseStore.set;
-export const { get: getPhase, subscribe: subscribePhase } = phaseStore;
-let timer: ReturnType<typeof setTimeout> | null = null;
+const phase = createPhaseStore();
+export const { get: getPhase, subscribe: subscribePhase } = phase;
 
 /**
  * Runs the packages-list check flow: shows the loading states, refreshes the
@@ -25,9 +22,7 @@ let timer: ReturnType<typeof setTimeout> | null = null;
 export async function runPackagesListCheck(
   refreshList: () => Promise<unknown>,
 ) {
-  // 前回の復帰タイマーが残っていると loading 中に idle へ戻されるため消す
-  if (timer !== null) clearTimeout(timer);
-  setPhase({ kind: 'loading' });
+  phase.start();
 
   try {
     // 再取得と日付の記録は main プロセス側(services/packageList.ts の
@@ -37,15 +32,9 @@ export async function runPackagesListCheck(
     // このイベントで再取得する
     window.dispatchEvent(new Event('apm-packages-changed'));
 
-    setPhase({ kind: 'message', message: '更新完了', color: 'success' });
+    phase.finish('更新完了', 'success');
   } catch (e) {
     console.error(e);
-    setPhase({
-      kind: 'message',
-      message: 'エラーが発生しました。',
-      color: 'danger',
-    });
+    phase.finish('エラーが発生しました。', 'danger');
   }
-
-  timer = setTimeout(() => setPhase({ kind: 'idle' }), 3000);
 }
