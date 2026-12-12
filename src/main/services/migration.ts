@@ -180,7 +180,7 @@ export async function migrationByFolder(
 
   const ledger = await inst.ledger();
   // dataVersion キーが無いのが v1
-  const version = (await ledger.get('dataVersion')) as string | undefined;
+  const version = await ledger.getDataVersion();
   if (version !== undefined && !OLD_DATA_VERSIONS.includes(version)) return;
 
   log.info(`Start migration: migrationByFolder(${inst.path})`);
@@ -198,14 +198,11 @@ export async function migrationByFolder(
   await ledger.transaction(async () => {
     // 2. repository は v3 のデータモデルに無い。v1 の値も v2 の値も使わない
     //    ので、旧実装のような URL 置換はせず削除だけする
-    const packages = (await ledger.get('packages')) as {
-      [key: string]: { repository?: string };
-    };
+    const packages = await ledger.getPackages();
     for (const id of Object.keys(packages)) {
-      delete packages[id].repository;
+      delete (packages[id] as { repository?: string }).repository;
     }
-    await ledger.set('packages', packages);
-    await ledger.set('dataVersion', '3');
+    await ledger.replacePackages(packages, { dataVersion: '3' });
   });
 
   // 3. ローカルリポジトリの変換は apm.json の確定後に行う。ここでの失敗が
