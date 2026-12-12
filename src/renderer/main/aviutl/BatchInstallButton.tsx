@@ -8,6 +8,7 @@ import { programs } from '../../../shared/programs';
 import type { PackageState } from '../../../types/packageState';
 import { useTRPC } from '../../trpc';
 import { getInstallationPath } from '../installationPath';
+import { abortsBatchInstall } from './batchInstallAbort';
 
 type ButtonPhase =
   | { kind: 'idle' }
@@ -19,7 +20,7 @@ const IDLE_LABEL = 'AviUtl・拡張編集とおすすめプラグインのイン
 /**
  * The batch-install button of the AviUtl tab.
  * 旧 core.ts の batchInstall(+ installProgram の btn なしルート)に相当する。
- * ダウンロード失敗・破損は旧実装どおり全体を中断し、それ以外の失敗は
+ * 再取得の失敗と破損による中止(abortsBatchInstall)は全体を中断し、それ以外の失敗は
  * 次の対象へ進む。ただし進んだぶんは件数を数えて最後に伝える。
  * @returns {JSX.Element} The rendered component.
  */
@@ -72,10 +73,8 @@ function BatchInstallButton(): JSX.Element {
           version: progInfo.latestVersion,
           installationPath,
         });
-        // 旧 installProgram の btn なしルート: ダウンロード失敗のみ全体を
-        // エラーにし、他の失敗は次へ進む
-        if (result === 'redownloadFailed') {
-          throw new Error('Failed downloading the archive file.');
+        if (abortsBatchInstall(result)) {
+          throw new Error(`Aborted the batch install: ${result}`);
         }
         if (result === 'success') {
           window.dispatchEvent(new Event('apm-core-changed'));
@@ -108,12 +107,8 @@ function BatchInstallButton(): JSX.Element {
           packageState: { id: packageState.id, info: packageState.info },
           direct: true,
         });
-        // 旧 installPackage の direct ルート: 中止・ダウンロード失敗は throw
-        if (result === 'corrupt') {
-          throw new Error('The archive does not match the integrity.');
-        }
-        if (result === 'redownloadFailed') {
-          throw new Error('Failed downloading the archive file.');
+        if (abortsBatchInstall(result)) {
+          throw new Error(`Aborted the batch install: ${result}`);
         }
         if (result === 'success') {
           // 一覧と日付表示の再取得(旧 setPackagesList 相当)
