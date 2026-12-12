@@ -17,6 +17,10 @@ import React, { useRef } from 'react';
 import { Button, Col, Spinner } from 'react-bootstrap';
 import { useTRPC, useTRPCClient } from '../trpc';
 import {
+  type EditorBinding,
+  shouldLoadEditorPackages,
+} from './editorPackagesBinding';
+import {
   getInstallationPath,
   subscribeInstallationPath,
 } from './installationPath';
@@ -174,6 +178,8 @@ export const MonacoEditorRenderer: React.FC = () => {
 
   const editorRef = useRef<editor.IStandaloneCodeEditor | null>(null);
   const monacoRef = useRef<Monaco | null>(null);
+  const bindingRef = useRef<EditorBinding | null>(null);
+  const loadEditorPackagesRef = useRef<() => Promise<void>>(async () => {});
   const save = usePhase();
   const trpc = useTRPC();
   const trpcClient = useTRPCClient();
@@ -220,15 +226,20 @@ export const MonacoEditorRenderer: React.FC = () => {
       }
 
       // editorPackages.json の読み書きは main プロセス側
-      // (src/main/services/packages.ts)
+      // (src/main/services/packages.ts)。保存先を今のインストール先にしないのは、
+      // 編集中に切り替わると前のフォルダの内容で新しいフォルダを上書きするため
+      const installationPath =
+        bindingRef.current?.installationPath ?? getInstallationPath();
       await setEditorPackagesMutation.mutateAsync({
-        installationPath: getInstallationPath(),
+        installationPath,
         packages: json as Packages['packages'],
       });
+      bindingRef.current = { installationPath, syncedText: editor.getValue() };
       // 一覧データの再取得(旧 checkPackagesList)は ManualUpdateTable が
       // このイベントを購読して行う
       window.dispatchEvent(new Event('apm-check-packages-list'));
       save.finish('保存完了', 'success');
+      void loadEditorPackagesRef.current();
     } catch (e) {
       log.error('Failed to save the extra packages.', e);
       save.finish('エラー', 'danger');
@@ -266,32 +277,49 @@ export const MonacoEditorRenderer: React.FC = () => {
       editor,
       monaco.editor.ContentWidgetPositionPreference.EXACT,
     );
-    // インストール先は起動フロー(startup.ts)が後から設定するため、未確定なら
-    // 確定を待って一度だけ読み込む(旧 EditorContextBridge の setOnload /
-    // setInstPath の両者待ち合わせ相当。読み込み失敗を無視するのも旧実装と同じ)。
-    // apm-core-changed ではなくストアを購読するのは、通知の発火とストア更新の
-    // 順序に依存しないため。あわせて解除経路も持てる — window へ登録していた
-    // 旧実装は解除しておらず、エディタが作り直されると多重登録になっていた
-    let loaded = false;
+    // インストール先は起動フロー(startup.ts)が後から設定し、AviUtl タブで
+    // 切り替えられもするため、ストアを購読して変わるたびに読み直す(読み込み失敗を
+    // 無視するのは旧実装と同じ)。apm-core-changed ではなくストアを購読するのは、
+    // 通知の発火とストア更新の順序に依存しないため。あわせて解除経路も持てる —
+    // window へ登録していた旧実装は解除しておらず、エディタが作り直されると
+    // 多重登録になっていた
     const loadEditorPackages = async () => {
-      if (loaded) return;
       const installationPath = getInstallationPath();
-      if (!installationPath) return;
-      loaded = true;
+      const textBefore = editor.getValue();
+      if (
+        !shouldLoadEditorPackages(
+          bindingRef.current,
+          installationPath,
+          textBefore,
+        )
+      )
+        return;
+      // 読めなかったときも空にする。前のインストール先の内容を残すと、保存で
+      // それを新しいインストール先へ書いてしまう
+      let text = '';
       try {
         const packages = (await trpcClient.packages.getEditorPackages.query(
           installationPath,
         )) as Packages['packages'];
-        if (packages.length === 0) return;
-        editor.setValue(JSON.stringify(packages));
-        await editor.getAction('editor.action.formatDocument')!.run();
+        if (packages.length > 0) text = JSON.stringify(packages);
       } catch {
         // ここだけログしない。パッケージ一覧をまだ取得していないプロファイルでは
         // getEditorPackages が必ず 'The version file does not exist.' で throw する
         // (e2e/monaco.spec.ts が実測で押さえている)。本物の失敗と区別できないので、
         // 区別できるようにしてからログする
       }
+      // 待つ間にインストール先が変わるか入力があれば、結果を捨てる。前者は
+      // 古い内容を新しいインストール先に結びつけてしまい、後者は入力を消す
+      if (
+        getInstallationPath() !== installationPath ||
+        editor.getValue() !== textBefore
+      )
+        return;
+      editor.setValue(text);
+      if (text) await editor.getAction('editor.action.formatDocument')!.run();
+      bindingRef.current = { installationPath, syncedText: editor.getValue() };
     };
+    loadEditorPackagesRef.current = loadEditorPackages;
     void loadEditorPackages();
     const unsubscribe = subscribeInstallationPath(
       () => void loadEditorPackages(),
