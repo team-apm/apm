@@ -45,12 +45,17 @@ export async function getScriptsList(ctx: ServiceContext, update: boolean) {
   };
 
   for (const url of dictUrl) {
-    const scriptsJson = await downloadFile(win, url, {
-      loadCache: !update,
-      subDir: 'package',
-      keyText: url,
-    });
-    if (!scriptsJson) continue;
+    let scriptsJson: string;
+    try {
+      scriptsJson = await downloadFile(win, url, {
+        loadCache: !update,
+        subDir: 'package',
+        keyText: url,
+      });
+    } catch (e) {
+      log.error(e);
+      continue;
+    }
     const json: Scripts = await readJson(scriptsJson);
     result.webpage = result.webpage.concat(json.webpage);
     result.scripts = result.scripts.concat(json.scripts);

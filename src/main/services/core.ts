@@ -171,25 +171,29 @@ export async function installCoreProgram(
 
   return await runInstallFlow<'downloadFailed' | 'redownloadFailed'>(win, {
     resolveArchive: async () => {
-      const archivePath = await downloadFile(win, url, {
-        loadCache: true,
-        subDir: 'core',
-      });
-      if (!archivePath) {
-        log.error('Failed downloading a file.');
+      try {
+        return {
+          archivePath: await downloadFile(win, url, {
+            loadCache: true,
+            subDir: 'core',
+          }),
+        };
+      } catch (e) {
+        log.error(e);
         return { failure: 'downloadFailed' as const };
       }
-      return { archivePath };
     },
     integrity: release.integrity.archive,
     corruptLogUrl: url,
     redownloadArchive: async () => {
-      const archivePath = await downloadFile(win, url, { subDir: 'core' });
-      if (!archivePath) {
-        log.error(`Failed downloading the archive file. URL:${url}`);
+      try {
+        return {
+          archivePath: await downloadFile(win, url, { subDir: 'core' }),
+        };
+      } catch (e) {
+        log.error(e);
         return { failure: 'redownloadFailed' as const };
       }
-      return { archivePath };
     },
     install: async (archivePath) => {
       const unzippedPath = await unzip(archivePath);

@@ -163,6 +163,17 @@ describe('migration service', () => {
       );
     });
 
+    it('config.json を退避できなければ throw し、データ取得先を消さない', async () => {
+      config.dataUrl.setMain('https://example.com/custom/');
+      config.setDataVersion('2');
+      mocks.downloadFile.mockRejectedValueOnce(new Error('disk full'));
+
+      await expect(migrationGlobal(ctx)).rejects.toThrow('disk full');
+
+      expect(config.dataUrl.getMain()).toBe('https://example.com/custom/');
+      expect(config.getDataVersion()).toBe('2');
+    });
+
     it('v3 が読まないキャッシュだけを消す', async () => {
       config.dataUrl.setMain(OLD_DEFAULT_DATA_URL);
       await ensureDir(dataPath('core'));
@@ -296,15 +307,13 @@ describe('migration service', () => {
     });
 
     it('バックアップを取れなかったときは apm.json を書き換えない', async () => {
-      mocks.downloadFile.mockResolvedValueOnce(undefined as unknown as string);
+      mocks.downloadFile.mockRejectedValueOnce(new Error('disk full'));
       await writeLedger({
         core: {},
         packages: { 'author/pkg': { id: 'author/pkg', repository: 'x' } },
       });
 
-      await expect(migrationByFolder(ctx, inst)).rejects.toThrow(
-        /Failed to back up/,
-      );
+      await expect(migrationByFolder(ctx, inst)).rejects.toThrow('disk full');
 
       const ledger = await readLedger();
       expect(ledger.dataVersion).toBeUndefined();

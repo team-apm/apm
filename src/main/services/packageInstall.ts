@@ -163,15 +163,17 @@ export async function installPackageFlow(
             `The package has no direct URL. id:${packageState.id}`,
           );
         }
-        const resolvedArchivePath = await downloadFile(win, directURL, {
-          loadCache: true,
-          subDir: 'package',
-        });
-        if (!resolvedArchivePath) {
-          log.error('Failed downloading a file.');
+        try {
+          return {
+            archivePath: await downloadFile(win, directURL, {
+              loadCache: true,
+              subDir: 'package',
+            }),
+          };
+        } catch (e) {
+          log.error(e);
           return { failure: 'downloadFailed' as const };
         }
-        return { archivePath: resolvedArchivePath };
       }
       const downloadResult = await openBrowser(
         win,
@@ -206,16 +208,14 @@ export async function installPackageFlow(
           );
         }
         // 再ダウンロード先が subDir 'core' なのは旧実装のままの挙動
-        const resolvedArchivePath = await downloadFile(win, directURL, {
-          subDir: 'core',
-        });
-        if (!resolvedArchivePath) {
-          log.error(
-            `Failed downloading the archive file. URL:${packageState.info.directURL}`,
-          );
+        try {
+          return {
+            archivePath: await downloadFile(win, directURL, { subDir: 'core' }),
+          };
+        } catch (e) {
+          log.error(e);
           return { failure: 'redownloadFailed' as const };
         }
-        return { archivePath: resolvedArchivePath };
       }
       // 手動 DL・archivePath 渡しの経路はブラウザ窓での再取得になる
       const redownloadResult = await openBrowser(
