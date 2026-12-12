@@ -204,10 +204,11 @@ export async function installPackageFlow(
             `The package has no direct URL. id:${packageState.id}`,
           );
         }
-        // 再ダウンロード先が subDir 'core' なのは旧実装のままの挙動
         try {
           return {
-            archivePath: await downloadFile(win, directURL, { subDir: 'core' }),
+            archivePath: await downloadFile(win, directURL, {
+              subDir: 'package',
+            }),
           };
         } catch (e) {
           log.error(e);
