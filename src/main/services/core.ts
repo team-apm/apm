@@ -200,8 +200,6 @@ export async function installCoreProgram(
     },
     install: async (archivePath) => {
       const unzippedPath = await unzip(archivePath);
-      // install() の戻り値を検証しないのは旧実装のままの挙動
-      // (core は配置数の検証をせず、throw しなければ成功とみなす)
       await install(unzippedPath, inst.path, progInfo.files, true);
 
       const ledger = await inst.ledger();
