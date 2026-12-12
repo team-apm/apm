@@ -3,6 +3,7 @@ import {
   isSafeRelativePath,
   validatePackageInfo,
 } from '../../shared/packageInfoValidation';
+import type { Installation } from '../installation';
 import {
   installPackageFlow,
   openPackageFolder,
@@ -23,6 +24,7 @@ import {
 } from '../services/packageShare';
 import { uninstallPackageFiles } from '../services/packageUninstall';
 import { getScriptsList, installScriptFlow } from '../services/scriptInstall';
+import type { ServiceContext } from '../services/serviceContext';
 import {
   instProcedure,
   procedure,
@@ -43,33 +45,50 @@ const scriptsListInput = (value: unknown): { update: boolean } => {
   return { update };
 };
 
-const packageStateInput = (
-  value: unknown,
-): { id: string; info: Record<string, unknown> } => {
-  if (typeof value !== 'object' || value === null)
-    throw new TypeError('An object is expected.');
-  const { id, info } = value as Record<string, unknown>;
-  if (typeof id !== 'string' || typeof info !== 'object' || info === null)
-    throw new TypeError('id is expected to be a string and info an object.');
+const packageIdInput = (value: unknown): string => {
+  if (typeof value !== 'string')
+    throw new TypeError('id is expected to be a string.');
   // id は展開先フォルダ名になるため、files[].filename と同じ関門を通す
-  if (!isSafeRelativePath(id))
+  if (!isSafeRelativePath(value))
     throw new TypeError('id is expected to be a safe relative path.');
-  // renderer は非信頼。パス・コマンド・URL に到達するフィールドはここで検証する
-  return { id, info: validatePackageInfo(info) };
+  return value;
 };
+
+/**
+ * Looks up the package to install / uninstall in the package lists that main
+ * reads itself.
+ * renderer から info を受け取らないのは、renderer が非信頼で、一覧に無い
+ * パッケージ(任意のインストーラ・URL)を渡せてしまうため。
+ * @param {ServiceContext} ctx - The service context.
+ * @param {Installation} inst - The target installation.
+ * @param {string} id - The package id.
+ * @returns {Promise<{ id: string; info: Record<string, unknown> }>} The package.
+ */
+async function findPackage(
+  ctx: ServiceContext,
+  inst: Installation,
+  id: string,
+): Promise<{ id: string; info: Record<string, unknown> }> {
+  const found = (await getPackages(ctx, inst)).find((p) => p.id === id);
+  if (!found) throw new TypeError(`The package does not exist: ${id}`);
+  // 一覧はリモート由来。パス・コマンド・URL に到達するフィールドはここで検証する
+  return { id, info: validatePackageInfo(found.info) };
+}
 
 const installPackageInput = (
   value: unknown,
 ): {
   installationPath: string;
-  packageState: { id: string; info: Record<string, unknown> };
+  id: string;
   direct: boolean;
   archivePath?: string;
 } => {
   if (typeof value !== 'object' || value === null)
     throw new TypeError('An object is expected.');
-  const { installationPath, packageState, direct, archivePath } =
-    value as Record<string, unknown>;
+  const { installationPath, id, direct, archivePath } = value as Record<
+    string,
+    unknown
+  >;
   if (typeof installationPath !== 'string')
     throw new TypeError('installationPath is expected to be a string.');
   if (typeof direct !== 'boolean')
@@ -78,7 +97,7 @@ const installPackageInput = (
     throw new TypeError('archivePath is expected to be a string.');
   return {
     installationPath,
-    packageState: packageStateInput(packageState),
+    id: packageIdInput(id),
     direct,
     archivePath: archivePath as string | undefined,
   };
@@ -88,14 +107,14 @@ const uninstallPackageInput = (
   value: unknown,
 ): {
   installationPath: string;
-  packageState: { id: string; info: Record<string, unknown> };
+  id: string;
 } => {
   if (typeof value !== 'object' || value === null)
     throw new TypeError('An object is expected.');
-  const { installationPath, packageState } = value as Record<string, unknown>;
+  const { installationPath, id } = value as Record<string, unknown>;
   if (typeof installationPath !== 'string')
     throw new TypeError('installationPath is expected to be a string.');
-  return { installationPath, packageState: packageStateInput(packageState) };
+  return { installationPath, id: packageIdInput(id) };
 };
 
 const installScriptFlowInput = (
@@ -215,7 +234,9 @@ export const packagesRouter = t.router({
       return await installPackageFlow(
         ctx,
         ctx.inst,
-        input.packageState as Parameters<typeof installPackageFlow>[2],
+        (await findPackage(ctx, ctx.inst, input.id)) as Parameters<
+          typeof installPackageFlow
+        >[2],
         { direct: input.direct, archivePath: input.archivePath },
       );
     }),
@@ -225,7 +246,9 @@ export const packagesRouter = t.router({
       return await uninstallPackageFiles(
         ctx,
         ctx.inst,
-        input.packageState as Parameters<typeof uninstallPackageFiles>[2],
+        (await findPackage(ctx, ctx.inst, input.id)) as Parameters<
+          typeof uninstallPackageFiles
+        >[2],
       );
     }),
   installScript: winInstProcedure

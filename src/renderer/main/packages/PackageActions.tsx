@@ -224,7 +224,7 @@ function PackageActions({
     try {
       result = await installPackageMutation.mutateAsync({
         installationPath,
-        packageState: { id: installedPackage.id, info: installedPackage.info },
+        id: installedPackage.id,
         direct: false,
       });
     } catch (e) {
@@ -286,10 +286,7 @@ function PackageActions({
     try {
       result = await uninstallPackageMutation.mutateAsync({
         installationPath,
-        packageState: {
-          id: uninstalledPackage.id,
-          info: uninstalledPackage.info,
-        },
+        id: uninstalledPackage.id,
       });
     } catch (e) {
       log.error(`Failed to uninstall ${uninstalledPackage.id}.`, e);

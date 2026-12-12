@@ -105,7 +105,7 @@ function BatchInstallButton(): JSX.Element {
       for (const packageState of packagesToInstall) {
         const result = await installPackageMutation.mutateAsync({
           installationPath,
-          packageState: { id: packageState.id, info: packageState.info },
+          id: packageState.id,
           direct: true,
         });
         // 旧 installPackage の direct ルート: 中止・ダウンロード失敗は throw
