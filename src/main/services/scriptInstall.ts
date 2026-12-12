@@ -13,6 +13,7 @@ import * as matcher from 'matcher';
 import path from 'node:path';
 import { asyncFlatMap } from '../../shared/asyncFlatMap';
 import { convertV1PackageIds } from '../../shared/packageId';
+import { validatePackageInfo } from '../../shared/packageInfoValidation';
 import { resolveInside } from '../apmPath';
 import { getHash } from '../getHash';
 import type { Installation } from '../installation';
@@ -305,6 +306,9 @@ export async function installScriptFlow(
     if (!packageToInstall) {
       throw new Error(`The redirect target is not listed. id:${packageId}`);
     }
+    // findPackage と同じ関門。一覧はリモート由来で、検証せずに渡すと
+    // パス・コマンド・URL がそのままインストールに使われる
+    validatePackageInfo(packageToInstall.info);
     return {
       route: 'redirect',
       status: await installPackageFlow(ctx, inst, packageToInstall, {

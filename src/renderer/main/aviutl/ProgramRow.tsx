@@ -1,13 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Core } from 'apm-schema';
 import log from 'electron-log/renderer';
-import {
-  type JSX,
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from 'react';
+import { type JSX, useEffect, useSyncExternalStore } from 'react';
 import { Dropdown, Spinner } from 'react-bootstrap';
 import { releaseLabel } from '../../../shared/coreVersionText';
 import { useTRPC } from '../../trpc';
@@ -16,8 +10,7 @@ import {
   subscribeInstallationPath,
 } from '../installationPath';
 import { installFailureMessage } from '../installResultMessages';
-
-type ButtonPhase = 'idle' | 'loading' | 'success' | 'danger';
+import { usePhase } from '../usePhase';
 
 export type ProgramRowProps = {
   program: 'aviutl' | 'exedit';
@@ -48,16 +41,13 @@ function ProgramRow({
     subscribeInstallationPath,
     getInstallationPath,
   );
-  const [phase, setPhase] = useState<ButtonPhase>('idle');
-  const [buttonMessage, setButtonMessage] = useState('');
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
+  const { phase, start, finish } = usePhase();
 
   // 待機中のボタンはキャレットだけになり、読み上げ名が空になる。文字を出すと
   // 列の幅が変わって行の整列が崩れるため、見た目は変えずに名前だけを与える。
   // 状態メッセージを出している間は付けない — aria-label は要素の文字を上書きするので、
   // 「インストール完了」が読み上げから消えてしまう
-  const idleName = phase === 'idle' ? `${label}をインストール` : undefined;
+  const idleName = phase.kind === 'idle' ? `${label}をインストール` : undefined;
 
   const trpc = useTRPC();
   const queryClient = useQueryClient();
@@ -93,21 +83,12 @@ function ProgramRow({
   const latestVersion = coreInfo?.[program]?.latestVersion ?? '';
   const installedText = installedTextsQuery.data?.[program] ?? '';
 
-  const showError = (message: string) => {
-    clearTimeout(timer.current);
-    setPhase('danger');
-    setButtonMessage(message);
-    timer.current = setTimeout(() => setPhase('idle'), 3000);
-  };
-
   const onInstall = async (version: string) => {
-    if (phase === 'loading') return;
-    // 前回の復帰タイマーが残っていると loading 中に idle へ戻されるため消す
-    clearTimeout(timer.current);
-    setPhase('loading');
+    if (phase.kind === 'loading') return;
+    start();
 
     if (!installationPath) {
-      showError('インストール先フォルダを指定してください。');
+      finish('インストール先フォルダを指定してください。', 'danger');
       return;
     }
 
@@ -120,12 +101,12 @@ function ProgramRow({
       });
     } catch (e) {
       log.error(`Failed to install ${program} ${version}.`, e);
-      showError('エラーが発生しました。');
+      finish('エラーが発生しました。', 'danger');
       return;
     }
 
     if (result !== 'success') {
-      showError(installFailureMessage(result).message);
+      finish(installFailureMessage(result).message, 'danger');
       return;
     }
 
@@ -135,9 +116,7 @@ function ProgramRow({
     // パッケージ一覧・日付表示・ニコニ・コモンズ ID 一覧を再描画する
     // (旧 setPackagesList 相当)
     window.dispatchEvent(new Event('apm-packages-changed'));
-    setPhase('success');
-    setButtonMessage('インストール完了');
-    timer.current = setTimeout(() => setPhase('idle'), 3000);
+    finish('インストール完了', 'success');
   };
 
   return (
@@ -149,20 +128,14 @@ function ProgramRow({
         <span id={`${program}-installed-version`}>{installedText}</span>
         <Dropdown align="end" className="d-inline-block">
           <Dropdown.Toggle
-            variant={
-              phase === 'success'
-                ? 'success'
-                : phase === 'danger'
-                  ? 'danger'
-                  : 'primary'
-            }
+            variant={phase.kind === 'message' ? phase.color : 'primary'}
             className={buttonRoundedClass}
             id={`install-${program}`}
-            disabled={phase === 'loading'}
+            disabled={phase.kind === 'loading'}
             aria-label={idleName}
             title={idleName}
           >
-            {phase === 'loading' ? (
+            {phase.kind === 'loading' ? (
               <>
                 <Spinner
                   as="span"
@@ -173,10 +146,10 @@ function ProgramRow({
                 />
                 <span className="visually-hidden">Loading...</span>
               </>
-            ) : phase === 'idle' ? (
-              ''
+            ) : phase.kind === 'message' ? (
+              phase.message
             ) : (
-              buttonMessage
+              ''
             )}
           </Dropdown.Toggle>
           <Dropdown.Menu id={`${program}-version-select`}>

@@ -23,9 +23,7 @@ export function convertV1PackageIds(
 
 /**
  * Converts the keys and ids of the apm.json packages object in place.
- * 旧 convertId と同一の挙動 — 変換対象かどうかは旧キー(oldId)で判定するが、
- * 新 ID の解決は ledgerEntry.id を辞書に引く(キーと id が食い違うデータでは
- * 結果も食い違う。これは既存挙動の保存であり、意図的な仕様ではない)。
+ * Entries whose new id already exists are left as they are.
  * @param {{ [key: string]: { id: string } }} packages - The apm.json packages object.
  * @param {PackageIdDict} convDict - Dictionary of id relationships.
  */
@@ -35,10 +33,12 @@ export function convertV1LedgerPackages(
 ) {
   for (const [oldId, ledgerEntry] of Object.entries(packages)) {
     if (Object.prototype.hasOwnProperty.call(convDict, oldId)) {
-      const newId = convDict[ledgerEntry.id];
-      packages[newId] = packages[oldId];
+      const newId = convDict[oldId];
+      // 上書きも旧キーの削除もしない。どちらかの導入記録(版)が消えるため
+      if (Object.prototype.hasOwnProperty.call(packages, newId)) continue;
+      packages[newId] = ledgerEntry;
       delete packages[oldId];
-      packages[newId].id = newId;
+      ledgerEntry.id = newId;
     }
   }
 }

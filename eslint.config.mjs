@@ -90,4 +90,33 @@ export default config(
       ],
     },
   },
+  {
+    // 上の @typescript-eslint/no-restricted-imports に足さないのは、flat config が
+    // ルールの options を丸ごと置き換えるため。例外ファイルで外すときに fs の
+    // 制限まで書き直すことになる
+    files: ['src/renderer/**/*.ts', 'src/renderer/**/*.tsx'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@trpc/client',
+              importNames: [
+                'createTRPCClient',
+                'createTRPCProxyClient',
+                'createTRPCUntypedClient',
+              ],
+              message:
+                '1 窓に tRPC クライアントは 1 個だけ(main 窓は TrpcProvider、about 窓は App)。複数作るとリクエスト ID が衝突し、他方のリクエストへの応答で resolve される。かつて preload 側クライアントと共存させるため shared/trpcIdNamespace.ts で ID 空間を偶奇分離していた。再び複数が必要になったら git 履歴から復元する。',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/renderer/main/TrpcProvider.tsx', 'src/renderer/about/App.tsx'],
+    rules: { 'no-restricted-imports': 'off' },
+  },
 );
