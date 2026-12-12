@@ -1,4 +1,4 @@
-import type { BrowserWindow } from 'electron';
+import type { BrowserWindow, IpcMainInvokeEvent } from 'electron';
 import {
   ensureDir,
   mkdtemp,
@@ -11,9 +11,12 @@ import {
 } from 'fs-extra';
 import * as os from 'node:os';
 import path from 'node:path';
+import { fromData } from 'ssri';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getHash } from '../../shared/getHash';
 import { states } from '../../shared/packageUtil';
+import { packagesRouter } from '../api/packages';
+import { t } from '../api/trpc';
 import Config from '../Config';
 import { type Installation, openInstallation } from '../installation';
 import Ledger from '../Ledger';
@@ -57,7 +60,9 @@ vi.mock('electron', () => ({
   },
   dialog: { showMessageBox: mocks.showMessageBox },
   shell: { openPath: mocks.openPath },
-  BrowserWindow: class {},
+  BrowserWindow: class {
+    static fromWebContents = () => ({});
+  },
 }));
 vi.mock('electron-log/main', () => ({
   default: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
@@ -264,6 +269,73 @@ describe('packages service', () => {
 
       expect(manuallyInstalledFiles).toEqual(['plugins/unknown.auf']);
       expect(packages[0].installationStatus).toBe(states.notInstalled);
+    });
+  });
+
+  // 採認は、表示用の query を呼ぶたびに起きる。サービスの関数をどう分けても
+  // 変わらないよう、tRPC の procedure 越しに固定する
+  describe('表示用の query(packages.getPackagesWithStatus)', () => {
+    const repo = 'https://example.com/packages.json';
+    const query = (adoptManuallyInstalled: boolean) =>
+      t
+        .createCallerFactory(packagesRouter)({
+          event: { sender: {} } as IpcMainInvokeEvent,
+          config,
+        })
+        .getPackagesWithStatus({ installationPath, adoptManuallyInstalled });
+    const apmJsonPath = () => path.join(installationPath, 'apm.json');
+
+    beforeEach(async () => {
+      config.dataUrl.setPackages([repo]);
+      await writeCachedRepo(repo, {
+        version: 3,
+        packages: [
+          {
+            id: 'author/plugin',
+            name: 'プラグイン',
+            files: [{ filename: 'plugins/test.auf' }],
+            releases: [
+              {
+                version: '1.0',
+                integrity: {
+                  file: [
+                    {
+                      target: 'plugins/test.auf',
+                      hash: fromData('x').toString(),
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+        ],
+      });
+      await ensureDir(path.join(installationPath, 'plugins'));
+      await writeFile(path.join(installationPath, 'plugins/test.auf'), 'x');
+    });
+
+    it('adoptManuallyInstalled: true なら integrity が一致したものを apm.json に記録し、インストール済みとして返す', async () => {
+      const { packages } = await query(true);
+
+      expect(packages[0].installationStatus).toBe(states.installed);
+      expect(packages[0].version).toBe('1.0');
+      expect((await readJson(apmJsonPath())).packages).toEqual({
+        'author/plugin': { id: 'author/plugin', version: '1.0' },
+      });
+    });
+
+    it('adoptManuallyInstalled: false なら記録せず、手動インストール済みとして返す', async () => {
+      const { packages } = await query(false);
+
+      expect(packages[0].installationStatus).toBe(states.manuallyInstalled);
+      expect(await pathExists(apmJsonPath())).toBe(false);
+    });
+
+    it('apm.json に書けないと query も失敗する', async () => {
+      // apm.json の位置にディレクトリを置き、保存の rename を失敗させる
+      await ensureDir(apmJsonPath());
+
+      await expect(query(true)).rejects.toThrow(/EISDIR/);
     });
   });
 

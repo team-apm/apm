@@ -1,10 +1,11 @@
 import { path7za } from '7zip-bin';
-import type { BrowserWindow } from 'electron';
+import type { BrowserWindow, IpcMainInvokeEvent } from 'electron';
 import {
   ensureDir,
   mkdtemp,
   pathExists,
   readFile,
+  readJson,
   remove,
   writeFile,
   writeJson,
@@ -14,6 +15,8 @@ import * as os from 'node:os';
 import path from 'node:path';
 import { fromData } from 'ssri';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { coreRouter } from '../api/core';
+import { t } from '../api/trpc';
 import Config from '../Config';
 import { type Installation, openInstallation } from '../installation';
 import Ledger from '../Ledger';
@@ -42,6 +45,9 @@ const mocks = vi.hoisted(() => ({
   convertPackageIds: vi.fn(),
   getScriptsList: vi.fn(),
   refreshPackagesList: vi.fn(),
+  isExeVersion: vi.fn(() => false),
+  addAviUtlShortcut: vi.fn(),
+  removeAviUtlShortcut: vi.fn(),
 }));
 
 vi.mock('electron', () => ({
@@ -49,19 +55,23 @@ vi.mock('electron', () => ({
     getPath: (name: string) => {
       if (name === 'userData') return mocks.userDataDir.value;
       if (name === 'home') return mocks.homeDir.value;
+      if (name === 'appData') return '/appdata';
       throw new Error(`Unexpected getPath: ${name}`);
     },
   },
   dialog: { showMessageBox: mocks.showMessageBox },
-  BrowserWindow: class {},
+  BrowserWindow: class {
+    static fromWebContents = () => ({});
+  },
 }));
 vi.mock('electron-log/main', () => ({
   default: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
 vi.mock('../shortcut', () => ({
-  addAviUtlShortcut: vi.fn(),
-  removeAviUtlShortcut: vi.fn(),
+  addAviUtlShortcut: mocks.addAviUtlShortcut,
+  removeAviUtlShortcut: mocks.removeAviUtlShortcut,
 }));
+vi.mock('./appUpdate', () => ({ isExeVersion: mocks.isExeVersion }));
 vi.mock('./download', () => ({ downloadFile: mocks.downloadFile }));
 vi.mock('./modList', () => ({
   getInfo: mocks.getInfo,
@@ -198,6 +208,128 @@ describe('core service', () => {
         aviutl: '未取得',
         exedit: '未取得',
       });
+    });
+  });
+
+  // 採認とショートカットの更新は、表示用の query を呼ぶたびに起きる。
+  // サービスの関数をどう分けても変わらないよう、tRPC の procedure 越しに固定する
+  describe('表示用の query(core.getInstalledVersionTexts)', () => {
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
+    const setPlatform = (value: NodeJS.Platform) =>
+      Object.defineProperty(process, 'platform', { ...platform, value });
+    const query = () =>
+      t
+        .createCallerFactory(coreRouter)({
+          event: { sender: {} } as IpcMainInvokeEvent,
+          config,
+        })
+        .getInstalledVersionTexts(installationPath);
+    const ledgerOnDisk = async () =>
+      await readJson(path.join(installationPath, 'apm.json'));
+
+    beforeEach(async () => {
+      const release = (version: string, data: string) => ({
+        version,
+        integrity: {
+          file: [{ target: 'aviutl.exe', hash: fromData(data).toString() }],
+        },
+      });
+      await writeCachedCoreInfo({
+        aviutl: {
+          latestVersion: '1.10',
+          files: [{ filename: 'aviutl.exe' }],
+          releases: [release('1.00', 'old exe'), release('1.10', 'exe')],
+        },
+        exedit: { latestVersion: '0.92', files: [], releases: [] },
+      });
+      await writeFile(path.join(installationPath, 'aviutl.exe'), 'exe');
+      setPlatform('win32');
+      mocks.isExeVersion.mockReturnValue(true);
+    });
+
+    afterEach(() => {
+      Object.defineProperty(process, 'platform', platform);
+      mocks.isExeVersion.mockReturnValue(false);
+    });
+
+    it('integrity が一致した手動インストールを apm.json に記録し、その版を表示する', async () => {
+      expect(await query()).toEqual({
+        aviutl: 'バージョン: 1.10 （最新版）',
+        exedit: '手動インストール済み',
+      });
+      expect((await ledgerOnDisk()).core).toEqual({ aviutl: '1.10' });
+    });
+
+    it('記録済みの版は上書きしない', async () => {
+      const ledger = await Ledger.load(installationPath);
+      await ledger.setCore('aviutl', '1.00');
+
+      expect((await query()).aviutl).toBe('バージョン: 1.00 （最新版: 1.10）');
+      expect((await ledgerOnDisk()).core).toEqual({ aviutl: '1.00' });
+    });
+
+    it('win32 で aviutl.exe があり apm がインストール版なら、スタートメニューにショートカットを作る', async () => {
+      await query();
+
+      expect(mocks.addAviUtlShortcut).toHaveBeenCalledWith(
+        '/appdata',
+        path.join(installationPath, 'aviutl.exe'),
+      );
+      expect(mocks.removeAviUtlShortcut).not.toHaveBeenCalled();
+    });
+
+    it('win32 で aviutl.exe が無ければショートカットを消す', async () => {
+      await remove(path.join(installationPath, 'aviutl.exe'));
+
+      await query();
+
+      expect(mocks.removeAviUtlShortcut).toHaveBeenCalledWith('/appdata');
+      expect(mocks.addAviUtlShortcut).not.toHaveBeenCalled();
+    });
+
+    it('win32 で apm がインストール版でなければショートカットを消す', async () => {
+      mocks.isExeVersion.mockReturnValueOnce(false);
+
+      await query();
+
+      expect(mocks.removeAviUtlShortcut).toHaveBeenCalledWith('/appdata');
+      expect(mocks.addAviUtlShortcut).not.toHaveBeenCalled();
+    });
+
+    it('core.json が未取得でもショートカットは更新する', async () => {
+      await remove(path.join(mocks.userDataDir.value, 'Data/core/core.json'));
+
+      expect(await query()).toEqual({ aviutl: '未取得', exedit: '未取得' });
+      expect(mocks.addAviUtlShortcut).toHaveBeenCalledOnce();
+    });
+
+    it('ショートカットの更新に失敗すると query も失敗する(採認の記録は残る)', async () => {
+      mocks.addAviUtlShortcut.mockImplementationOnce(() => {
+        throw new Error('shortcut failed');
+      });
+
+      await expect(query()).rejects.toThrow('shortcut failed');
+      expect((await ledgerOnDisk()).core).toEqual({ aviutl: '1.10' });
+    });
+
+    it('apm.json に書けないと query も失敗し、ショートカットは更新しない', async () => {
+      // apm.json の位置にディレクトリを置き、保存の rename を失敗させる
+      await ensureDir(path.join(installationPath, 'apm.json'));
+
+      await expect(query()).rejects.toThrow(/EISDIR/);
+      expect(mocks.addAviUtlShortcut).not.toHaveBeenCalled();
+      expect(mocks.removeAviUtlShortcut).not.toHaveBeenCalled();
+    });
+
+    it('表示テキストを作れないと query も失敗し、ショートカットは更新しない', async () => {
+      await writeCachedCoreInfo({
+        aviutl: { latestVersion: '1.10', releases: [] },
+        exedit: { latestVersion: '0.92', files: [], releases: [] },
+      });
+
+      await expect(query()).rejects.toThrow('files is not iterable');
+      expect(mocks.addAviUtlShortcut).not.toHaveBeenCalled();
+      expect(mocks.removeAviUtlShortcut).not.toHaveBeenCalled();
     });
   });
 
