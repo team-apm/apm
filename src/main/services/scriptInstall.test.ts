@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { parsePackagesFile } from '../../shared/parse/packagesFile';
 import type { Installation } from '../installation';
 import { installScriptFlow } from './scriptInstall';
 import type { ServiceContext } from './serviceContext';
@@ -51,7 +52,9 @@ const inst = { path: '/inst' } as unknown as Installation;
 
 const listTarget = (info: Record<string, unknown>) =>
   mocks.getPackagesWithStatus.mockResolvedValue({
-    packages: [{ id: 'author/target', info }],
+    packages: parsePackagesFile({
+      packages: [{ id: 'author/target', ...info }],
+    }).packages.map((p) => ({ id: p.id, info: p })),
   });
 
 describe('installScriptFlow のリダイレクト', () => {
@@ -61,8 +64,7 @@ describe('installScriptFlow のリダイレクト', () => {
   });
 
   it('一覧のパッケージを、ダウンロード済みのアーカイブでインストールする', async () => {
-    const info = { files: [{ filename: 'plugins/target.auf' }] };
-    listTarget(info);
+    listTarget({ files: [{ filename: 'plugins/target.auf' }] });
 
     await expect(
       installScriptFlow(ctx, inst, 'https://example.com/target'),
@@ -70,17 +72,22 @@ describe('installScriptFlow のリダイレクト', () => {
     expect(mocks.installPackageFlow).toHaveBeenCalledWith(
       ctx,
       inst,
-      expect.objectContaining({ id: 'author/target', info }),
+      expect.objectContaining({
+        id: 'author/target',
+        info: expect.objectContaining({
+          files: [{ filename: 'plugins/target.auf' }],
+        }),
+      }),
       { archivePath: '/downloads/target.zip' },
     );
   });
 
-  it('一覧の info が親ディレクトリへ抜けるパスを持つなら、インストールせずに拒否する', async () => {
+  it('一覧の info が親ディレクトリへ抜けるパスを持つなら、インストールしない', async () => {
     listTarget({ files: [{ filename: '../evil.auf' }] });
 
     await expect(
       installScriptFlow(ctx, inst, 'https://example.com/target'),
-    ).rejects.toThrow('An unsafe filename was specified');
+    ).resolves.toEqual({ route: 'flow', status: 'redirectNotFound' });
     expect(mocks.installPackageFlow).not.toHaveBeenCalled();
   });
 });

@@ -2,8 +2,8 @@ import log from 'electron-log/main';
 import {
   isHttpUrl,
   isSafeRelativePath,
-  validatePackageInfo,
 } from '../../shared/packageInfoValidation';
+import type { PackageDefinition } from '../../types/packageState';
 import type { Installation } from '../installation';
 import {
   installPackageFlow,
@@ -64,17 +64,16 @@ const packageIdInput = (value: unknown): string => {
  * @param {ServiceContext} ctx - The service context.
  * @param {Installation} inst - The target installation.
  * @param {string} id - The package id.
- * @returns {Promise<{ id: string; info: Record<string, unknown> }>} The package.
+ * @returns {Promise<Pick<PackageDefinition, 'id' | 'info'>>} The package.
  */
 async function findPackage(
   ctx: ServiceContext,
   inst: Installation,
   id: string,
-): Promise<{ id: string; info: Record<string, unknown> }> {
+): Promise<Pick<PackageDefinition, 'id' | 'info'>> {
   const found = (await getPackages(ctx, inst)).find((p) => p.id === id);
   if (!found) throw new TypeError(`The package does not exist: ${id}`);
-  // 一覧はリモート由来。パス・コマンド・URL に到達するフィールドはここで検証する
-  return { id, info: validatePackageInfo(found.info) };
+  return { id, info: found.info };
 }
 
 const installPackageInput = (
@@ -205,9 +204,7 @@ export const packagesRouter = t.router({
       return await installPackageFlow(
         ctx,
         ctx.inst,
-        (await findPackage(ctx, ctx.inst, input.id)) as Parameters<
-          typeof installPackageFlow
-        >[2],
+        await findPackage(ctx, ctx.inst, input.id),
         { direct: input.direct },
       );
     }),
@@ -217,9 +214,7 @@ export const packagesRouter = t.router({
       return await uninstallPackageFiles(
         ctx,
         ctx.inst,
-        (await findPackage(ctx, ctx.inst, input.id)) as Parameters<
-          typeof uninstallPackageFiles
-        >[2],
+        await findPackage(ctx, ctx.inst, input.id),
       );
     }),
   installScript: winInstProcedure
