@@ -1,12 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { parsePackagesFile } from '../../shared/parse/packagesFile';
 import type { Installation } from '../installation';
-import { installScriptFlow } from './scriptInstall';
+import { getScriptsList, installScriptFlow } from './scriptInstall';
 import type { ServiceContext } from './serviceContext';
 
 const mocks = vi.hoisted(() => ({
   getPackagesWithStatus: vi.fn(),
   installPackageFlow: vi.fn(),
+  getScriptsDataUrl: vi.fn(),
+  readJson: vi.fn(),
 }));
 
 vi.mock('electron-log/main', () => ({
@@ -17,10 +19,7 @@ vi.mock('fs-extra', () => ({
   existsSync: vi.fn(),
   readdir: vi.fn(),
   mkdir: vi.fn(),
-  readJson: async () => ({
-    webpage: [],
-    scripts: [{ match: ['https://example.com/*'], redirect: 'author/target' }],
-  }),
+  readJson: mocks.readJson,
   rename: vi.fn(),
   rm: vi.fn(),
 }));
@@ -32,11 +31,11 @@ vi.mock('./browser', () => ({
   }),
 }));
 vi.mock('./modList', () => ({
-  getScriptsDataUrl: async () => ['https://example.com/scripts.json'],
+  getScriptsDataUrl: mocks.getScriptsDataUrl,
   getInfo: vi.fn(),
 }));
 vi.mock('./download', () => ({
-  downloadFile: async () => '/cache/scripts.json',
+  downloadFile: async (_win: unknown, url: string) => `/cache/${url}`,
 }));
 vi.mock('./packageList', () => ({
   getIdDict: vi.fn(),
@@ -46,6 +45,22 @@ vi.mock('./packageInstall', () => ({
   getDate: vi.fn(),
   installPackageFlow: mocks.installPackageFlow,
 }));
+
+vi.mock('../unzip', () => ({
+  unzipOrMove: vi.fn().mockRejectedValue(new Error('not extracted')),
+}));
+
+const scriptsFiles = (files: Record<string, unknown>) => {
+  mocks.getScriptsDataUrl.mockResolvedValue(Object.keys(files));
+  mocks.readJson.mockImplementation(
+    async (cachePath: string) => files[cachePath.replace('/cache/', '')],
+  );
+};
+
+const redirectScripts = {
+  webpage: [],
+  scripts: [{ match: ['https://example.com/*'], redirect: 'author/target' }],
+};
 
 const ctx = { win: {}, config: {} } as unknown as ServiceContext;
 const inst = { path: '/inst' } as unknown as Installation;
@@ -61,6 +76,7 @@ describe('installScriptFlow のリダイレクト', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.installPackageFlow.mockResolvedValue('success');
+    scriptsFiles({ 'https://example.com/scripts.json': redirectScripts });
   });
 
   it('一覧のパッケージを、ダウンロード済みのアーカイブでインストールする', async () => {
@@ -89,5 +105,64 @@ describe('installScriptFlow のリダイレクト', () => {
       installScriptFlow(ctx, inst, 'https://example.com/target'),
     ).resolves.toEqual({ route: 'flow', status: 'redirectNotFound' });
     expect(mocks.installPackageFlow).not.toHaveBeenCalled();
+  });
+});
+
+describe('scripts.json の読み込み', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  const goodScripts = {
+    webpage: [{ url: 'https://example.com/', developer: 'author' }],
+    scripts: [
+      {
+        match: ['https://example.com/a.zip'],
+        folder: 'author',
+        developer: 'author',
+        dependencies: [],
+      },
+    ],
+  };
+
+  it.each([
+    ['webpage が無い', { scripts: [] }],
+    [
+      '配布サイトの url が http(s) でない',
+      {
+        webpage: [{ url: 'file:///C:/Windows', developer: 'evil' }],
+        scripts: [],
+      },
+    ],
+  ])(
+    '%s scripts.json は読み飛ばし、ほかの取得先の一覧を返す',
+    async (_, broken) => {
+      scriptsFiles({
+        'https://example.com/scripts.json': goodScripts,
+        'https://example.org/scripts.json': broken,
+      });
+
+      await expect(getScriptsList(ctx, false)).resolves.toEqual(goodScripts);
+    },
+  );
+
+  it('folder が親ディレクトリへ抜けるなら、対応していないスクリプトとして扱う', async () => {
+    scriptsFiles({
+      'https://example.com/scripts.json': {
+        webpage: [],
+        scripts: [
+          {
+            match: ['https://example.com/*'],
+            folder: '../evil',
+            developer: 'evil',
+            dependencies: [],
+          },
+        ],
+      },
+    });
+
+    await expect(
+      installScriptFlow(ctx, inst, 'https://example.com/target'),
+    ).resolves.toEqual({ route: 'flow', status: 'notSupported' });
   });
 });
