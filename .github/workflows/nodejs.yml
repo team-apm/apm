@@ -25,6 +25,9 @@ jobs:
           node-version: '24'
           cache: 'yarn'
       - run: yarn install --frozen-lockfile
+      # electron 43 は postinstall を持たず、初めて require されたときに本体を展開する。vitest の worker が
+      # 同時に require すると展開どうしがぶつかって落ちるので、テストの前に 1 回だけ展開しておく
+      - run: node node_modules/electron/install.js
       - run: yarn run lint
       - run: yarn run lint:ts
       - run: yarn test:coverage
@@ -46,4 +49,7 @@ jobs:
           node-version: '24'
           cache: 'yarn'
       - run: yarn install --frozen-lockfile --network-timeout 240000
+      # electron 43 は postinstall を持たず、初めて require されたときに本体を展開する。vitest の worker が
+      # 同時に require すると展開どうしがぶつかって落ちるので、テストの前に 1 回だけ展開しておく
+      - run: node node_modules/electron/install.js
       - run: yarn test
