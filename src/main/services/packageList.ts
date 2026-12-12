@@ -15,6 +15,10 @@ import {
   getManuallyInstalledFiles,
   states,
 } from '../../shared/packageUtil';
+import {
+  parsePackagesFile,
+  type VerifiedPackageInfo,
+} from '../../shared/parse/packagesFile';
 import type {
   PackageDefinition,
   PackageState,
@@ -125,7 +129,7 @@ export async function getPackages(
   ctx: ServiceContext,
   inst: Installation,
 ): Promise<PackageDefinition[]> {
-  const jsonList: Packages['packages'][] = [];
+  const jsonList: VerifiedPackageInfo[][] = [];
 
   for (const packageRepository of getPackagesDataUrl(ctx.config, inst)) {
     const packagesListFile = existsTempFile(
@@ -134,11 +138,15 @@ export async function getPackages(
     );
     if (packagesListFile.exists) {
       try {
-        const packagesInfo = (
-          (await readJson(packagesListFile.path)) as Packages
-        ).packages;
-        convertV1PackageIds(packagesInfo, await getIdDict(ctx));
-        jsonList.push(packagesInfo);
+        const raw = await readJson(packagesListFile.path);
+        // ID 変換を検証より先にするのは、変換後の ID も検証を通すため
+        convertV1PackageIds((raw as Packages).packages, await getIdDict(ctx));
+        const { packages, rejected } = parsePackagesFile(raw);
+        for (const { id, reason } of rejected)
+          log.warn(
+            `Skipped an invalid package. id:${id} URL:${packageRepository} ${reason}`,
+          );
+        jsonList.push(packages);
       } catch {
         log.error('Failed data processing.');
         const key = `${packagesListFile.path}\n${statSync(packagesListFile.path).mtimeMs}`;
