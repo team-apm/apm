@@ -295,8 +295,9 @@ describe('core service', () => {
       await changeInstallationPath(ctx, inst);
 
       expect(config.getInstallationPath()).toBe(installationPath);
+      // ディレクトリへの rename は macOS / Linux では EISDIR、Windows では EPERM になる
       expect(log.error).toHaveBeenCalledWith(
-        expect.objectContaining({ code: 'EISDIR' }),
+        expect.objectContaining({ syscall: 'rename' }),
       );
       expect(mocks.adoptManuallyInstalled).not.toHaveBeenCalled();
     });
