@@ -49,7 +49,6 @@ export async function installPackageArchive(
 
     if (packageState.info.installer) {
       const installer = packageState.info.installer;
-      // 深さ優先で、最初に見つかったものを使う
       const findInstaller = async (
         dirName: string,
       ): Promise<string | undefined> => {
