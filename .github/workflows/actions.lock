@@ -18,6 +18,8 @@ workflows:
         - 'actions/setup-node@v7.2.0'
         - 'doyensec/electronegativity-action@v2.0'
         - 'github/codeql-action@v4.39.5'
+    '.github/workflows/merge-gate.yml':
+        - 'actions/checkout@v7.0.1'
     '.github/workflows/nodejs.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-node@v7.2.0'

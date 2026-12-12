@@ -1,0 +1,43 @@
+{
+  "$comment": "メンテナの判断なしでマージしてよい PR の条件。scripts/merge-gate.mjs が読み、merge-gate.yml が PR にラベルを付ける。変えるときは AGENTS.md の「マージの判断」も読む",
+  "autoTypes": ["refactor", "test", "docs", "style", "chore"],
+  "maxChangedLines": 400,
+  "maxFiles": 15,
+  "judgePaths": [
+    "^\\.github/",
+    "^\\.claude/",
+    "^AGENTS\\.md$",
+    "^CLAUDE\\.md$",
+    "^e2e/",
+    "^package\\.json$",
+    "^yarn\\.lock$",
+    "^forge\\.config\\.ts$",
+    "^vite\\.[a-z]+\\.config\\.ts$",
+    "^vitest\\.config\\.ts$",
+    "^playwright\\.config\\.ts$",
+    "^\\.release-it\\.json$",
+    "^src/main/services/migration\\.ts$",
+    "^src/main/Ledger\\.ts$",
+    "^src/main/installation\\.ts$",
+    "^src/main/Config\\.ts$",
+    "^src/main/squirrel\\.ts$",
+    "^src/main/services/packageInstall\\.ts$",
+    "^src/shared/resolvePath\\.ts$",
+    "^src/shared/installerArgs\\.ts$",
+    "^src/shared/safeRemove\\.ts$",
+    "^src/shared/apmPath\\.ts$",
+    "^src/common/ipc\\.ts$",
+    "^src/lib/ipcWrapper\\.ts$",
+    "^src/preload",
+    "^src/main/windows\\.ts$"
+  ],
+  "dependabot": {
+    "author": "dependabot[bot]",
+    "autoTitle": "bump the (minor-and-patch|security) group",
+    "pinned": [
+      "@electron-forge/",
+      "@electron-internal/extract-zip",
+      "extract-zip"
+    ]
+  }
+}
