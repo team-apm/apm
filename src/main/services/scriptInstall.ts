@@ -8,7 +8,6 @@ import {
   readJson,
   rename,
   rm,
-  writeJson,
 } from 'fs-extra';
 import * as matcher from 'matcher';
 import path from 'node:path';
@@ -18,6 +17,7 @@ import { getHash } from '../../shared/getHash';
 import { convertV1PackageIds } from '../../shared/packageId';
 import unzip from '../../shared/unzip';
 import type { Installation } from '../installation';
+import { writeJsonAtomic } from '../writeJsonAtomic';
 import { openBrowser } from './browser';
 import { downloadFile } from './download';
 import { getInfo, getScriptsDataUrl } from './modList';
@@ -243,7 +243,7 @@ export async function installScriptArchive(
     convertV1PackageIds(localPackages, await getIdDict(ctx));
     const newLocalPackages = localPackages.filter((p) => p.id !== id);
     newLocalPackages.push(newPackage as Packages['packages'][number]);
-    await writeJson(localPackagesPath, {
+    await writeJsonAtomic(localPackagesPath, {
       version: 3,
       packages: newLocalPackages,
     });
