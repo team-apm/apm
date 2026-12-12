@@ -1,8 +1,9 @@
 import { app, shell } from 'electron';
 import log from 'electron-log/main';
 import { existsSync, readdir as fsReaddir } from 'fs-extra';
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import path from 'node:path';
+import { promisify } from 'node:util';
 import { buildInstallerArgs } from '../../shared/installerArgs';
 import { PackageState } from '../../types/packageState';
 import { isParent } from '../apmPath';
@@ -70,7 +71,7 @@ export async function installPackageArchive(
         throw new Error(`The installer was not found: ${installer}`);
       }
       // シェルを介さないため installArg のメタ文字がコマンドとして解釈されない
-      execFileSync(
+      await promisify(execFile)(
         exePath,
         buildInstallerArgs(packageState.info.installArg, inst.path),
       );

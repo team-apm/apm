@@ -471,9 +471,23 @@ describe('computePackagesStatus', () => {
     expect(result[0].detached?.map((p) => p.id)).toEqual(['author/dep']);
   });
 
-  it('依存のバージョン指定(>=)は compareVersionOp で判定される', () => {
-    // 注: isInstallable はバージョン指定付き ID をパッケージに解決しないため、
-    // detached の候補になるのは or 指定のうちバージョン指定の無い ID だけ
+  it('バージョン指定付きの依存も、そのパッケージがあれば導入できる', () => {
+    const result = compute(
+      [
+        makePackage('author/a', {
+          installationStatus: states.notInstalled,
+          dependencies: ['author/dep<=r43_42'],
+        }),
+        makePackage('author/dep', { installationStatus: states.notInstalled }),
+      ],
+      '1.10',
+      '0.92',
+    );
+    expect(result[0].doNotInstall).toBe(false);
+    expect(result[0].unmetDependencies).toEqual([]);
+  });
+
+  it('依存のバージョン指定(>=)を満たさなければ、その依存が detached の候補になる', () => {
     const base = (depVersion: string) => [
       makePackage('author/a', {
         installationStatus: states.installed,
@@ -488,9 +502,9 @@ describe('computePackagesStatus', () => {
         installationStatus: states.notInstalled,
       }),
     ];
-    // 1.5 < 2.0 なので未充足 → or 内でインストール可能な author/alt が候補になる
+    // 1.5 < 2.0 なので未充足 → 入れ直せば満たせる author/dep が先に候補になる
     const withOld = compute(base('1.5'), '1.10', '0.92');
-    expect(withOld[0].detached?.map((p) => p.id)).toEqual(['author/alt']);
+    expect(withOld[0].detached?.map((p) => p.id)).toEqual(['author/dep']);
 
     // 2.1 >= 2.0 で充足 → detached なし
     const withNew = compute(base('2.1'), '1.10', '0.92');

@@ -1,5 +1,5 @@
 import log from 'electron-log';
-import { readJson } from 'fs-extra';
+import { readJson, rename } from 'fs-extra';
 import path from 'node:path';
 import { type LedgerObject } from '../types/ledger';
 import { writeJsonAtomic } from './writeJsonAtomic';
@@ -47,6 +47,9 @@ class Ledger {
     if (!instance) {
       instance = new Ledger().load(jsonPath);
       this.instances.set(jsonPath, instance);
+      // 読めなかった結果を残すと、読めるようになっても再起動まで空の記録で
+      // 動き、次の書き込みで apm.json を上書きしてしまう
+      instance.catch(() => this.instances.delete(jsonPath));
     }
     return await instance;
   }
@@ -59,28 +62,29 @@ class Ledger {
   private async load(path: string): Promise<Ledger> {
     this.path = path;
 
+    let value: unknown;
     try {
-      const value: unknown = await readJson(path);
-      // typeof null === 'object' なので null と配列も通ってしまう。通すと
-      // 書き込みが例外になり(null)、あるいは JSON.stringify が付加プロパティを
-      // 落として(配列)、以後の書き込みが永久に捨てられる。壊れたファイルとして
-      // 既定値へ倒す
-      if (
-        value !== null &&
-        typeof value === 'object' &&
-        !Array.isArray(value)
-      ) {
-        this.object = value as LedgerObject;
-      } else {
-        throw new Error('Invalid apm.json.');
-      }
+      value = await readJson(path);
     } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== 'ENOENT') log.error(e);
-      this.object = {
-        dataVersion: '3',
-        core: {},
-        packages: {},
-      };
+      if ((e as NodeJS.ErrnoException).code === 'ENOENT') {
+        this.object = { dataVersion: '3', core: {}, packages: {} };
+        return this;
+      }
+      // ロックや権限で一時的に読めないだけのことがある。既定値で続けると
+      // 次の書き込みで元の記録を消すので、退避もせず呼び出し元へ投げる
+      if (!(e instanceof SyntaxError)) throw e;
+    }
+    // typeof null === 'object' なので null と配列も通ってしまう。通すと
+    // 書き込みが例外になり(null)、あるいは JSON.stringify が付加プロパティを
+    // 落として(配列)、以後の書き込みが永久に捨てられる。壊れたファイルとして扱う
+    if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
+      this.object = value as LedgerObject;
+    } else {
+      // 手で直せるよう、上書きする前に元のファイルを残す
+      const backupPath = `${path}.broken-${new Date().toISOString().replace(/[:.]/g, '-')}`;
+      await rename(path, backupPath);
+      log.error(`Invalid apm.json was moved to ${backupPath}.`);
+      this.object = { dataVersion: '3', core: {}, packages: {} };
     }
 
     return this;

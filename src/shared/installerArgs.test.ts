@@ -60,7 +60,7 @@ describe('buildInstallerArgs', () => {
   });
 
   it('シェルのメタ文字を展開せずただの文字として扱う', () => {
-    // execFileSync に shell 無しで渡す前提。& や | が別コマンドの起動に
+    // execFile に shell 無しで渡す前提。& や | が別コマンドの起動に
     // ならないことをトークン境界で固定する
     expect(buildInstallerArgs('/S & calc.exe', 'C:\\aviutl')).toEqual([
       '/S',

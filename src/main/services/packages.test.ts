@@ -1,5 +1,6 @@
 import type { BrowserWindow, IpcMainInvokeEvent } from 'electron';
 import {
+  chmod,
   ensureDir,
   mkdtemp,
   pathExists,
@@ -227,10 +228,10 @@ describe('packages service', () => {
   });
 
   describe('getIdDict', () => {
-    it('変換辞書を取得できなければ空の辞書を返す', async () => {
+    it('変換辞書を取得できなければ null を返す', async () => {
       mocks.downloadFile.mockRejectedValueOnce(new Error('offline'));
 
-      expect(await getIdDict(ctx, true)).toEqual({});
+      expect(await getIdDict(ctx, true)).toBeNull();
     });
 
     it('取得した変換辞書が壊れていれば throw する', async () => {
@@ -480,6 +481,20 @@ describe('packages service', () => {
       });
     });
 
+    it('変換辞書を取得できなければ convertMod を書かず、旧 ID もそのまま残す', async () => {
+      const before = {
+        dataVersion: '3',
+        core: {},
+        packages: { old: { id: 'old', version: '1.0' } },
+      };
+      await writeJson(apmJsonPath(), before);
+      mocks.downloadFile.mockRejectedValueOnce(new Error('offline'));
+
+      await convertPackageIds(ctx, inst, 123);
+
+      expect(await readJson(apmJsonPath())).toEqual(before);
+    });
+
     it('apm.json に packages キーが無ければ、空の packages と convertMod を書く', async () => {
       await writeJson(apmJsonPath(), { dataVersion: '3', core: {} });
       const release = await holdDictDownload({});
@@ -574,6 +589,53 @@ describe('packages service', () => {
       const ledger = await Ledger.load(installationPath);
       expect(await ledger.hasPackage('author/missing')).toBe(false);
     });
+
+    // Windows はシェルスクリプトを shell 無しの execFile で起動できないため除く
+    it.skipIf(process.platform === 'win32')(
+      'インストーラの実行中も main のイベントループが止まらない',
+      async () => {
+        // インストーラはテスト側のタイマーが置く合図のファイルを待ってから
+        // プラグインを置く。main が止まっていれば合図は来ず、失敗で終わる
+        const archivePath = await makeArchive('setup.sh');
+        await writeFile(
+          archivePath,
+          [
+            '#!/bin/sh',
+            'i=0',
+            'while [ ! -e "$1/ready" ]; do',
+            '  i=$((i+1)); [ $i -gt 30 ] && exit 1; sleep 0.1',
+            'done',
+            'touch "$1/test.auf"',
+          ].join('\n'),
+        );
+        await chmod(archivePath, 0o755);
+        const packageState = {
+          id: 'author/installer',
+          info: {
+            name: 'インストーラ',
+            latestVersion: '1.0',
+            installer: 'setup.sh',
+            installArg: '"$instpath"',
+            files: [{ filename: 'test.auf' }],
+          },
+        } as unknown as Parameters<typeof installPackageArchive>[2];
+
+        const timer = setTimeout(
+          () => void writeFile(path.join(installationPath, 'ready'), ''),
+          200,
+        );
+        const result = await installPackageArchive(
+          inst,
+          archivePath,
+          packageState,
+        );
+        clearTimeout(timer);
+
+        expect(result).toBe(true);
+        const ledger = await Ledger.load(installationPath);
+        expect(await ledger.hasPackage('author/installer')).toBe(true);
+      },
+    );
   });
 
   describe('installPackageFlow', () => {

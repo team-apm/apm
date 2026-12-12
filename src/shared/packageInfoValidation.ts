@@ -3,7 +3,7 @@
 // ような表示用制約まで強制するとサードパーティ dataURL の緩いデータが
 // インストールできなくなるため(dataURL 自由入力の確定方針と衝突する)。
 // ここで守るのはパス・コマンド・URL に到達するフィールドだけで、
-// 形の細部はサービス層(resolveInside / safeRemove / execFileSync)が二重に守る。
+// 形の細部はサービス層(resolveInside / safeRemove / execFile)が二重に守る。
 
 /** Control characters (C0 and DEL) that never appear in legitimate values. */
 // eslint-disable-next-line no-control-regex

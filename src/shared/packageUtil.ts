@@ -208,7 +208,11 @@ export function computePackagesStatus(
   // getPackagesWithStatus に try/catch が無いためパッケージ一覧が丸ごと
   // 表示できなくなる。
   const evaluating = new Set<string>();
-  const isInstallable = (id: string): boolean => {
+  // 導入するのは常に最新版なので、依存の版条件は導入可否では見ない。
+  // 導入済みの版が条件を満たすかは isInstalled が見る
+  const idOf = (rawId: string) => rawId.match(DEPENDENCY_ID)?.[1] ?? rawId;
+  const isInstallable = (rawId: string): boolean => {
+    const id = idOf(rawId);
     // 循環は「導入できない」に倒す。一覧そのものが出なくなるより、
     // その 1 件が導入不可と表示されるほうがユーザーは先へ進める。
     if (evaluating.has(id)) return false;
@@ -257,7 +261,7 @@ export function computePackagesStatus(
             .split('|')
             .filter((id2) => isInstallable(id2))
             .find(() => true);
-          return candidate ? [candidate] : [];
+          return candidate ? [idOf(candidate)] : [];
         });
     } else return [];
   };
