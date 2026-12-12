@@ -296,15 +296,13 @@ describe('migration service', () => {
     });
 
     it('バックアップを取れなかったときは apm.json を書き換えない', async () => {
-      mocks.downloadFile.mockResolvedValueOnce(undefined as unknown as string);
+      mocks.downloadFile.mockRejectedValueOnce(new Error('disk full'));
       await writeLedger({
         core: {},
         packages: { 'author/pkg': { id: 'author/pkg', repository: 'x' } },
       });
 
-      await expect(migrationByFolder(ctx, inst)).rejects.toThrow(
-        /Failed to back up/,
-      );
+      await expect(migrationByFolder(ctx, inst)).rejects.toThrow('disk full');
 
       const ledger = await readLedger();
       expect(ledger.dataVersion).toBeUndefined();

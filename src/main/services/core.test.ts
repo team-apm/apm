@@ -238,7 +238,7 @@ describe('core service', () => {
 
     it('ダウンロード失敗は downloadFailed', async () => {
       await writeCachedCoreInfo(coreInfo);
-      mocks.downloadFile.mockResolvedValueOnce(undefined);
+      mocks.downloadFile.mockRejectedValueOnce(new Error('offline'));
 
       expect(await installCoreProgram(ctx, inst, 'aviutl', '1.10')).toBe(
         'downloadFailed',
@@ -280,7 +280,7 @@ describe('core service', () => {
       await writeCachedCoreInfo(withIntegrity);
       mocks.downloadFile.mockResolvedValueOnce(await makeCoreZip());
       mocks.showMessageBox.mockResolvedValueOnce({ response: 0 });
-      mocks.downloadFile.mockResolvedValueOnce(undefined);
+      mocks.downloadFile.mockRejectedValueOnce(new Error('offline'));
 
       expect(await installCoreProgram(ctx, inst, 'aviutl', '1.10')).toBe(
         'redownloadFailed',

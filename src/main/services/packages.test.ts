@@ -327,7 +327,7 @@ describe('packages service', () => {
 
   describe('installPackageFlow', () => {
     it('直リンクのダウンロード失敗は downloadFailed', async () => {
-      mocks.downloadFile.mockResolvedValueOnce(undefined);
+      mocks.downloadFile.mockRejectedValueOnce(new Error('offline'));
 
       const result = await installPackageFlow(
         ctx,
@@ -476,7 +476,7 @@ describe('packages service', () => {
       await writeFile(file, 'tampered');
       mocks.downloadFile.mockResolvedValueOnce(file);
       mocks.showMessageBox.mockResolvedValueOnce({ response: 0 });
-      mocks.downloadFile.mockResolvedValueOnce(undefined);
+      mocks.downloadFile.mockRejectedValueOnce(new Error('offline'));
 
       const result = await installPackageFlow(
         ctx,

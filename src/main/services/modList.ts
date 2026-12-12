@@ -1,5 +1,6 @@
 import type { List } from 'apm-schema';
 import type { BrowserWindow } from 'electron';
+import log from 'electron-log/main';
 import { readJson } from 'fs-extra';
 import * as os from 'node:os';
 import { joinUrlOrPath } from '../../shared/joinUrlOrPath';
@@ -22,7 +23,15 @@ export async function updateInfo(win: BrowserWindow, config: Config) {
   if (config.dataUrl.getMain() === '') {
     throw new Error('The main data URL is not set yet.');
   }
-  await downloadFile(win, joinUrlOrPath(config.dataUrl.getMain(), 'list.json'));
+  try {
+    await downloadFile(
+      win,
+      joinUrlOrPath(config.dataUrl.getMain(), 'list.json'),
+    );
+  } catch (e) {
+    // オフラインでも起動できるよう、取得済みの list.json で続ける。無ければ下の readJson が throw する
+    log.error(e);
+  }
 
   const modFile = existsTempFile('list.json');
   const info = (await readJson(modFile.path)) as List;
