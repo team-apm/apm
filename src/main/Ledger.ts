@@ -186,12 +186,10 @@ class Ledger {
 
   /**
    * Gets the packages record of `apm.json`.
-   * packagesRecord() を通さないのは、packages キーの無い apm.json で
-   * 呼び出し側が例外で止まる挙動を、型付けの変更では変えないため。
    * @returns {Promise<LedgerObject['packages']>} The packages record.
    */
   public async getPackages(): Promise<LedgerObject['packages']> {
-    return this.object.packages;
+    return this.packagesRecord();
   }
 
   /**
