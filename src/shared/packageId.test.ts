@@ -42,11 +42,23 @@ describe('convertV1LedgerPackages', () => {
     });
   });
 
-  it('変換判定はキーで行い、新 ID の解決は ledgerEntry.id を辞書に引く(既存挙動の保存)', () => {
-    // キーと id が食い違うデータでは id 側の変換結果が採用され、
-    // id が辞書に無ければ undefined キーになる(旧 convertId と同一)
+  it('キーと id が食い違っていても、キーを辞書に引いた ID へ書き換える', () => {
     const packages = { oldKey: { id: 'unknownId' } };
     convertV1LedgerPackages(packages, { oldKey: 'new/key' });
-    expect(packages).toEqual({ undefined: { id: undefined } });
+    expect(packages).toEqual({ 'new/key': { id: 'new/key' } });
+  });
+
+  it('変換先の ID がすでにあれば、どちらの記録も書き換えずに残す', () => {
+    const packages = {
+      MrOjii_LSMASHWorks: { id: 'MrOjii_LSMASHWorks', version: 'v1' },
+      'MrOjii/LSMASHWorks': { id: 'MrOjii/LSMASHWorks', version: 'v2' },
+    };
+    convertV1LedgerPackages(packages, {
+      MrOjii_LSMASHWorks: 'MrOjii/LSMASHWorks',
+    });
+    expect(packages).toEqual({
+      MrOjii_LSMASHWorks: { id: 'MrOjii_LSMASHWorks', version: 'v1' },
+      'MrOjii/LSMASHWorks': { id: 'MrOjii/LSMASHWorks', version: 'v2' },
+    });
   });
 });
