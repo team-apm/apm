@@ -18,7 +18,12 @@ import {
   Spinner,
 } from 'react-bootstrap';
 import { compareVersion } from '../../../shared/compareVersion';
-import { parsePackageType, states } from '../../../shared/packageDisplay';
+import {
+  conflictLabel,
+  parsePackageType,
+  states,
+  unmetDependencyLabel,
+} from '../../../shared/packageDisplay';
 import {
   computeShareStringAlerts,
   parseShareString,
@@ -571,6 +576,44 @@ function PackagesTab(): JSX.Element {
                                       row.p.doNotInstall && (
                                         <div className="text-warning">
                                           インストール不可
+                                          {(row.p.unmetDependencies ?? [])
+                                            .length > 0 && (
+                                            <span className="d-block fw-normal">
+                                              要:{' '}
+                                              {(row.p.unmetDependencies ?? [])
+                                                .map((group) =>
+                                                  unmetDependencyLabel(
+                                                    group,
+                                                    (id) =>
+                                                      packages.find(
+                                                        (p) => p.id === id,
+                                                      )?.info.name,
+                                                  ),
+                                                )
+                                                .join('、')}
+                                            </span>
+                                          )}
+                                          {(row.p.conflictingWith ?? [])
+                                            .length > 0 && (
+                                            <span className="d-block fw-normal">
+                                              競合:{' '}
+                                              {(row.p.conflictingWith ?? [])
+                                                .map((group) =>
+                                                  conflictLabel(
+                                                    group,
+                                                    (id) =>
+                                                      packages.find(
+                                                        (p) => p.id === id,
+                                                      )?.info.name,
+                                                  ),
+                                                )
+                                                .filter(
+                                                  (v, i, a) =>
+                                                    a.indexOf(v) === i,
+                                                )
+                                                .join('、')}
+                                            </span>
+                                          )}
                                         </div>
                                       )}
                                     {row.kind === 'package' &&

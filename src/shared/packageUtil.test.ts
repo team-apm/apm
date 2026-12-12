@@ -288,8 +288,28 @@ describe('getInstalledVersionOfPackage', () => {
 });
 
 describe('computePackagesStatus', () => {
+  let results: PackageState[] = [];
+  const compute = (...args: Parameters<typeof computePackagesStatus>) => {
+    const result = computePackagesStatus(...args);
+    results.push(...result);
+    return result;
+  };
+
+  afterEach(() => {
+    // どの fixture でも、インストール不可には一覧に出せる理由が少なくとも 1 つある
+    for (const p of results.filter((r) => r.doNotInstall)) {
+      expect(
+        (p.unmetDependencies ?? []).length > 0 ||
+          (p.conflictingWith ?? []).length > 0 ||
+          p.installationStatus === states.otherInstalled,
+        p.id,
+      ).toBe(true);
+    }
+    results = [];
+  });
+
   it('依存の無いパッケージはインストール可能', () => {
-    const result = computePackagesStatus(
+    const result = compute(
       [makePackage('author/a', { installationStatus: states.notInstalled })],
       '1.10',
       '0.92',
@@ -299,7 +319,7 @@ describe('computePackagesStatus', () => {
   });
 
   it('aviutl 疑似 ID はインストール中のバージョンと一致すれば満たされる', () => {
-    const result = computePackagesStatus(
+    const result = compute(
       [
         makePackage('author/a', {
           installationStatus: states.notInstalled,
@@ -318,7 +338,7 @@ describe('computePackagesStatus', () => {
   });
 
   it('依存の or 指定(|)はどれか 1 つ満たせばよい', () => {
-    const result = computePackagesStatus(
+    const result = compute(
       [
         makePackage('author/a', {
           installationStatus: states.notInstalled,
@@ -331,8 +351,83 @@ describe('computePackagesStatus', () => {
     expect(result[0].doNotInstall).toBe(false);
   });
 
+  it('未導入でも、満たせない依存が unmetDependencies に入る', () => {
+    const result = compute(
+      [
+        makePackage('author/a', {
+          installationStatus: states.notInstalled,
+          dependencies: ['exedit0.93rc1'],
+        }),
+      ],
+      '1.10',
+      '0.92',
+    );
+    // 導入前でも「何が足りないか」が分かる(detached は導入済みしか埋めない)
+    expect(result[0].doNotInstall).toBe(true);
+    expect(result[0].unmetDependencies).toEqual(['exedit0.93rc1']);
+    expect(result[0].detached).toEqual([]);
+  });
+
+  it('満たせている依存は unmetDependencies に入らない', () => {
+    const result = compute(
+      [
+        makePackage('author/a', {
+          installationStatus: states.notInstalled,
+          dependencies: ['exedit0.92', 'aviutl9.99'],
+        }),
+      ],
+      '1.10',
+      '0.92',
+    );
+    expect(result[0].unmetDependencies).toEqual(['aviutl9.99']);
+  });
+
+  it('他バージョンが導入済みのときは unmetDependencies が空になる', () => {
+    const result = compute(
+      [makePackage('author/a', { installationStatus: states.otherInstalled })],
+      '1.10',
+      '0.92',
+    );
+    expect(result[0].doNotInstall).toBe(true);
+    expect(result[0].unmetDependencies).toEqual([]);
+  });
+
+  it('成立している競合が conflictingWith に入る', () => {
+    const result = compute(
+      [
+        makePackage('author/a', {
+          installationStatus: states.notInstalled,
+          conflicts: ['author/b'],
+        }),
+        makePackage('author/b', { installationStatus: states.installed }),
+      ],
+      '1.10',
+      '0.92',
+    );
+    expect(result[0].doNotInstall).toBe(true);
+    expect(result[0].conflictingWith).toEqual(['author/b']);
+    // 相手が入っていないほうは競合が成立しない
+    expect(result[1].conflictingWith).toEqual([]);
+  });
+
+  it('成立していない競合は conflictingWith に入らない', () => {
+    const result = compute(
+      [
+        makePackage('author/a', {
+          installationStatus: states.notInstalled,
+          conflicts: ['author/b'],
+        }),
+        makePackage('author/b', { installationStatus: states.notInstalled }),
+      ],
+      '1.10',
+      '0.92',
+    );
+    expect(result[0].doNotInstall).toBe(false);
+    expect(result[0].conflictingWith).toEqual([]);
+  });
+
   it('他バージョンがインストール済みのパッケージはインストール不可', () => {
-    const result = computePackagesStatus(
+    const result = compute(
       [makePackage('author/a', { installationStatus: states.otherInstalled })],
       '1.10',
       '0.92',
@@ -341,7 +436,7 @@ describe('computePackagesStatus', () => {
   });
 
   it('conflicts に指定した相手がインストール済みならインストール不可', () => {
-    const result = computePackagesStatus(
+    const result = compute(
       [
         makePackage('author/a', {
           installationStatus: states.notInstalled,
@@ -359,7 +454,7 @@ describe('computePackagesStatus', () => {
   });
 
   it('インストール済みで依存が未導入なら detached に依存候補が入る', () => {
-    const result = computePackagesStatus(
+    const result = compute(
       [
         makePackage('author/a', {
           installationStatus: states.installed,
@@ -394,16 +489,16 @@ describe('computePackagesStatus', () => {
       }),
     ];
     // 1.5 < 2.0 なので未充足 → or 内でインストール可能な author/alt が候補になる
-    const withOld = computePackagesStatus(base('1.5'), '1.10', '0.92');
+    const withOld = compute(base('1.5'), '1.10', '0.92');
     expect(withOld[0].detached?.map((p) => p.id)).toEqual(['author/alt']);
 
     // 2.1 >= 2.0 で充足 → detached なし
-    const withNew = computePackagesStatus(base('2.1'), '1.10', '0.92');
+    const withNew = compute(base('2.1'), '1.10', '0.92');
     expect(withNew[0].detached).toEqual([]);
   });
 
   it('依存が循環していても落ちず、循環したパッケージはインストール不可になる', () => {
-    const result = computePackagesStatus(
+    const result = compute(
       [
         makePackage('author/a', {
           installationStatus: states.notInstalled,
@@ -421,7 +516,7 @@ describe('computePackagesStatus', () => {
   });
 
   it('自分自身に依存していても落ちない', () => {
-    const result = computePackagesStatus(
+    const result = compute(
       [
         makePackage('author/a', {
           installationStatus: states.notInstalled,
@@ -435,7 +530,7 @@ describe('computePackagesStatus', () => {
   });
 
   it('循環に巻き込まれていないパッケージの判定は変わらない', () => {
-    const result = computePackagesStatus(
+    const result = compute(
       [
         makePackage('author/a', {
           installationStatus: states.notInstalled,
