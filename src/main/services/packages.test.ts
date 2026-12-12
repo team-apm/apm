@@ -272,17 +272,13 @@ describe('packages service', () => {
     });
   });
 
-  // 採認は、表示用の query を呼ぶたびに起きる。サービスの関数をどう分けても
-  // 変わらないよう、tRPC の procedure 越しに固定する
-  describe('表示用の query(packages.getPackagesWithStatus)', () => {
+  describe('手動インストールの採認', () => {
     const repo = 'https://example.com/packages.json';
-    const query = (adoptManuallyInstalled: boolean) =>
-      t
-        .createCallerFactory(packagesRouter)({
-          event: { sender: {} } as IpcMainInvokeEvent,
-          config,
-        })
-        .getPackagesWithStatus({ installationPath, adoptManuallyInstalled });
+    const caller = () =>
+      t.createCallerFactory(packagesRouter)({
+        event: { sender: {} } as IpcMainInvokeEvent,
+        config,
+      });
     const apmJsonPath = () => path.join(installationPath, 'apm.json');
 
     beforeEach(async () => {
@@ -314,28 +310,39 @@ describe('packages service', () => {
       await writeFile(path.join(installationPath, 'plugins/test.auf'), 'x');
     });
 
-    it('adoptManuallyInstalled: true なら integrity が一致したものを apm.json に記録し、インストール済みとして返す', async () => {
-      const { packages } = await query(true);
-
-      expect(packages[0].installationStatus).toBe(states.installed);
-      expect(packages[0].version).toBe('1.0');
-      expect((await readJson(apmJsonPath())).packages).toEqual({
-        'author/plugin': { id: 'author/plugin', version: '1.0' },
-      });
-    });
-
-    it('adoptManuallyInstalled: false なら記録せず、手動インストール済みとして返す', async () => {
-      const { packages } = await query(false);
+    it('表示用の query は apm.json に書かず、手動インストール済みとして返す', async () => {
+      const { packages } =
+        await caller().getPackagesWithStatus(installationPath);
 
       expect(packages[0].installationStatus).toBe(states.manuallyInstalled);
       expect(await pathExists(apmJsonPath())).toBe(false);
     });
 
-    it('apm.json に書けないと query も失敗する', async () => {
+    it('一覧の再取得のあとで integrity が一致したものを apm.json に記録する', async () => {
+      mocks.getInfo.mockResolvedValueOnce({
+        packages: [{ path: 'p.json', modified: '2026-01-01' }],
+      });
+
+      await caller().refreshList(installationPath);
+
+      expect((await readJson(apmJsonPath())).packages).toEqual({
+        'author/plugin': { id: 'author/plugin', version: '1.0' },
+      });
+      const { packages } =
+        await caller().getPackagesWithStatus(installationPath);
+      expect(packages[0].installationStatus).toBe(states.installed);
+    });
+
+    it('一覧の再取得のあとの採認に失敗すると、再取得も失敗する', async () => {
+      mocks.getInfo.mockResolvedValueOnce({
+        packages: [{ path: 'p.json', modified: '2026-01-01' }],
+      });
       // apm.json の位置にディレクトリを置き、保存の rename を失敗させる
       await ensureDir(apmJsonPath());
 
-      await expect(query(true)).rejects.toThrow(/EISDIR/);
+      await expect(caller().refreshList(installationPath)).rejects.toThrow(
+        /EISDIR/,
+      );
     });
   });
 

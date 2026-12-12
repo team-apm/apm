@@ -16,7 +16,11 @@ import { downloadFile } from './download';
 import { runInstallFlow } from './installFlow';
 import { migrationByFolder } from './migration';
 import { getCoreDataUrl, getInfo, updateInfo } from './modList';
-import { convertPackageIds, refreshPackagesList } from './packageList';
+import {
+  adoptManuallyInstalled,
+  convertPackageIds,
+  refreshPackagesList,
+} from './packageList';
 import { getScriptsList } from './scriptInstall';
 import type { ServiceContext } from './serviceContext';
 import { existsTempFile } from './tempFile';
@@ -107,10 +111,16 @@ export function updateAviUtlShortcut(inst: Installation): void {
   if (process.platform !== 'win32') return;
   const appDataPath = app.getPath('appData');
   const aviutlPath = path.join(inst.path, 'aviutl.exe');
-  if (existsSync(aviutlPath) && isExeVersion()) {
-    addAviUtlShortcut(appDataPath, aviutlPath);
-  } else {
-    removeAviUtlShortcut(appDataPath);
+  // 失敗しても throw しない。呼び出し元はインストールやインストール先の変更で、
+  // ショートカットのためにそれらを失敗扱いにしない
+  try {
+    if (existsSync(aviutlPath) && isExeVersion()) {
+      addAviUtlShortcut(appDataPath, aviutlPath);
+    } else {
+      removeAviUtlShortcut(appDataPath);
+    }
+  } catch (e) {
+    log.error(e);
   }
 }
 
@@ -213,6 +223,7 @@ export async function installCoreProgram(
 
       const ledger = await inst.ledger();
       await ledger.setCore(program, version);
+      updateAviUtlShortcut(inst);
       return true;
     },
   });
@@ -293,6 +304,18 @@ export async function changeInstallationPath(
       log.error(e);
     }
   }
+
+  // 手で入れた core・パッケージの導入記録とショートカットは、表示用の query の
+  // 中では書かない。refetch のたびに apm.json とショートカットを書き換えるため
+  if (existsSync(inst.path)) {
+    try {
+      await adoptManuallyInstalledCore(ctx, inst);
+      await adoptManuallyInstalled(ctx, inst);
+    } catch (e) {
+      log.error(e);
+    }
+  }
+  updateAviUtlShortcut(inst);
 
   // 確定はここまで通ってから。先頭で書くと、updateInfo や migration が
   // 失敗したときに「config は新しいパスなのに移行も再取得も済んでいない」
