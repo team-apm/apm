@@ -1,11 +1,12 @@
 import type { Packages } from 'apm-schema';
 import { app } from 'electron';
-import { existsSync, readJson, writeJson } from 'fs-extra';
+import { existsSync, readJson } from 'fs-extra';
 import { convertV1PackageIds } from '../../shared/packageId';
 import { states } from '../../shared/packageUtil';
 import { programs } from '../../shared/programs';
 import { shareStringVersion } from '../../shared/shareString';
 import type { Installation } from '../installation';
+import { writeJsonAtomic } from '../writeJsonAtomic';
 import { getIdDict, resolveInstallationStatus } from './packageList';
 import type { ServiceContext } from './serviceContext';
 
@@ -87,7 +88,7 @@ export async function setEditorPackages(
   inst: Installation,
   packages: Packages['packages'],
 ) {
-  await writeJson(inst.editorRepoPath, {
+  await writeJsonAtomic(inst.editorRepoPath, {
     version: 3,
     packages: packages,
   });

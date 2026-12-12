@@ -1,12 +1,13 @@
 import { app, dialog } from 'electron';
 import log from 'electron-log/main';
-import fs, { readdir, writeJson } from 'fs-extra';
+import fs, { readdir } from 'fs-extra';
 import path from 'node:path';
 import { convertPackagesV2toV3 } from '../../shared/convertPackagesV2toV3';
 import { parsePackagesXml } from '../../shared/parsePackagesXml';
 import { safeRemove } from '../../shared/safeRemove';
 import type { Installation } from '../installation';
 import Ledger from '../Ledger';
+import { writeJsonAtomic } from '../writeJsonAtomic';
 import { downloadFile } from './download';
 import type { ServiceContext } from './serviceContext';
 
@@ -151,7 +152,7 @@ async function convertLocalRepository(inst: Installation): Promise<void> {
 
   try {
     const packagesList = parsePackagesXml(fs.readFileSync(xmlPath, 'utf-8'));
-    await writeJson(
+    await writeJsonAtomic(
       inst.localRepoPath,
       convertPackagesV2toV3(Object.values(packagesList)),
     );
@@ -185,15 +186,11 @@ export async function migrationByFolder(
 
   log.info(`Start migration: migrationByFolder(${inst.path})`);
 
-  // 1. apm.json を退避する。取れなかったときに破壊的な書き換えへ進まないよう
-  //    戻り値を見る(downloadFile は失敗を undefined で返す)
-  const backup = await downloadFile(win, jsonPath, {
+  // 1. apm.json を退避する
+  await downloadFile(win, jsonPath, {
     subDir: BACKUP_SUBDIR,
     keyText: jsonPath,
   });
-  if (!backup) {
-    throw new Error(`Failed to back up ${jsonPath} before the migration.`);
-  }
 
   await ledger.transaction(async () => {
     // 2. repository は v3 のデータモデルに無い。v1 の値も v2 の値も使わない

@@ -1,14 +1,15 @@
 import log from 'electron-log';
-import { readJson, remove, rename, writeJson } from 'fs-extra';
+import { readJson } from 'fs-extra';
 import path from 'node:path';
 import { type LedgerObject } from '../types/ledger';
+import { writeJsonAtomic } from './writeJsonAtomic';
 
 // 導入記録(ユビキタス言語の Ledger)。ディスク上の実体はインストール
 // フォルダ直下の apm.json で、ファイル名は互換のため変えない
 class Ledger {
   // 同一 apm.json のインスタンスをプロセス内で共有する。load ごとに別の
   // メモリコピーを作ると、並行する read-modify-write(インストールの
-  // addPackage と、一覧再取得 query 内の整合性採認など)が互いの書き込みを
+  // addPackage と、一覧再取得時の整合性採認など)が互いの書き込みを
   // 全体書き戻しで消し合う(lost update)。操作単位のミューテックスで直列化
   // する案は全サービスの呼び出し境界の再定義が必要で差分が大きく、単一
   // プロセスなら共有オブジェクト化で同じ効果が得られるため採らない。
@@ -24,7 +25,7 @@ class Ledger {
   private object!: LedgerObject;
   private inTransaction = false;
   private dirty = false;
-  // 同じファイルへの writeJson が並行すると内容が交錯しうるため直列化する
+  // 後から呼んだ save の内容がファイルに残るよう直列化する
   private saveQueue: Promise<void> = Promise.resolve();
 
   /**
@@ -92,25 +93,9 @@ class Ledger {
    * @returns {Promise<void>} A promise that resolves when the object is saved.
    */
   private save(): Promise<void> {
-    // 一時ファイルへ書いてから rename する。実ファイルへ直接 writeJson
-    // すると、書き込み中の電断・強制終了・ディスクフルで apm.json が
-    // 途中まで書かれた不正 JSON として残り、次回 load() が既定値へ
-    // フォールバックして導入記録が読めなくなる。同一ディレクトリなら
-    // rename は同じファイルシステム上の操作なので原子的に置き換わる
-    // (config.json 側は electron-store が同じことをしている)。
-    // 一時ファイル名を固定にできるのは saveQueue で直列化しているため
-    const queued = this.saveQueue.then(async () => {
-      const tempPath = this.path + '.tmp';
-      try {
-        await writeJson(tempPath, this.object, { spaces: 2 });
-        await rename(tempPath, this.path);
-      } catch (e) {
-        // 書き損じた一時ファイルを残さない(次回の rename が
-        // 中途半端な内容を本体へ持ち込まないようにする)
-        await remove(tempPath).catch(() => undefined);
-        throw e;
-      }
-    });
+    const queued = this.saveQueue.then(() =>
+      writeJsonAtomic(this.path, this.object, { spaces: 2 }),
+    );
     // 失敗は呼び出し元へは queued で伝播させ、後続の書き込みは止めない
     this.saveQueue = queued.catch(() => {});
     return queued;

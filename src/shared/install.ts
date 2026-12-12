@@ -32,19 +32,19 @@ export function verifyFilesByCount(installationPath: string, files: Files) {
 
 /**
  * Install some package.
- * エラーは発生元の例外をそのまま投げる(ログは呼び出し側の責務)。
+ * 配置を確かめられなければ throw する。エラーは発生元の例外をそのまま投げる
+ * (ログは呼び出し側の責務)。
  * @param {string} unzippedPath - A path of the unzipped directory.
  * @param {string} installationPath - An installation path.
  * @param {object[]} files - An array of the files to be installed.
  * @param {boolean} isProgram - Whether it is a program.
- * @returns {Promise<boolean>} Whether the installation was successful.
  */
 export async function install(
   unzippedPath: string,
   installationPath: string,
   files: Files,
   isProgram = false,
-) {
+): Promise<void> {
   if (isProgram) {
     // isUninstallOnly は apm-schema で "Overwriting prohibited"(設定ファイル等)
     // と定義されているが、この分岐は files を見ずに展開結果を丸ごとコピーする
@@ -105,9 +105,7 @@ export async function install(
     );
   }
 
-  if (verifyFilesByCount(installationPath, files)) {
-    return true;
-  } else {
+  if (!verifyFilesByCount(installationPath, files)) {
     throw new Error('Could not verify that the files was installed.');
   }
 }
