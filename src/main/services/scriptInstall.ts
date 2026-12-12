@@ -15,7 +15,7 @@ import { resolveInside } from '../../shared/apmPath';
 import { asyncFlatMap } from '../../shared/asyncFlatMap';
 import { getHash } from '../../shared/getHash';
 import { convertV1PackageIds } from '../../shared/packageId';
-import unzip from '../../shared/unzip';
+import { unzipOrMove } from '../../shared/unzip';
 import type { Installation } from '../installation';
 import { writeJsonAtomic } from '../writeJsonAtomic';
 import { openBrowser } from './browser';
@@ -140,24 +140,7 @@ export async function installScriptArchive(
   };
 
   try {
-    const getUnzippedPath = async () => {
-      if (['.zip', '.lzh', '.7z', '.rar'].includes(path.extname(archivePath))) {
-        return await unzip(archivePath);
-      } else {
-        // In this line, path.dirname(archivePath) always refers to the 'Data/package' folder.
-        const newFolder = path.join(
-          path.dirname(archivePath),
-          'tmp_' + path.basename(archivePath),
-        );
-        await mkdir(newFolder, { recursive: true });
-        await rename(
-          archivePath,
-          path.join(newFolder, path.basename(archivePath)),
-        );
-        return newFolder;
-      }
-    };
-    const unzippedPath = await getUnzippedPath();
+    const unzippedPath = await unzipOrMove(archivePath);
 
     if (!(await extExists(unzippedPath, scriptExtRegex))) {
       log.error('No script files are included.');

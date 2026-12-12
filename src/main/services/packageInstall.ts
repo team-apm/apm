@@ -1,12 +1,12 @@
 import { app, shell } from 'electron';
 import log from 'electron-log/main';
-import { existsSync, readdir as fsReaddir, mkdir, rename } from 'fs-extra';
+import { existsSync, readdir as fsReaddir } from 'fs-extra';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
-import { isParent, resolveInside } from '../../shared/apmPath';
+import { isParent } from '../../shared/apmPath';
 import { install, verifyFilesByCount } from '../../shared/install';
 import { buildInstallerArgs } from '../../shared/installerArgs';
-import unzip from '../../shared/unzip';
+import { unzipOrMove } from '../../shared/unzip';
 import { PackageState } from '../../types/packageState';
 import type { Installation } from '../installation';
 import { openBrowser } from './browser';
@@ -45,54 +45,33 @@ export async function installPackageArchive(
   let installResult = false;
 
   try {
-    const getUnzippedPath = async () => {
-      if (['.zip', '.lzh', '.7z', '.rar'].includes(path.extname(archivePath))) {
-        return await unzip(archivePath, packageState.id);
-      } else {
-        // In this line, path.dirname(archivePath) always refers to the 'Data/package' folder.
-        // packageState.id はリモート由来なので、展開経路(unzip)と同じく
-        // データフォルダの外を指していないか確かめてから作る
-        const newFolder = resolveInside(
-          path.dirname(archivePath),
-          packageState.id,
-        );
-        await mkdir(newFolder, { recursive: true });
-        await rename(
-          archivePath,
-          path.join(newFolder, path.basename(archivePath)),
-        );
-        return newFolder;
-      }
-    };
-
-    const unzippedPath = await getUnzippedPath();
+    const unzippedPath = await unzipOrMove(archivePath, packageState.id);
 
     if (packageState.info.installer) {
-      const searchFiles = async (dirName: string) => {
-        let result: string[][] = [];
-        const dirents = await fsReaddir(dirName, {
-          withFileTypes: true,
-        });
+      const installer = packageState.info.installer;
+      const findInstaller = async (
+        dirName: string,
+      ): Promise<string | undefined> => {
+        const dirents = await fsReaddir(dirName, { withFileTypes: true });
         for (const dirent of dirents) {
+          const direntPath = path.join(dirName, dirent.name);
           if (dirent.isDirectory()) {
-            const childResult = await searchFiles(
-              path.join(dirName, dirent.name),
-            );
-            result = result.concat(childResult);
-          } else {
-            if (dirent.name === packageState.info.installer) {
-              result.push([path.join(dirName, dirent.name)]);
-              break;
-            }
+            const found = await findInstaller(direntPath);
+            if (found) return found;
+          } else if (dirent.name === installer) {
+            return direntPath;
           }
         }
-        return result;
+        return undefined;
       };
 
-      const exePath = await searchFiles(unzippedPath);
+      const exePath = await findInstaller(unzippedPath);
+      if (!exePath) {
+        throw new Error(`The installer was not found: ${installer}`);
+      }
       // シェルを介さないため installArg のメタ文字がコマンドとして解釈されない
       execFileSync(
-        exePath[0][0],
+        exePath,
         buildInstallerArgs(packageState.info.installArg, inst.path),
       );
 
