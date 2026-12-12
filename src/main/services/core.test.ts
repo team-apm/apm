@@ -228,15 +228,15 @@ describe('core service', () => {
       await getInstalledVersionTexts(ctx, inst);
 
       const ledger = await Ledger.load(installationPath);
-      expect(await ledger.has('core.aviutl')).toBe(false);
+      expect(await ledger.getCore('aviutl')).toBeUndefined();
     });
 
     it('採認すると integrity が一致したリリースを apm.json に記録する', async () => {
       await adoptManuallyInstalledCore(ctx, inst);
 
       const ledger = await Ledger.load(installationPath);
-      expect(await ledger.get('core.aviutl')).toBe('1.10');
-      expect(await ledger.has('core.exedit')).toBe(false);
+      expect(await ledger.getCore('aviutl')).toBe('1.10');
+      expect(await ledger.getCore('exedit')).toBeUndefined();
     });
 
     it('記録済みのものは上書きしない', async () => {
@@ -245,7 +245,7 @@ describe('core service', () => {
 
       await adoptManuallyInstalledCore(ctx, inst);
 
-      expect(await ledger.get('core.aviutl')).toBe('1.00');
+      expect(await ledger.getCore('aviutl')).toBe('1.00');
     });
 
     it('インストール先の変更で core とパッケージを採認する', async () => {
@@ -258,7 +258,7 @@ describe('core service', () => {
       await changeInstallationPath(ctx, inst);
 
       const ledger = await Ledger.load(installationPath);
-      expect(await ledger.get('core.aviutl')).toBe('1.10');
+      expect(await ledger.getCore('aviutl')).toBe('1.10');
       expect(mocks.adoptManuallyInstalled).toHaveBeenCalledWith(ctx, inst);
     });
   });
@@ -318,7 +318,7 @@ describe('core service', () => {
         true,
       );
       const ledger = await Ledger.load(installationPath);
-      expect(await ledger.get('core.aviutl')).toBe('1.10');
+      expect(await ledger.getCore('aviutl')).toBe('1.10');
     });
 
     it('integrity 不一致で中止を選ぶと corrupt', async () => {
@@ -379,7 +379,7 @@ describe('core service', () => {
         true,
       );
       const ledger = await Ledger.load(installationPath);
-      expect(await ledger.get('core.aviutl')).toBe('1.10');
+      expect(await ledger.getCore('aviutl')).toBe('1.10');
     });
   });
 
@@ -487,7 +487,9 @@ describe('core service', () => {
       config.modDate.setPackages(new Date('2026-01-02').getTime());
       // apm.json が存在し convertMod が古い
       const ledger = await Ledger.load(installationPath);
-      await ledger.set('convertMod', new Date('2026-01-01').getTime());
+      await ledger.replacePackages(await ledger.getPackages(), {
+        convertMod: new Date('2026-01-01').getTime(),
+      });
 
       await changeInstallationPath(ctx, inst);
 

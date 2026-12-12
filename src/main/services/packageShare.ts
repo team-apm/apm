@@ -33,8 +33,7 @@ export async function buildShareString(
   const ledger = await inst.ledger();
 
   for (const program of programs) {
-    const currentVersion = (await ledger.get('core.' + program)) as string;
-    ver[program] = currentVersion;
+    ver[program] = (await ledger.getCore(program)) as string;
   }
   ver.packages = (await resolveInstallationStatus(ctx, inst)).packages
     .filter(
