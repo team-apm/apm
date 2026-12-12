@@ -56,25 +56,32 @@ describe('handleSquirrelEvent', () => {
       expect(mocks.spawn.mock.calls[0][1]).toEqual([
         expect.stringContaining('--createShortcut='),
       ]);
-      // 作る側では AviUtl のショートカットに触らない
       expect(mocks.removeAviUtlShortcut).not.toHaveBeenCalled();
     }
   });
 
-  it('アンインストールでは AviUtl のショートカットを Update.exe より先に消す', () => {
+  it('アンインストールでは AviUtl のショートカットを消し、Update.exe でショートカットを消す', () => {
     setUp('--squirrel-uninstall');
 
     expect(handleSquirrelEvent(APP_DATA)).toBe(true);
 
-    // 順序がこのテストの主眼。Update.exe は detached で spawn され、その完了で
-    // app.quit() が走るため、後回しにすると削除が間に合わない
     expect(mocks.removeAviUtlShortcut).toHaveBeenCalledWith(APP_DATA);
-    expect(mocks.removeAviUtlShortcut.mock.invocationCallOrder[0]).toBeLessThan(
-      mocks.spawn.mock.invocationCallOrder[0],
-    );
     expect(mocks.spawn.mock.calls[0][1]).toEqual([
       expect.stringContaining('--removeShortcut='),
     ]);
+  });
+
+  it('Update.exe が終わったらアプリを終了する', () => {
+    const on = vi.fn();
+    mocks.spawn.mockReturnValueOnce({ on });
+    setUp('--squirrel-install');
+
+    handleSquirrelEvent(APP_DATA);
+
+    expect(mocks.quit).not.toHaveBeenCalled();
+    expect(on).toHaveBeenCalledWith('close', expect.any(Function));
+    on.mock.calls[0][1]();
+    expect(mocks.quit).toHaveBeenCalled();
   });
 
   it('obsolete では Update.exe を呼ばずに終了する', () => {

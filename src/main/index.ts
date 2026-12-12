@@ -40,8 +40,6 @@ log.errorHandler.startCatching({
   },
 });
 
-// Squirrel のイベント(インストール / 更新 / アンインストール)。AviUtl の
-// ショートカット削除との順序は handleSquirrelEvent の中で文として書かれている
 if (handleSquirrelEvent(app.getPath('appData'))) app.quit();
 log.debug(process.versions);
 
