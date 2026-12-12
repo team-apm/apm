@@ -38,10 +38,7 @@ export function getPackagesDataUrl(config: Config, inst: Installation) {
     .getPackages()
     .concat(
       inst.path && inst.path.length > 0
-        ? [
-            inst.localRepoPath,
-            path.join(inst.path, 'editorPackages.json'),
-          ].filter((p) => existsSync(p))
+        ? [inst.localRepoPath, inst.editorRepoPath].filter((p) => existsSync(p))
         : [],
     );
 }
