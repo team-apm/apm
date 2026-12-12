@@ -470,7 +470,7 @@ describe('packages service', () => {
       expect(mocks.downloadFile).toHaveBeenCalledOnce();
     });
 
-    it('integrity 不一致の再ダウンロードは旧実装どおり subDir core へ落ち、失敗すると redownloadFailed', async () => {
+    it('integrity 不一致の再ダウンロードは最初の取得と同じ subDir package へ落ち、失敗すると redownloadFailed', async () => {
       const dir = path.join(mocks.userDataDir.value, 'Data/package');
       const file = path.join(dir, 'corrupt2.auf');
       await writeFile(file, 'tampered');
@@ -507,7 +507,7 @@ describe('packages service', () => {
       expect(mocks.downloadFile).toHaveBeenLastCalledWith(
         win,
         'https://example.com/x.auf',
-        { subDir: 'core' },
+        { subDir: 'package' },
       );
     });
 
