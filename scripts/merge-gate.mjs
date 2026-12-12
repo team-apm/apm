@@ -23,6 +23,9 @@ export function parseDiff(diff) {
   let file;
   for (const line of diff.split('\n')) {
     const header = /^diff --git a\/(.+) b\/(.+)$/.exec(line);
+    if (!header && line.startsWith('diff --git ')) {
+      throw new Error(`Unparsable diff header: ${line}`);
+    }
     if (header) {
       file = { path: header[2], added: [], removed: [] };
       files.push(file);
@@ -160,6 +163,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const diff = execFileSync(
     'git',
     [
+      '-c',
+      'core.quotePath=false',
       'diff',
       '--text',
       '--unified=0',

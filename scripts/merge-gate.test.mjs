@@ -229,4 +229,12 @@ describe('parseDiff', () => {
       { path: 'src/a.ts', added: ['new'], removed: ['old'] },
     ]);
   });
+
+  it('git が引用符で囲んだパスを読めないときは、黙って捨てずに失敗する', () => {
+    const diff = [
+      'diff --git "a/src/main/\\303\\251.ts" "b/src/main/\\303\\251.ts"',
+      '+x',
+    ].join('\n');
+    assert.throws(() => parseDiff(diff), /diff --git/);
+  });
 });
