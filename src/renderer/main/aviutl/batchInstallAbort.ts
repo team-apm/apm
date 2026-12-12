@@ -1,6 +1,4 @@
-// 'corrupt' は integrity 不一致の確認でユーザーが中止を選んだ結果なので、残りも止める。
-// 'redownloadFailed' は再取得まで失敗した状態。'downloadFailed' を含めないのは、
-// 1 件のリンク切れで残りのパッケージまで入らなくなるため(件数だけ数えて次へ進む)
+// downloadFailed は入れない。1 件のリンク切れで残りまで入らなくなるため
 const ABORT_RESULTS: ReadonlySet<string> = new Set([
   'redownloadFailed',
   'corrupt',
