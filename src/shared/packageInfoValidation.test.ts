@@ -120,7 +120,7 @@ describe('validatePackageInfo', () => {
     expect(() =>
       validatePackageInfo({ ...validInfo, installArg: '/S\nmalicious' }),
     ).toThrow(/unsafe installArg/);
-    // 通常のメタ文字は execFileSync 側で無害化されるため境界では通す
+    // 通常のメタ文字は execFile 側で無害化されるため境界では通す
     expect(
       validatePackageInfo({ ...validInfo, installArg: '/S /D=$instpath' }),
     ).toBeTruthy();
