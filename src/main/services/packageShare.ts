@@ -1,7 +1,6 @@
 import type { Packages } from 'apm-schema';
 import { app } from 'electron';
 import { existsSync, readJson, writeJson } from 'fs-extra';
-import path from 'node:path';
 import { convertV1PackageIds } from '../../shared/packageId';
 import { states } from '../../shared/packageUtil';
 import { programs } from '../../shared/programs';
@@ -70,7 +69,7 @@ export async function getEditorPackages(
   ctx: ServiceContext,
   inst: Installation,
 ): Promise<Packages['packages']> {
-  const packagesListPath = path.join(inst.path, 'editorPackages.json');
+  const packagesListPath = inst.editorRepoPath;
   if (!existsSync(packagesListPath))
     throw new Error('The version file does not exist.');
 
@@ -89,7 +88,7 @@ export async function setEditorPackages(
   inst: Installation,
   packages: Packages['packages'],
 ) {
-  await writeJson(path.join(inst.path, 'editorPackages.json'), {
+  await writeJson(inst.editorRepoPath, {
     version: 3,
     packages: packages,
   });
