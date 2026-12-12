@@ -24,6 +24,7 @@ import {
   getInstallationPath,
   subscribeInstallationPath,
 } from './installationPath';
+import { runPackagesListCheck } from './packages/packagesListCheck';
 import { usePhase } from './usePhase';
 
 // beforeMount / onMount が渡してくるのは window.monaco そのもの。一方
@@ -235,9 +236,11 @@ export const MonacoEditorRenderer: React.FC = () => {
         packages: json as Packages['packages'],
       });
       bindingRef.current = { installationPath, syncedText: editor.getValue() };
-      // 一覧データの再取得(旧 checkPackagesList)は ManualUpdateTable が
-      // このイベントを購読して行う
-      window.dispatchEvent(new Event('apm-check-packages-list'));
+      // 一覧データの再取得(旧 checkPackagesList)。設定タブの更新ボタンと
+      // 実行状態を共有する
+      void runPackagesListCheck(() =>
+        trpcClient.packages.refreshList.mutate(getInstallationPath()),
+      );
       save.finish('保存完了', 'success');
       void loadEditorPackagesRef.current();
     } catch (e) {
@@ -279,8 +282,7 @@ export const MonacoEditorRenderer: React.FC = () => {
     );
     // インストール先は起動フロー(startup.ts)が後から設定し、AviUtl タブで
     // 切り替えられもするため、ストアを購読して変わるたびに読み直す(読み込み失敗を
-    // 無視するのは旧実装と同じ)。apm-core-changed ではなくストアを購読するのは、
-    // 通知の発火とストア更新の順序に依存しないため。あわせて解除経路も持てる —
+    // 無視するのは旧実装と同じ)。ストアの購読なら解除もできる —
     // window へ登録していた旧実装は解除しておらず、エディタが作り直されると
     // 多重登録になっていた
     const loadEditorPackages = async () => {

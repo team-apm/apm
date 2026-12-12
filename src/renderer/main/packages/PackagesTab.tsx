@@ -1,11 +1,5 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  type JSX,
-  useEffect,
-  useMemo,
-  useState,
-  useSyncExternalStore,
-} from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { type JSX, useMemo, useState, useSyncExternalStore } from 'react';
 import {
   Alert,
   Badge,
@@ -34,7 +28,10 @@ import {
   getInstallationPath,
   subscribeInstallationPath,
 } from '../installationPath';
-import PackageActions, { type SelectedEntry } from './PackageActions';
+import PackageActions, {
+  requestInstall,
+  type SelectedEntry,
+} from './PackageActions';
 import { getPhase, subscribePhase } from './packagesListCheck';
 import {
   computeVisibleRows,
@@ -50,15 +47,12 @@ import {
  * alert, the package list and the manually-installed-files list.
  * 旧 package.ts の setPackagesList(DOM 描画部分)+ listFilter +
  * updatableList(list.js)に相当する。データ取得は tRPC 経由で main プロセス。
- * 他コンポーネントからの再描画通知は apm-packages-changed イベントで受け取り、
+ * 他コンポーネントが invalidatePackages でキャッシュを古い扱いにすると取り直す。
  * 選択状態はこのコンポーネントが保持してアクションボタン(PackageActions)
  * と共有する。一覧のオーバーレイは packagesListCheck の phase から導出する。
  * @returns {JSX.Element} The rendered component.
  */
 function PackagesTab(): JSX.Element {
-  // インストール先はストアを購読する。DOM イベント経由で読み直すと、
-  // 通知の発火とストア更新の順序に依存してしまう(起動フローも
-  // SelectInstallationPathButton も setInstallationPath の前後で撃つ)
   const installationPath = useSyncExternalStore(
     subscribeInstallationPath,
     getInstallationPath,
@@ -73,7 +67,6 @@ function PackagesTab(): JSX.Element {
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
 
   const trpc = useTRPC();
-  const queryClient = useQueryClient();
   const packagesQuery = useQuery(
     trpc.packages.getPackagesWithStatus.queryOptions(installationPath, {
       refetchOnWindowFocus: false,
@@ -92,25 +85,6 @@ function PackagesTab(): JSX.Element {
       enabled: installationPath !== '',
     }),
   );
-
-  // 他コンポーネントからの一覧の再取得要求
-  useEffect(() => {
-    const onPackagesChanged = () => {
-      void queryClient.invalidateQueries(
-        trpc.packages.getPackagesWithStatus.pathFilter(),
-      );
-      void queryClient.invalidateQueries(
-        trpc.packages.getScriptsList.pathFilter(),
-      );
-      void queryClient.invalidateQueries(
-        trpc.core.getLedgerCoreVersions.pathFilter(),
-      );
-    };
-    window.addEventListener('apm-packages-changed', onPackagesChanged);
-    return () => {
-      window.removeEventListener('apm-packages-changed', onPackagesChanged);
-    };
-  }, [queryClient, trpc]);
 
   // 一覧再取得(runPackagesListCheck)の実行中はオーバーレイを表示する
   const checkPhase = useSyncExternalStore(subscribePhase, getPhase);
@@ -558,15 +532,7 @@ function PackagesTab(): JSX.Element {
                                           className="text-danger d-block"
                                           onClick={(e) => {
                                             e.preventDefault();
-                                            // アクションボタン側(PackageActions)が購読
-                                            window.dispatchEvent(
-                                              new CustomEvent(
-                                                'apm-install-package-by-id',
-                                                {
-                                                  detail: d.id,
-                                                },
-                                              ),
-                                            );
+                                            requestInstall(d.id);
                                           }}
                                         >
                                           要導入: {d.info.name}

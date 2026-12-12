@@ -1,16 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getPhase, runPackagesListCheck } from './packagesListCheck';
 
+vi.mock('../invalidate', () => ({ invalidatePackages: vi.fn() }));
+
 describe('runPackagesListCheck', () => {
   beforeEach(() => {
     vi.useFakeTimers();
-    vi.stubGlobal('window', { dispatchEvent: vi.fn() });
     vi.spyOn(console, 'error').mockImplementation(() => {});
   });
   afterEach(() => {
     vi.runAllTimers();
     vi.useRealTimers();
-    vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 

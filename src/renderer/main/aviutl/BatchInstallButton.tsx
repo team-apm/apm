@@ -8,6 +8,7 @@ import { programs } from '../../../shared/programs';
 import type { PackageState } from '../../../types/packageState';
 import { useTRPC } from '../../trpc';
 import { getInstallationPath } from '../installationPath';
+import { invalidateCore, invalidatePackages } from '../invalidate';
 import { usePhase } from '../usePhase';
 import { abortsBatchInstall } from './batchInstallAbort';
 
@@ -63,9 +64,9 @@ function BatchInstallButton(): JSX.Element {
           throw new Error(`Aborted the batch install: ${result}`);
         }
         if (result === 'success') {
-          window.dispatchEvent(new Event('apm-core-changed'));
+          invalidateCore();
           // 一覧と日付表示の再取得(旧 setPackagesList 相当)
-          window.dispatchEvent(new Event('apm-packages-changed'));
+          invalidatePackages();
         } else {
           // installCoreProgram には「既に入っているので何もしない」経路が
           // 無く、毎回取得して上書きする。success 以外は本当に失敗
@@ -98,7 +99,7 @@ function BatchInstallButton(): JSX.Element {
         }
         if (result === 'success') {
           // 一覧と日付表示の再取得(旧 setPackagesList 相当)
-          window.dispatchEvent(new Event('apm-packages-changed'));
+          invalidatePackages();
         } else {
           // 対象は notInstalled / installedButBroken に絞ってあるので、
           // success 以外は本当に失敗

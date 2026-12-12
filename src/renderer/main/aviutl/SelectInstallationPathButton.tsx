@@ -4,6 +4,7 @@ import { type JSX } from 'react';
 import { Button } from 'react-bootstrap';
 import { useTRPC } from '../../trpc';
 import { getInstallationPath, setInstallationPath } from '../installationPath';
+import { invalidateCore, invalidatePackages } from '../invalidate';
 
 /**
  * The button to select the installation path of the AviUtl tab.
@@ -66,14 +67,13 @@ function SelectInstallationPathButton(): JSX.Element {
         });
         return;
       }
-      // 再描画通知(旧 changeInstallationPath と同一)
-      window.dispatchEvent(new Event('apm-core-changed'));
-      window.dispatchEvent(new Event('apm-packages-changed'));
+      // 表示の取り直し(旧 changeInstallationPath と同一)
+      invalidateCore();
+      invalidatePackages();
 
       setInstallationPath(installationPath);
-      // インストール先の確定を React(ProgramRow)へ通知する
-      // (旧 selectInstallationPath と同一。ストア反映後にもう一度通知する)
-      window.dispatchEvent(new Event('apm-core-changed'));
+      // 旧 selectInstallationPath と同一。ストア反映後にもう一度取り直す
+      invalidateCore();
     }
   };
 

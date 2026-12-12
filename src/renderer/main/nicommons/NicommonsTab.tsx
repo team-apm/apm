@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   type JSX,
   useEffect,
@@ -116,15 +116,12 @@ function NicommonsRow({
  * の中身): installed packages with a nicommons ID, with checkboxes that
  * build the space-separated ID list in the textarea.
  * 旧 package.ts の displayNicommonsIdList に相当する。データ取得は tRPC 経由で
- * main プロセス。他コンポーネントからの再描画通知は apm-packages-changed イベント。
+ * main プロセス。他コンポーネントが invalidatePackages でキャッシュを古い扱いにすると取り直す。
  * コピーボタンは tRPC(writeClipboardText)でコピーする(旧実装は preload が
  * 初期化する ClipboardJS。コピーされる文字列は同じ)。
  * @returns {JSX.Element} The rendered component.
  */
 function NicommonsTab(): JSX.Element {
-  // インストール先はストアを購読する。DOM イベント経由で読み直すと、
-  // 通知の発火とストア更新の順序に依存してしまう(起動フローも
-  // SelectInstallationPathButton も setInstallationPath の前後で撃つ)
   const installationPath = useSyncExternalStore(
     subscribeInstallationPath,
     getInstallationPath,
@@ -136,7 +133,6 @@ function NicommonsTab(): JSX.Element {
   );
 
   const trpc = useTRPC();
-  const queryClient = useQueryClient();
   const writeClipboardMutation = useMutation(
     trpc.writeClipboardText.mutationOptions(),
   );
@@ -162,22 +158,10 @@ function NicommonsTab(): JSX.Element {
     ),
   );
 
+  // 旧実装は再描画のたびに全チェック済みへ戻していた
   useEffect(() => {
-    const onPackagesChanged = () => {
-      void queryClient.invalidateQueries(
-        trpc.packages.getPackages.pathFilter(),
-      );
-      void queryClient.invalidateQueries(
-        trpc.packages.getLedgerInstalledIds.pathFilter(),
-      );
-      // 旧実装は再描画のたびに全チェック済みへ戻していた
-      setUncheckedIds(new Set());
-    };
-    window.addEventListener('apm-packages-changed', onPackagesChanged);
-    return () => {
-      window.removeEventListener('apm-packages-changed', onPackagesChanged);
-    };
-  }, [queryClient, trpc]);
+    setUncheckedIds(new Set());
+  }, [packagesQuery.dataUpdatedAt]);
 
   const items = useMemo<NicommonsItem[]>(() => {
     const installedIds = new Set(installedIdsQuery.data ?? []);

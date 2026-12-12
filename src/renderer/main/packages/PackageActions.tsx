@@ -6,7 +6,9 @@ import { Button, Spinner } from 'react-bootstrap';
 import { states } from '../../../shared/packageDisplay';
 import type { PackageState } from '../../../types/packageState';
 import { useTRPC } from '../../trpc';
+import { createStore } from '../createStore';
 import { installFailureMessage } from '../installResultMessages';
+import { invalidatePackages } from '../invalidate';
 import { type ActionPhase, usePhase } from '../usePhase';
 import { runPackagesListCheck } from './packagesListCheck';
 
@@ -66,6 +68,12 @@ function ActionButton({
   );
 }
 
+// 「要導入」リンク(PackagesTab)からのインストール要求。インストールの
+// 実行状態(ボタン表示)はこのコンポーネントが持つので、描画元の PackagesTab
+// からは要求だけを渡す。値は表示しないので useSyncExternalStore では読まない
+const installRequest = createStore<string | null>(null);
+export const requestInstall = installRequest.set;
+
 export type PackageActionsProps = {
   installationPath: string;
   selectedEntry: SelectedEntry;
@@ -79,8 +87,7 @@ export type PackageActionsProps = {
  * openPackageFolder・sharePackages のボタンフローに相当する。
  * ファイル操作・ダウンロードは main プロセス側へ移設済みのため、ここは
  * 入力チェック・tRPC 呼び出し・結果メッセージの表示のみを行う。
- * 「要導入」リンク(PackagesTab)からのインストールは
- * apm-install-package-by-id イベントで受け取る。
+ * 「要導入」リンク(PackagesTab)からのインストールは requestInstall で受け取る。
  * @param {PackageActionsProps} props - Props.
  * @returns {JSX.Element} The rendered component.
  */
@@ -115,12 +122,6 @@ function PackageActions({
     trpc.packages.refreshList.mutationOptions(),
   );
 
-  // 一覧(PackagesTab / BatchInstallList)と日付表示(ManualUpdateTable)の
-  // 再取得。旧 setPackagesList 相当
-  const refreshLists = () => {
-    window.dispatchEvent(new Event('apm-packages-changed'));
-  };
-
   // 一覧データの再取得(旧 checkPackagesList 相当)。設定タブの更新ボタンと
   // 実行状態を共有する
   const checkPackagesList = async () => {
@@ -154,7 +155,7 @@ function PackageActions({
       install.finish('エラーが発生しました。', 'danger');
     } else if (result.route === 'redirect') {
       if (result.status === 'success') {
-        refreshLists();
+        invalidatePackages();
         install.finish('インストール完了', 'success');
       } else {
         install.finish('エラーが発生しました。', 'danger');
@@ -218,7 +219,7 @@ function PackageActions({
     }
 
     if (result === 'success') {
-      refreshLists();
+      invalidatePackages();
       install.finish('インストール完了', 'success');
     } else {
       const { message, color } = installFailureMessage(result);
@@ -227,17 +228,14 @@ function PackageActions({
   };
 
   // 「要導入」リンク(PackagesTab の detached 表示)からのインストール
-  useEffect(() => {
-    const listener = (e: Event) => {
-      const packageId = (e as CustomEvent<string>).detail;
+  useEffect(() =>
+    installRequest.subscribe(() => {
+      const packageId = installRequest.get();
       const packageToInstall = packages.find((p) => p.id === packageId);
       if (!packageToInstall) return;
       void installPackage(packageToInstall);
-    };
-    window.addEventListener('apm-install-package-by-id', listener);
-    return () =>
-      window.removeEventListener('apm-install-package-by-id', listener);
-  });
+    }),
+  );
 
   const uninstallPackage = async () => {
     if (uninstall.phase.kind === 'loading') return;
@@ -281,7 +279,7 @@ function PackageActions({
     if (result === 'success') {
       // スクリプト由来のパッケージは一覧データの再取得まで行う(旧挙動)
       if (!uninstalledPackage.id.startsWith('script_')) {
-        refreshLists();
+        invalidatePackages();
       } else {
         await checkPackagesList();
       }

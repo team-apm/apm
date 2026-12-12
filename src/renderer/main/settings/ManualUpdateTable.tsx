@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { type JSX, useEffect, useSyncExternalStore } from 'react';
+import { type JSX, useSyncExternalStore } from 'react';
 import { Button, Spinner } from 'react-bootstrap';
 import { useTRPC } from '../../trpc';
 import { getInstallationPath } from '../installationPath';
+import { invalidateCore } from '../invalidate';
 import {
   getPhase,
   runPackagesListCheck,
@@ -78,7 +79,7 @@ function formatDates(dates: { modDate: number; checkDate: number } | null) {
  * 旧 package.ts の updateModDates・checkPackagesList のボタンフローに相当する。
  * パッケージデータの更新フローは packagesListCheck(シングルトン)が持ち、
  * スクリプトインストール後(PackageActions)・データエディタ保存後
- * (apm-check-packages-list イベント)からも同じフローが走る。
+ * (monacoEditorRenderer)からも同じフローが走る。
  * @returns {JSX.Element} The rendered component.
  */
 function ManualUpdateTable(): JSX.Element {
@@ -105,32 +106,6 @@ function ManualUpdateTable(): JSX.Element {
     );
   };
 
-  // 他コンポーネントからの再描画通知と、データエディタ保存後の更新要求。
-  // データエディタ(monacoEditorRenderer)は SettingsTab から描画される
-  // メインワールドのコンポーネントで、同じ window に対して撃っている
-  useEffect(() => {
-    const onCoreChanged = () => {
-      void queryClient.invalidateQueries(trpc.core.getDates.pathFilter());
-    };
-    const onPackagesChanged = () => {
-      void queryClient.invalidateQueries(trpc.packages.getDates.pathFilter());
-    };
-    const onCheckPackagesList = () => {
-      void checkPackagesList();
-    };
-    window.addEventListener('apm-core-changed', onCoreChanged);
-    window.addEventListener('apm-packages-changed', onPackagesChanged);
-    window.addEventListener('apm-check-packages-list', onCheckPackagesList);
-    return () => {
-      window.removeEventListener('apm-core-changed', onCoreChanged);
-      window.removeEventListener('apm-packages-changed', onPackagesChanged);
-      window.removeEventListener(
-        'apm-check-packages-list',
-        onCheckPackagesList,
-      );
-    };
-  });
-
   const checkCoreVersion = async () => {
     if (core.phase.kind === 'loading') return;
     core.start();
@@ -138,8 +113,8 @@ function ManualUpdateTable(): JSX.Element {
       // ダウンロードと日付更新は main プロセス側(services/core.ts)へ移設済み
       await checkLatestVersionMutation.mutateAsync();
       await queryClient.invalidateQueries(trpc.core.getDates.pathFilter());
-      // AviUtl タブの ProgramRow が再取得する
-      window.dispatchEvent(new Event('apm-core-changed'));
+      // AviUtl タブの ProgramRow も取り直す
+      invalidateCore();
       core.finish('更新完了', 'success');
     } catch (e) {
       console.error(e);
