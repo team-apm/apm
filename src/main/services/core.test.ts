@@ -152,9 +152,17 @@ describe('core service', () => {
     });
 
     it('キャッシュ済みの core.json を返す', async () => {
-      await writeCachedCoreInfo({ aviutl: { latestVersion: '1.10' } });
+      await writeCachedCoreInfo({
+        aviutl: { latestVersion: '1.10', files: [], releases: [] },
+        exedit: { latestVersion: '0.92', files: [], releases: [] },
+      });
       const info = await getCoreInfo(ctx);
       expect(info?.aviutl.latestVersion).toBe('1.10');
+    });
+
+    it('形が壊れた core.json は未取得と同じく null を返す', async () => {
+      await writeCachedCoreInfo({ aviutl: { latestVersion: '1.10' } });
+      expect(await getCoreInfo(ctx)).toBeNull();
     });
   });
 
@@ -217,6 +225,17 @@ describe('core service', () => {
         exedit: '未取得',
       });
     });
+
+    it('core.json の files が欠けていれば、失敗せず両方とも未取得になる', async () => {
+      await writeCachedCoreInfo({
+        aviutl: { latestVersion: '1.10', releases: [] },
+        exedit: { latestVersion: '0.92', releases: [] },
+      });
+      expect(await getInstalledVersionTexts(ctx, inst)).toEqual({
+        aviutl: '未取得',
+        exedit: '未取得',
+      });
+    });
   });
 
   describe('手動インストールの採認とショートカット', () => {
@@ -230,7 +249,9 @@ describe('core service', () => {
     beforeEach(async () => {
       const release = (version: string, data: string) => ({
         version,
+        url: `https://example.com/aviutl${version}.zip`,
         integrity: {
+          archive: '',
           file: [{ target: 'aviutl.exe', hash: fromData(data).toString() }],
         },
       });
@@ -340,6 +361,7 @@ describe('core service', () => {
           },
         ],
       },
+      exedit: { latestVersion: '0.92', files: [], releases: [] },
     };
 
     /**
@@ -360,6 +382,28 @@ describe('core service', () => {
       expect(await installCoreProgram(ctx, inst, 'aviutl', '1.10')).toBe(
         'noVersionData',
       );
+    });
+
+    it('http(s) 以外の url を持つ core.json からはダウンロードしない', async () => {
+      const fileUrl = structuredClone(coreInfo);
+      fileUrl.aviutl.releases[0].url = 'file:///etc/passwd';
+      await writeCachedCoreInfo(fileUrl);
+
+      expect(await installCoreProgram(ctx, inst, 'aviutl', '1.10')).toBe(
+        'noVersionData',
+      );
+      expect(mocks.downloadFile).not.toHaveBeenCalled();
+    });
+
+    it('インストール先の外を指す filename を持つ core.json からはインストールしない', async () => {
+      const escape = structuredClone(coreInfo);
+      escape.aviutl.files[0].filename = '../aviutl.ini';
+      await writeCachedCoreInfo(escape);
+
+      expect(await installCoreProgram(ctx, inst, 'aviutl', '1.10')).toBe(
+        'noVersionData',
+      );
+      expect(mocks.downloadFile).not.toHaveBeenCalled();
     });
 
     it('ダウンロード失敗は downloadFailed', async () => {
