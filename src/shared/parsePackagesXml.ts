@@ -205,7 +205,7 @@ export class PackageInfo {
           } else if (typeof parsedValue === 'object') {
             this[key] = parsedValue._;
             if (parsedValue.$continuous)
-              this.isContinuous = Boolean(parsedValue.$continuous[0]);
+              this.isContinuous = parsedValue.$continuous[0] === 'true';
           }
         } else if (key === 'releases') {
           // version はリモート由来のままキーになる。__proto__ のような名前で

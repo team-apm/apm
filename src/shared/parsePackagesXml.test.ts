@@ -175,6 +175,18 @@ describe('parsePackagesXml', () => {
     }
   });
 
+  it('continuous="false" の latestVersion は継続更新として扱わない', () => {
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<packages>
+  <package>
+    <id>demo/versioned</id>
+    <latestVersion continuous="false">0.1</latestVersion>
+  </package>
+</packages>
+`;
+    expect(parsePackagesXml(xml)['demo/versioned'].isContinuous).toBe(false);
+  });
+
   it('不正な XML は例外を投げる', () => {
     expect(() => parsePackagesXml('<packages><package>')).toThrow();
   });
