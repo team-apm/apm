@@ -38,10 +38,11 @@ export function parseLedger(raw: unknown): {
   const isString = (value: unknown) => typeof value === 'string';
 
   removeUnless(ledger, 'dataVersion', isString, 'dataVersion');
+  // null も通す。変換表の更新日時が読めないと NaN を書き、JSON では null になる
   removeUnless(
     ledger,
     'convertMod',
-    (v) => typeof v === 'number',
+    (v) => typeof v === 'number' || v === null,
     'convertMod',
   );
   removeUnless(ledger, 'core', isRecord, 'core');

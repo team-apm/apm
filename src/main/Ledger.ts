@@ -99,7 +99,9 @@ class Ledger {
       log.error(
         `${parsed.problems.join(' ')} Removed them from apm.json and copied the original to ${backupPath}.`,
       );
-      await this.save();
+      // 書き戻せなくても読み込みは失敗させない。失敗させると、書き込みの
+      // 無い一覧の表示までできなくなる。元は退避済みで、次の書き込みで再び試す
+      await this.save().catch((e) => log.error(e));
     }
 
     return this;

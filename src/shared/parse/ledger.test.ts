@@ -31,6 +31,7 @@ describe('parseLedger', () => {
       },
     ],
     ['packages の無い v1', { core: {} }],
+    ['convertMod が null', { core: {}, packages: {}, convertMod: null }],
     [
       'version の無い記録',
       { dataVersion: '3', core: {}, packages: { 'a/b': { id: 'a/b' } } },
