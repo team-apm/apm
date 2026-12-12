@@ -1,7 +1,7 @@
 import type { Packages } from 'apm-schema';
 import { dialog } from 'electron';
 import log from 'electron-log/main';
-import { existsSync, readdir as fsReaddir, readJson } from 'fs-extra';
+import { existsSync, readdir as fsReaddir, readJson, statSync } from 'fs-extra';
 import path from 'node:path';
 import { asyncFlatMap } from '../../shared/asyncFlatMap';
 import { checkIntegrity } from '../../shared/integrity';
@@ -101,6 +101,10 @@ export async function convertPackageIds(
   });
 }
 
+// 壊れた一覧のダイアログを出したファイル(パスと更新時刻)。一覧は表示の
+// query のたびに読み直すので、覚えておかないと refetch ごとに同じダイアログが出る
+const reportedBrokenLists = new Set<string>();
+
 /**
  * Returns an object parsed from packages.json
  * 旧 src/renderer/main/packageUtil.ts の getPackages
@@ -129,6 +133,9 @@ export async function getPackages(
         jsonList.push(packagesInfo);
       } catch {
         log.error('Failed data processing.');
+        const key = `${packagesListFile.path}\n${statSync(packagesListFile.path).mtimeMs}`;
+        if (reportedBrokenLists.has(key)) continue;
+        reportedBrokenLists.add(key);
         await dialog.showMessageBox({
           title: 'データ解析エラー',
           message:
