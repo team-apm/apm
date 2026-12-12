@@ -17,7 +17,7 @@ import {
   Row,
 } from 'react-bootstrap';
 import { parsePackageType } from '../../../shared/packageDisplay';
-import type { PackageState } from '../../../types/packageState';
+import type { PackageDefinition } from '../../../types/packageState';
 import { useTRPC } from '../../trpc';
 import {
   getInstallationPath,
@@ -147,7 +147,7 @@ function NicommonsTab(): JSX.Element {
     }),
   );
   const packages = useMemo(
-    () => (packagesQuery.data ?? []) as PackageState[],
+    () => (packagesQuery.data ?? []) as PackageDefinition[],
     [packagesQuery.data],
   );
 
