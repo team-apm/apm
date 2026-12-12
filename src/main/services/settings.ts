@@ -1,3 +1,4 @@
+import { existsSync } from 'fs-extra';
 import * as os from 'node:os';
 import {
   collectDataUrlCautions,
@@ -67,7 +68,7 @@ export async function setDataUrls(
   extraDataUrls: string,
   confirm: (message: string) => Promise<boolean>,
 ): Promise<DataUrlValidationResult & { canceled: boolean }> {
-  const result = validateDataUrls(mainUrl, extraDataUrls);
+  const result = validateDataUrls(mainUrl, extraDataUrls, existsSync);
   if (result.errors.length > 0) return { ...result, canceled: false };
 
   const approvedOrigins = [

@@ -1,8 +1,8 @@
 import type { Packages } from 'apm-schema';
 import { app } from 'electron';
 import { existsSync, readJson } from 'fs-extra';
+import { states } from '../../shared/packageDisplay';
 import { convertV1PackageIds } from '../../shared/packageId';
-import { states } from '../../shared/packageUtil';
 import { programs } from '../../shared/programs';
 import { shareStringVersion } from '../../shared/shareString';
 import type { Installation } from '../installation';

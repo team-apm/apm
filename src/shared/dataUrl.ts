@@ -1,5 +1,4 @@
-import { existsSync } from 'fs-extra';
-import path from 'node:path';
+import { extname } from './extname';
 
 /** The default data files URL used when the input is empty. */
 export const DEFAULT_DATA_URL =
@@ -67,13 +66,13 @@ export type DataUrlValidationResult = {
  * http(s) で始まらない場合はローカルパスとして存在確認する。
  * @param {string} mainUrl - The main data files URL. Empty means the default URL.
  * @param {string} extraDataUrls - Newline-separated extra data files URLs.
- * @param {(p: string) => boolean} [fileExists] - Injectable existence check for local paths.
+ * @param {(p: string) => boolean} fileExists - Existence check for local paths.
  * @returns {DataUrlValidationResult} The normalized URLs and error messages.
  */
 export function validateDataUrls(
   mainUrl: string,
   extraDataUrls: string,
-  fileExists: (p: string) => boolean = existsSync,
+  fileExists: (p: string) => boolean,
 ): DataUrlValidationResult {
   const value = mainUrl || DEFAULT_DATA_URL;
 
@@ -81,7 +80,7 @@ export function validateDataUrls(
   if (!value.startsWith('http') && !fileExists(value)) {
     errors.push('有効なURLまたは場所を入力してください。');
   }
-  if (path.extname(value) === '.json') {
+  if (extname(value) === '.json') {
     errors.push('フォルダのURLを入力してください。');
   }
 
@@ -94,7 +93,7 @@ export function validateDataUrls(
     if (!extraUrl.startsWith('http') && !fileExists(extraUrl)) {
       errors.push(`有効なURLまたは場所を入力してください。(${extraUrl})`);
     }
-    if (path.extname(extraUrl) !== '.json') {
+    if (extname(extraUrl) !== '.json') {
       errors.push(
         `有効なJsonファイルのURLまたは場所を入力してください。(${extraUrl})`,
       );

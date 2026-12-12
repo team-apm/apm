@@ -4,6 +4,7 @@ import log from 'electron-log/main';
 import { existsSync, readdir as fsReaddir, readJson, statSync } from 'fs-extra';
 import path from 'node:path';
 import { asyncFlatMap } from '../../shared/asyncFlatMap';
+import { states } from '../../shared/packageDisplay';
 import {
   convertV1LedgerPackages,
   convertV1PackageIds,
@@ -13,7 +14,6 @@ import {
   detectPackageTypes,
   getInstalledVersionOfPackage,
   getManuallyInstalledFiles,
-  states,
 } from '../../shared/packageUtil';
 import type {
   PackageDefinition,
@@ -21,6 +21,7 @@ import type {
   ResolvedPackage,
 } from '../../types/packageState';
 import type Config from '../Config';
+import { verifyFilesByCount } from '../install';
 import type { Installation } from '../installation';
 import { checkIntegrity } from '../integrity';
 import { downloadFile } from './download';
@@ -238,7 +239,7 @@ export async function resolveInstallationStatus(
         installedFiles,
         manuallyInstalledFiles,
         ledgerPackages,
-        inst.path,
+        (files) => verifyFilesByCount(inst.path, files),
       );
       return { ...p, installationStatus, version };
     }),
