@@ -145,11 +145,10 @@ function parseFiles(parsedFiles: RawFiles): XmlFile[] {
       xmlFile.filename = file;
     } else if (typeof file === 'object') {
       xmlFile.filename = file._ ?? null;
-      if (file.$optional) xmlFile.isOptional = Boolean(file.$optional[0]);
-      if (file.$installOnly)
-        xmlFile.isInstallOnly = Boolean(file.$installOnly[0]);
-      if (file.$directory) xmlFile.isDirectory = Boolean(file.$directory[0]);
-      if (file.$obsolete) xmlFile.isObsolete = Boolean(file.$obsolete[0]);
+      xmlFile.isOptional = file.$optional?.[0] === 'true';
+      xmlFile.isInstallOnly = file.$installOnly?.[0] === 'true';
+      xmlFile.isDirectory = file.$directory?.[0] === 'true';
+      xmlFile.isObsolete = file.$obsolete?.[0] === 'true';
       if (file.$archivePath) xmlFile.archivePath = file.$archivePath[0];
     } else {
       continue;
