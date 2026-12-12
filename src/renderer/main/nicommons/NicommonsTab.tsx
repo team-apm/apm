@@ -17,7 +17,7 @@ import {
   Row,
 } from 'react-bootstrap';
 import { parsePackageType } from '../../../shared/packageDisplay';
-import type { PackageState } from '../../../types/packageState';
+import type { PackageDefinition } from '../../../types/packageState';
 import { useTRPC } from '../../trpc';
 import {
   getInstallationPath,
@@ -55,8 +55,7 @@ function NicommonsRow({
       refetchOnWindowFocus: false,
     }),
   );
-  const nicommonsData = dataQuery.data as
-    { node?: { thumbnailURL?: string } } | false | undefined;
+  const nicommonsData = dataQuery.data;
   const thumbnailURL =
     nicommonsData && nicommonsData.node?.thumbnailURL
       ? nicommonsData.node.thumbnailURL.replace('size=l', 'size=s')
@@ -144,10 +143,11 @@ function NicommonsTab(): JSX.Element {
   const packagesQuery = useQuery(
     trpc.packages.getPackages.queryOptions(installationPath, {
       refetchOnWindowFocus: false,
+      enabled: installationPath !== '',
     }),
   );
   const packages = useMemo(
-    () => (packagesQuery.data ?? []) as PackageState[],
+    () => (packagesQuery.data ?? []) as PackageDefinition[],
     [packagesQuery.data],
   );
 

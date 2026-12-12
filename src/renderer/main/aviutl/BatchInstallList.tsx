@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type JSX, useEffect, useSyncExternalStore } from 'react';
 import { ListGroup } from 'react-bootstrap';
+import { installationStatusLabels } from '../../../shared/packageDisplay';
 import type { PackageState } from '../../../types/packageState';
 import { useTRPC } from '../../trpc';
 import {
@@ -32,7 +33,7 @@ function BatchInstallList(): JSX.Element {
   const packagesQuery = useQuery(
     trpc.packages.getPackagesWithStatus.queryOptions(
       { installationPath, adoptManuallyInstalled: true },
-      { refetchOnWindowFocus: false },
+      { refetchOnWindowFocus: false, enabled: installationPath !== '' },
     ),
   );
 
@@ -67,7 +68,10 @@ function BatchInstallList(): JSX.Element {
             <div className="name">{p.info.name}</div>
           </div>
           <div>
-            <span className="installed-version">{p.installationStatus}</span>
+            <span className="installed-version">
+              {p.installationStatus &&
+                installationStatusLabels[p.installationStatus]}
+            </span>
           </div>
         </ListGroup.Item>
       ))}

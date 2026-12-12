@@ -15,6 +15,7 @@ import {
   getInstallationPath,
   subscribeInstallationPath,
 } from '../installationPath';
+import { installFailureMessage } from '../installResultMessages';
 
 type ButtonPhase = 'idle' | 'loading' | 'success' | 'danger';
 
@@ -62,7 +63,9 @@ function ProgramRow({
   const queryClient = useQueryClient();
   const coreInfoQuery = useQuery(trpc.core.getCoreInfo.queryOptions());
   const installedTextsQuery = useQuery(
-    trpc.core.getInstalledVersionTexts.queryOptions(installationPath),
+    trpc.core.getInstalledVersionTexts.queryOptions(installationPath, {
+      enabled: installationPath !== '',
+    }),
   );
   const installProgram = useMutation(
     trpc.core.installProgram.mutationOptions(),
@@ -121,25 +124,8 @@ function ProgramRow({
       return;
     }
 
-    if (result === 'noVersionData') {
-      showError('バージョンデータが存在しません。');
-      return;
-    }
-    if (result === 'downloadFailed') {
-      showError('ダウンロード中にエラーが発生しました。');
-      return;
-    }
-    if (result === 'corrupt') {
-      showError('ファイルが一致しないため中止しました。');
-      return;
-    }
-    if (result === 'redownloadFailed') {
-      showError('ファイルのダウンロードに失敗しました。');
-      return;
-    }
     if (result !== 'success') {
-      // installFailed: エラー内容は main プロセス側でログ済み
-      showError('エラーが発生しました。');
+      showError(installFailureMessage(result).message);
       return;
     }
 

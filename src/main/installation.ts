@@ -15,6 +15,8 @@ export type Installation = {
   ledger(): Promise<Ledger>;
   /** The path to the local repository (packages.json). */
   readonly localRepoPath: string;
+  /** The path to the packages of the data editor (editorPackages.json). */
+  readonly editorRepoPath: string;
 };
 
 /**
@@ -27,5 +29,6 @@ export function openInstallation(installationPath: string): Installation {
     path: installationPath,
     ledger: () => Ledger.load(installationPath),
     localRepoPath: path.join(installationPath, 'packages.json'),
+    editorRepoPath: path.join(installationPath, 'editorPackages.json'),
   };
 }
