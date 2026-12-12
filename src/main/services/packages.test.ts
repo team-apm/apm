@@ -27,6 +27,7 @@ import {
 } from './packageInstall';
 import {
   convertPackageIds,
+  getIdDict,
   getLedgerInstalledIds,
   getPackages,
   getPackagesDataUrl,
@@ -225,6 +226,22 @@ describe('packages service', () => {
     });
   });
 
+  describe('getIdDict', () => {
+    it('変換辞書を取得できなければ空の辞書を返す', async () => {
+      mocks.downloadFile.mockRejectedValueOnce(new Error('offline'));
+
+      expect(await getIdDict(ctx, true)).toEqual({});
+    });
+
+    it('取得した変換辞書が壊れていれば throw する', async () => {
+      const file = path.join(mocks.userDataDir.value, 'broken-convert.json');
+      await writeFile(file, 'not a json');
+      mocks.downloadFile.mockResolvedValueOnce(file);
+
+      await expect(getIdDict(ctx, true)).rejects.toThrow();
+    });
+  });
+
   describe('resolveInstallationStatus', () => {
     const repo = 'https://example.com/packages.json';
     const packageInfo = {
@@ -273,17 +290,13 @@ describe('packages service', () => {
     });
   });
 
-  // 採認は、表示用の query を呼ぶたびに起きる。サービスの関数をどう分けても
-  // 変わらないよう、tRPC の procedure 越しに固定する
-  describe('表示用の query(packages.getPackagesWithStatus)', () => {
+  describe('手動インストールの採認', () => {
     const repo = 'https://example.com/packages.json';
-    const query = (adoptManuallyInstalled: boolean) =>
-      t
-        .createCallerFactory(packagesRouter)({
-          event: { sender: {} } as IpcMainInvokeEvent,
-          config,
-        })
-        .getPackagesWithStatus({ installationPath, adoptManuallyInstalled });
+    const caller = () =>
+      t.createCallerFactory(packagesRouter)({
+        event: { sender: {} } as IpcMainInvokeEvent,
+        config,
+      });
     const apmJsonPath = () => path.join(installationPath, 'apm.json');
 
     beforeEach(async () => {
@@ -315,39 +328,54 @@ describe('packages service', () => {
       await writeFile(path.join(installationPath, 'plugins/test.auf'), 'x');
     });
 
-    it('adoptManuallyInstalled: true なら integrity が一致したものを apm.json に記録し、インストール済みとして返す', async () => {
-      const { packages } = await query(true);
-
-      expect(packages[0].installationStatus).toBe(states.installed);
-      expect(packages[0].version).toBe('1.0');
-      expect((await readJson(apmJsonPath())).packages).toEqual({
-        'author/plugin': { id: 'author/plugin', version: '1.0' },
-      });
-    });
-
-    it('adoptManuallyInstalled: false なら記録せず、手動インストール済みとして返す', async () => {
-      const { packages } = await query(false);
+    it('表示用の query は apm.json に書かず、手動インストール済みとして返す', async () => {
+      const { packages } =
+        await caller().getPackagesWithStatus(installationPath);
 
       expect(packages[0].installationStatus).toBe(states.manuallyInstalled);
       expect(await pathExists(apmJsonPath())).toBe(false);
     });
 
-    it('apm.json に書けないと query も失敗する', async () => {
+    it('一覧の再取得のあとで integrity が一致したものを apm.json に記録する', async () => {
+      mocks.getInfo.mockResolvedValueOnce({
+        packages: [{ path: 'p.json', modified: '2026-01-01' }],
+      });
+
+      await caller().refreshList(installationPath);
+
+      expect((await readJson(apmJsonPath())).packages).toEqual({
+        'author/plugin': { id: 'author/plugin', version: '1.0' },
+      });
+      const { packages } =
+        await caller().getPackagesWithStatus(installationPath);
+      expect(packages[0].installationStatus).toBe(states.installed);
+    });
+
+    it('一覧の再取得のあとの採認に失敗しても、再取得は成功する', async () => {
+      mocks.getInfo.mockResolvedValueOnce({
+        packages: [{ path: 'p.json', modified: '2026-01-01' }],
+      });
       // apm.json の位置にディレクトリを置き、保存の rename を失敗させる
       await ensureDir(apmJsonPath());
 
-      await expect(query(true)).rejects.toThrow(/EISDIR/);
+      await expect(
+        caller().refreshList(installationPath),
+      ).resolves.toBeUndefined();
     });
 
     it('apm.json に packages キーが無ければ、記録が空のときと同じ結果を返す', async () => {
       await writeJson(apmJsonPath(), { dataVersion: '3', core: {} });
 
-      const { packages } = await query(false);
+      const { packages } =
+        await caller().getPackagesWithStatus(installationPath);
 
       expect(packages[0].installationStatus).toBe(states.manuallyInstalled);
     });
 
-    it('採認の途中で例外が起きると、それまでに採認した分は書いてから失敗する', async () => {
+    it('採認の途中で例外が起きても、それまでに採認した分は書く', async () => {
+      mocks.getInfo.mockResolvedValueOnce({
+        packages: [{ path: 'p.json', modified: '2026-01-01' }],
+      });
       await writeCachedRepo(repo, {
         version: 3,
         packages: [
@@ -379,9 +407,7 @@ describe('packages service', () => {
       });
       await writeFile(path.join(installationPath, 'plugins/broken.auf'), 'y');
 
-      await expect(query(true)).rejects.toThrow(
-        /Cannot read properties of undefined/,
-      );
+      await caller().refreshList(installationPath);
 
       expect((await readJson(apmJsonPath())).packages).toEqual({
         'author/plugin': { id: 'author/plugin', version: '1.0' },
@@ -551,7 +577,7 @@ describe('packages service', () => {
 
   describe('installPackageFlow', () => {
     it('直リンクのダウンロード失敗は downloadFailed', async () => {
-      mocks.downloadFile.mockResolvedValueOnce(undefined);
+      mocks.downloadFile.mockRejectedValueOnce(new Error('offline'));
 
       const result = await installPackageFlow(
         ctx,
@@ -694,13 +720,13 @@ describe('packages service', () => {
       expect(mocks.downloadFile).toHaveBeenCalledOnce();
     });
 
-    it('integrity 不一致の再ダウンロードは旧実装どおり subDir core へ落ち、失敗すると redownloadFailed', async () => {
+    it('integrity 不一致の再ダウンロードは最初の取得と同じ subDir package へ落ち、失敗すると redownloadFailed', async () => {
       const dir = path.join(mocks.userDataDir.value, 'Data/package');
       const file = path.join(dir, 'corrupt2.auf');
       await writeFile(file, 'tampered');
       mocks.downloadFile.mockResolvedValueOnce(file);
       mocks.showMessageBox.mockResolvedValueOnce({ response: 0 });
-      mocks.downloadFile.mockResolvedValueOnce(undefined);
+      mocks.downloadFile.mockRejectedValueOnce(new Error('offline'));
 
       const result = await installPackageFlow(
         ctx,
@@ -731,7 +757,7 @@ describe('packages service', () => {
       expect(mocks.downloadFile).toHaveBeenLastCalledWith(
         win,
         'https://example.com/x.auf',
-        { subDir: 'core' },
+        { subDir: 'package' },
       );
     });
 

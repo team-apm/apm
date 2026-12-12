@@ -1,5 +1,6 @@
 import { path7za } from '7zip-bin';
 import type { BrowserWindow, IpcMainInvokeEvent } from 'electron';
+import log from 'electron-log/main';
 import {
   ensureDir,
   mkdtemp,
@@ -45,6 +46,7 @@ const mocks = vi.hoisted(() => ({
   convertPackageIds: vi.fn(),
   getScriptsList: vi.fn(),
   refreshPackagesList: vi.fn(),
+  adoptManuallyInstalled: vi.fn(),
   isExeVersion: vi.fn(() => false),
   addAviUtlShortcut: vi.fn(),
   removeAviUtlShortcut: vi.fn(),
@@ -84,6 +86,7 @@ vi.mock('./migration', () => ({
   migrationByFolder: mocks.migrationByFolder,
 }));
 vi.mock('./packageList', () => ({
+  adoptManuallyInstalled: mocks.adoptManuallyInstalled,
   convertPackageIds: mocks.convertPackageIds,
   refreshPackagesList: mocks.refreshPackagesList,
 }));
@@ -112,6 +115,10 @@ describe('core service', () => {
     return dir;
   };
 
+  const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
+  const setPlatform = (value: NodeJS.Platform) =>
+    Object.defineProperty(process, 'platform', { ...platform, value });
+
   /**
    * Writes the cached core.json the way tempFile.ts resolves it.
    * @param {object} json - The JSON content to cache.
@@ -135,6 +142,7 @@ describe('core service', () => {
   });
 
   afterEach(async () => {
+    Object.defineProperty(process, 'platform', platform);
     await Promise.all(tempDirs.splice(0).map((dir) => remove(dir)));
   });
 
@@ -211,21 +219,13 @@ describe('core service', () => {
     });
   });
 
-  // 採認とショートカットの更新は、表示用の query を呼ぶたびに起きる。
-  // サービスの関数をどう分けても変わらないよう、tRPC の procedure 越しに固定する
-  describe('表示用の query(core.getInstalledVersionTexts)', () => {
-    const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
-    const setPlatform = (value: NodeJS.Platform) =>
-      Object.defineProperty(process, 'platform', { ...platform, value });
-    const query = () =>
-      t
-        .createCallerFactory(coreRouter)({
-          event: { sender: {} } as IpcMainInvokeEvent,
-          config,
-        })
-        .getInstalledVersionTexts(installationPath);
-    const ledgerOnDisk = async () =>
-      await readJson(path.join(installationPath, 'apm.json'));
+  describe('手動インストールの採認とショートカット', () => {
+    const caller = () =>
+      t.createCallerFactory(coreRouter)({
+        event: { sender: {} } as IpcMainInvokeEvent,
+        config,
+      });
+    const ledgerPath = () => path.join(installationPath, 'apm.json');
 
     beforeEach(async () => {
       const release = (version: string, data: string) => ({
@@ -243,93 +243,88 @@ describe('core service', () => {
         exedit: { latestVersion: '0.92', files: [], releases: [] },
       });
       await writeFile(path.join(installationPath, 'aviutl.exe'), 'exe');
+      mocks.getInfo.mockResolvedValue({
+        scripts: [{ path: 's.json', modified: '2026-01-01' }],
+        core: { path: 'core.json', modified: '2026-01-01' },
+        packages: [{ path: 'p.json', modified: '2026-01-01' }],
+      });
       setPlatform('win32');
       mocks.isExeVersion.mockReturnValue(true);
     });
 
     afterEach(() => {
-      Object.defineProperty(process, 'platform', platform);
       mocks.isExeVersion.mockReturnValue(false);
     });
 
-    it('integrity が一致した手動インストールを apm.json に記録し、その版を表示する', async () => {
-      expect(await query()).toEqual({
-        aviutl: 'バージョン: 1.10 （最新版）',
-        exedit: '手動インストール済み',
-      });
-      expect((await ledgerOnDisk()).core).toEqual({ aviutl: '1.10' });
+    it('表示用の query は apm.json もショートカットも書き換えない', async () => {
+      expect(await caller().getInstalledVersionTexts(installationPath)).toEqual(
+        {
+          aviutl: '手動インストール済み',
+          exedit: '手動インストール済み',
+        },
+      );
+      expect(await pathExists(ledgerPath())).toBe(false);
+      expect(mocks.addAviUtlShortcut).not.toHaveBeenCalled();
+      expect(mocks.removeAviUtlShortcut).not.toHaveBeenCalled();
+    });
+
+    it('インストール先の変更で core とパッケージを採認し、ショートカットを作る', async () => {
+      await changeInstallationPath(ctx, inst);
+
+      expect((await readJson(ledgerPath())).core).toEqual({ aviutl: '1.10' });
+      expect(mocks.adoptManuallyInstalled).toHaveBeenCalledWith(ctx, inst);
+      expect(mocks.addAviUtlShortcut).toHaveBeenCalledWith(
+        '/appdata',
+        path.join(installationPath, 'aviutl.exe'),
+      );
     });
 
     it('記録済みの版は上書きしない', async () => {
       const ledger = await Ledger.load(installationPath);
       await ledger.setCore('aviutl', '1.00');
 
-      expect((await query()).aviutl).toBe('バージョン: 1.00 （最新版: 1.10）');
-      expect((await ledgerOnDisk()).core).toEqual({ aviutl: '1.00' });
+      await changeInstallationPath(ctx, inst);
+
+      expect((await readJson(ledgerPath())).core).toEqual({ aviutl: '1.00' });
     });
 
-    it('win32 で aviutl.exe があり apm がインストール版なら、スタートメニューにショートカットを作る', async () => {
-      await query();
+    it('採認に失敗してもインストール先の変更は失敗しない(core で失敗するとパッケージは採認しない)', async () => {
+      // apm.json の位置にディレクトリを置き、保存の rename を失敗させる
+      await ensureDir(ledgerPath());
 
-      expect(mocks.addAviUtlShortcut).toHaveBeenCalledWith(
-        '/appdata',
-        path.join(installationPath, 'aviutl.exe'),
+      await changeInstallationPath(ctx, inst);
+
+      expect(config.getInstallationPath()).toBe(installationPath);
+      expect(log.error).toHaveBeenCalledWith(
+        expect.objectContaining({ code: 'EISDIR' }),
       );
-      expect(mocks.removeAviUtlShortcut).not.toHaveBeenCalled();
+      expect(mocks.adoptManuallyInstalled).not.toHaveBeenCalled();
     });
 
-    it('win32 で aviutl.exe が無ければショートカットを消す', async () => {
-      await remove(path.join(installationPath, 'aviutl.exe'));
-
-      await query();
-
-      expect(mocks.removeAviUtlShortcut).toHaveBeenCalledWith('/appdata');
-      expect(mocks.addAviUtlShortcut).not.toHaveBeenCalled();
-    });
-
-    it('win32 で apm がインストール版でなければショートカットを消す', async () => {
-      mocks.isExeVersion.mockReturnValueOnce(false);
-
-      await query();
-
-      expect(mocks.removeAviUtlShortcut).toHaveBeenCalledWith('/appdata');
-      expect(mocks.addAviUtlShortcut).not.toHaveBeenCalled();
-    });
-
-    it('core.json が未取得でもショートカットは更新する', async () => {
-      await remove(path.join(mocks.userDataDir.value, 'Data/core/core.json'));
-
-      expect(await query()).toEqual({ aviutl: '未取得', exedit: '未取得' });
-      expect(mocks.addAviUtlShortcut).toHaveBeenCalledOnce();
-    });
-
-    it('ショートカットの更新に失敗すると query も失敗する(採認の記録は残る)', async () => {
+    it('ショートカットの更新に失敗してもインストール先の変更は失敗しない', async () => {
       mocks.addAviUtlShortcut.mockImplementationOnce(() => {
         throw new Error('shortcut failed');
       });
 
-      await expect(query()).rejects.toThrow('shortcut failed');
-      expect((await ledgerOnDisk()).core).toEqual({ aviutl: '1.10' });
+      await changeInstallationPath(ctx, inst);
+
+      expect(config.getInstallationPath()).toBe(installationPath);
+      expect(log.error).toHaveBeenCalledWith(new Error('shortcut failed'));
     });
 
-    it('apm.json に書けないと query も失敗し、ショートカットは更新しない', async () => {
-      // apm.json の位置にディレクトリを置き、保存の rename を失敗させる
-      await ensureDir(path.join(installationPath, 'apm.json'));
+    it('core の更新確認のあとで、設定のインストール先の core を採認する', async () => {
+      config.setInstallationPath(installationPath);
 
-      await expect(query()).rejects.toThrow(/EISDIR/);
-      expect(mocks.addAviUtlShortcut).not.toHaveBeenCalled();
-      expect(mocks.removeAviUtlShortcut).not.toHaveBeenCalled();
+      await caller().checkLatestVersion();
+
+      expect((await readJson(ledgerPath())).core).toEqual({ aviutl: '1.10' });
     });
 
-    it('表示テキストを作れないと query も失敗し、ショートカットは更新しない', async () => {
-      await writeCachedCoreInfo({
-        aviutl: { latestVersion: '1.10', releases: [] },
-        exedit: { latestVersion: '0.92', files: [], releases: [] },
-      });
+    it('core の更新確認のあとの採認に失敗しても、更新確認は成功する', async () => {
+      config.setInstallationPath(installationPath);
+      await ensureDir(ledgerPath());
 
-      await expect(query()).rejects.toThrow('files is not iterable');
-      expect(mocks.addAviUtlShortcut).not.toHaveBeenCalled();
-      expect(mocks.removeAviUtlShortcut).not.toHaveBeenCalled();
+      await expect(caller().checkLatestVersion()).resolves.toBeUndefined();
     });
   });
 
@@ -370,7 +365,7 @@ describe('core service', () => {
 
     it('ダウンロード失敗は downloadFailed', async () => {
       await writeCachedCoreInfo(coreInfo);
-      mocks.downloadFile.mockResolvedValueOnce(undefined);
+      mocks.downloadFile.mockRejectedValueOnce(new Error('offline'));
 
       expect(await installCoreProgram(ctx, inst, 'aviutl', '1.10')).toBe(
         'downloadFailed',
@@ -390,6 +385,20 @@ describe('core service', () => {
       expect(
         (await readJson(path.join(installationPath, 'apm.json'))).core.aviutl,
       ).toBe('1.10');
+    });
+
+    it('win32 ではインストールに成功するとショートカットを作る', async () => {
+      setPlatform('win32');
+      mocks.isExeVersion.mockReturnValueOnce(true);
+      await writeCachedCoreInfo(coreInfo);
+      mocks.downloadFile.mockResolvedValueOnce(await makeCoreZip());
+
+      await installCoreProgram(ctx, inst, 'aviutl', '1.10');
+
+      expect(mocks.addAviUtlShortcut).toHaveBeenCalledWith(
+        '/appdata',
+        path.join(installationPath, 'aviutl.exe'),
+      );
     });
 
     it('integrity 不一致で中止を選ぶと corrupt', async () => {
@@ -413,7 +422,7 @@ describe('core service', () => {
       await writeCachedCoreInfo(withIntegrity);
       mocks.downloadFile.mockResolvedValueOnce(await makeCoreZip());
       mocks.showMessageBox.mockResolvedValueOnce({ response: 0 });
-      mocks.downloadFile.mockResolvedValueOnce(undefined);
+      mocks.downloadFile.mockRejectedValueOnce(new Error('offline'));
 
       expect(await installCoreProgram(ctx, inst, 'aviutl', '1.10')).toBe(
         'redownloadFailed',

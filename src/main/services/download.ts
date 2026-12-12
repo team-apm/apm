@@ -1,10 +1,10 @@
 import { app, BrowserWindow, type DownloadItem } from 'electron';
 import { CancelError, download } from 'electron-dl';
-import log from 'electron-log/main';
 import fs, { mkdir } from 'fs-extra';
 import path from 'node:path';
 import { isParent } from '../../shared/apmPath';
 import { getHash } from '../../shared/getHash';
+import { isArchive } from '../../shared/unzip';
 
 // electron-dl の download() は session 共有の will-download リスナーを呼び出しの
 // たびに登録し、リスナーは自分宛てでない DownloadItem にも savePath を設定する。
@@ -78,7 +78,7 @@ async function downloadWithStallGuard(
  * @param {boolean} [options.loadCache] - Whether to return the cached file if it exists.
  * @param {string} [options.subDir] - The subdirectory in the data folder to save the file.
  * @param {string} [options.keyText] - A text whose hash is prepended to the file name.
- * @returns {Promise<string | undefined>} The path of the downloaded file, or undefined on failure.
+ * @returns {Promise<string>} The path of the downloaded file.
  */
 export async function downloadFile(
   win: BrowserWindow,
@@ -88,50 +88,37 @@ export async function downloadFile(
     subDir = '',
     keyText,
   }: { loadCache?: boolean; subDir?: string; keyText?: string } = {},
-) {
+): Promise<string> {
   const dataDir = path.join(app.getPath('userData'), 'Data/');
   const opt = {
     overwrite: true,
-    directory: path.join(
-      dataDir,
-      subDir,
-      ['.zip', '.lzh', '.7z', '.rar'].includes(path.extname(url))
-        ? 'archive'
-        : '',
-    ),
+    directory: path.join(dataDir, subDir, isArchive(url) ? 'archive' : ''),
     filename: (keyText ? getHash(keyText) + '_' : '') + path.basename(url),
   };
   const retFilePath = path.join(opt.directory, opt.filename);
   // subDir 経由でデータフォルダ外に書き込ませない
   if (!isParent(dataDir, retFilePath)) {
-    log.error(`Refused to download outside the data folder: ${subDir}`);
-    return undefined;
+    throw new Error(`Refused to download outside the data folder: ${subDir}`);
   }
   // 現状ファイル名を decode する箇所は無いが、将来どこかで decode されると
   // パス区切りに化ける値(%2f・%5c)は入口で拒否しておく
   if (/%2f|%5c/i.test(opt.filename)) {
-    log.error(`Refused an encoded path separator in the file name: ${url}`);
-    return undefined;
+    throw new Error(
+      `Refused an encoded path separator in the file name: ${url}`,
+    );
   }
   if (loadCache && fs.existsSync(retFilePath)) return retFilePath;
 
-  try {
-    if (url.startsWith('http')) {
-      const run = downloadChain.then(() =>
-        downloadWithStallGuard(win, url, opt),
-      );
-      downloadChain = run.then(
-        (): void => undefined,
-        (): void => undefined,
-      );
-      await run;
-    } else {
-      await mkdir(path.dirname(retFilePath), { recursive: true });
-      fs.copyFileSync(url, retFilePath);
-    }
-    return retFilePath;
-  } catch (e) {
-    log.error(e);
-    return undefined;
+  if (url.startsWith('http')) {
+    const run = downloadChain.then(() => downloadWithStallGuard(win, url, opt));
+    downloadChain = run.then(
+      (): void => undefined,
+      (): void => undefined,
+    );
+    await run;
+  } else {
+    await mkdir(path.dirname(retFilePath), { recursive: true });
+    fs.copyFileSync(url, retFilePath);
   }
+  return retFilePath;
 }

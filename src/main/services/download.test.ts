@@ -81,11 +81,9 @@ describe('downloadFile の関門', () => {
   it('subDir でデータフォルダの外へ出る指定を拒む', async () => {
     const outside = path.join(mocks.userDataDir.value, '..', 'escaped');
 
-    const result = await downloadFile(win, srcFile, {
-      subDir: path.join('..', '..', 'escaped'),
-    });
-
-    expect(result).toBeUndefined();
+    await expect(
+      downloadFile(win, srcFile, { subDir: path.join('..', '..', 'escaped') }),
+    ).rejects.toThrow(/outside the data folder/);
     expect(await pathExists(path.join(outside, 'plugin.auf'))).toBe(false);
   });
 
@@ -94,9 +92,9 @@ describe('downloadFile の関門', () => {
     for (const name of ['a%2fb.auf', 'a%5cb.auf', 'a%2Fb.auf']) {
       const src = path.join(path.dirname(srcFile), name);
       await writeFile(src, 'x');
-      expect(
-        await downloadFile(win, src, { subDir: 'package' }),
-      ).toBeUndefined();
+      await expect(
+        downloadFile(win, src, { subDir: 'package' }),
+      ).rejects.toThrow(/encoded path separator/);
     }
   });
 

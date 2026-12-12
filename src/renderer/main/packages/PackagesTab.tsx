@@ -70,10 +70,10 @@ function PackagesTab(): JSX.Element {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const packagesQuery = useQuery(
-    trpc.packages.getPackagesWithStatus.queryOptions(
-      { installationPath, adoptManuallyInstalled: true },
-      { refetchOnWindowFocus: false, enabled: installationPath !== '' },
-    ),
+    trpc.packages.getPackagesWithStatus.queryOptions(installationPath, {
+      refetchOnWindowFocus: false,
+      enabled: installationPath !== '',
+    }),
   );
   const scriptsQuery = useQuery(
     trpc.packages.getScriptsList.queryOptions(
