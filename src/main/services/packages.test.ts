@@ -227,10 +227,10 @@ describe('packages service', () => {
   });
 
   describe('getIdDict', () => {
-    it('変換辞書を取得できなければ空の辞書を返す', async () => {
+    it('変換辞書を取得できなければ null を返す', async () => {
       mocks.downloadFile.mockRejectedValueOnce(new Error('offline'));
 
-      expect(await getIdDict(ctx, true)).toEqual({});
+      expect(await getIdDict(ctx, true)).toBeNull();
     });
 
     it('取得した変換辞書が壊れていれば throw する', async () => {
@@ -478,6 +478,20 @@ describe('packages service', () => {
         'author/new': { id: 'author/new', version: '1.0' },
         'author/installed': { id: 'author/installed', version: '2.0' },
       });
+    });
+
+    it('変換辞書を取得できなければ convertMod を書かず、旧 ID もそのまま残す', async () => {
+      const before = {
+        dataVersion: '3',
+        core: {},
+        packages: { old: { id: 'old', version: '1.0' } },
+      };
+      await writeJson(apmJsonPath(), before);
+      mocks.downloadFile.mockRejectedValueOnce(new Error('offline'));
+
+      await convertPackageIds(ctx, inst, 123);
+
+      expect(await readJson(apmJsonPath())).toEqual(before);
     });
 
     it('apm.json に packages キーが無ければ、空の packages と convertMod を書く', async () => {
