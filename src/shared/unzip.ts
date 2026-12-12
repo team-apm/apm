@@ -118,8 +118,7 @@ async function unzip(zipPath: string, folderName?: string) {
  */
 export async function unzipOrMove(archivePath: string, folderName?: string) {
   if (isArchive(archivePath)) return await unzip(archivePath, folderName);
-  // folderName はリモート由来(パッケージ ID)なので、展開経路(unzip)と同じく
-  // データフォルダの外を指していないか確かめてから作る
+  // folderName は外部由来なので resolveInside を通す
   const newFolder = resolveInside(
     path.dirname(archivePath),
     folderName ?? 'tmp_' + path.basename(archivePath),

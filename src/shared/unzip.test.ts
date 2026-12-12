@@ -214,12 +214,14 @@ describe('unzipOrMove', () => {
     expect(await pathExists(path.join(folder, 'script.anm'))).toBe(true);
   });
 
-  it('フォルダ名がデータフォルダの外を指していれば拒否する', async () => {
+  it('フォルダ名がファイルのあるフォルダの外を指していれば拒否する', async () => {
     const dir = await mkdtemp(path.join(os.tmpdir(), 'apm-unzip-'));
     tempDirs.push(dir);
     const file = path.join(dir, 'plugin.auf');
     await writeFile(file, 'auf');
 
-    await expect(unzipOrMove(file, '../escape')).rejects.toThrow();
+    await expect(unzipOrMove(file, '../escape')).rejects.toThrow(
+      'An invalid path outside the base folder was specified.',
+    );
   });
 });
