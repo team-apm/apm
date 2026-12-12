@@ -1,4 +1,6 @@
+import { openInstallation } from '../installation';
 import {
+  adoptManuallyInstalledCore,
   changeInstallationPath,
   checkCoreLatestVersion,
   ensureInstallationPath,
@@ -60,6 +62,12 @@ export const coreRouter = t.router({
     .query(async ({ ctx }) => await getInstalledVersionTexts(ctx, ctx.inst)),
   checkLatestVersion: winProcedure.mutation(async ({ ctx }) => {
     await checkCoreLatestVersion(ctx);
+    // 新しい core.json で手動インストールの版が分かることがある
+    if (ctx.config.hasInstallationPath())
+      await adoptManuallyInstalledCore(
+        ctx,
+        openInstallation(ctx.config.getInstallationPath()),
+      );
   }),
   installProgram: winInstProcedure
     .input(installProgramInput)

@@ -14,7 +14,7 @@ import { type LedgerObject } from '../types/ledger';
 class Ledger {
   // 同一 apm.json のインスタンスをプロセス内で共有する。load ごとに別の
   // メモリコピーを作ると、並行する read-modify-write(インストールの
-  // addPackage と、一覧再取得 query 内の整合性採認など)が互いの書き込みを
+  // addPackage と、一覧再取得時の整合性採認など)が互いの書き込みを
   // 全体書き戻しで消し合う(lost update)。操作単位のミューテックスで直列化
   // する案は全サービスの呼び出し境界の再定義が必要で差分が大きく、単一
   // プロセスなら共有オブジェクト化で同じ効果が得られるため採らない。

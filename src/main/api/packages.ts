@@ -8,6 +8,7 @@ import {
   openPackageFolder,
 } from '../services/packageInstall';
 import {
+  adoptManuallyInstalled,
   convertPackageIds,
   getLedgerInstalledIds,
   getPackages,
@@ -138,25 +139,6 @@ const installedIdsInput = (
   return { installationPath, ids: ids as string[] };
 };
 
-const packagesWithStatusInput = (
-  value: unknown,
-): { installationPath: string; adoptManuallyInstalled: boolean } => {
-  if (typeof value !== 'object' || value === null)
-    throw new TypeError('An object is expected.');
-  const { installationPath, adoptManuallyInstalled } = value as Record<
-    string,
-    unknown
-  >;
-  if (
-    typeof installationPath !== 'string' ||
-    typeof adoptManuallyInstalled !== 'boolean'
-  )
-    throw new TypeError(
-      'installationPath is expected to be a string and adoptManuallyInstalled a boolean.',
-    );
-  return { installationPath, adoptManuallyInstalled };
-};
-
 const editorPackagesInput = (
   value: unknown,
 ): { installationPath: string; packages: Record<string, unknown>[] } => {
@@ -179,6 +161,7 @@ export const packagesRouter = t.router({
     .query(async ({ ctx }) => await getPackages(ctx, ctx.inst)),
   refreshList: winInstProcedure.input(stringInput).mutation(async ({ ctx }) => {
     await refreshPackagesList(ctx, ctx.inst);
+    await adoptManuallyInstalled(ctx, ctx.inst);
   }),
   resolveInstallationStatus: winInstProcedure
     .input(stringInput)
@@ -201,14 +184,8 @@ export const packagesRouter = t.router({
     .input(scriptsListInput)
     .query(async ({ input, ctx }) => await getScriptsList(ctx, input.update)),
   getPackagesWithStatus: winInstProcedure
-    .input(packagesWithStatusInput)
-    .query(async ({ input, ctx }) => {
-      return await getPackagesWithStatus(
-        ctx,
-        ctx.inst,
-        input.adoptManuallyInstalled,
-      );
-    }),
+    .input(stringInput)
+    .query(async ({ ctx }) => await getPackagesWithStatus(ctx, ctx.inst)),
   installPackage: winInstProcedure
     .input(installPackageInput)
     .mutation(async ({ input, ctx }) => {

@@ -10,6 +10,7 @@ import {
 } from 'fs-extra';
 import * as os from 'node:os';
 import path from 'node:path';
+import { fromData } from 'ssri';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getHash } from '../../shared/getHash';
 import { states } from '../../shared/packageUtil';
@@ -22,9 +23,11 @@ import {
   openPackageFolder,
 } from './packageInstall';
 import {
+  adoptManuallyInstalled,
   getLedgerInstalledIds,
   getPackages,
   getPackagesDataUrl,
+  getPackagesWithStatus,
   resolveInstallationStatus,
 } from './packageList';
 import { buildShareString } from './packageShare';
@@ -244,6 +247,56 @@ describe('packages service', () => {
 
       expect(manuallyInstalledFiles).toEqual(['plugins/unknown.auf']);
       expect(packages[0].installationStatus).toBe(states.notInstalled);
+    });
+  });
+
+  describe('手動インストールの採認', () => {
+    const repo = 'https://example.com/packages.json';
+
+    beforeEach(async () => {
+      config.dataUrl.setPackages([repo]);
+      await writeCachedRepo(repo, {
+        version: 3,
+        packages: [
+          {
+            id: 'author/plugin',
+            name: 'プラグイン',
+            files: [{ filename: 'plugins/test.auf' }],
+            releases: [
+              {
+                version: '1.0',
+                integrity: {
+                  file: [
+                    {
+                      target: 'plugins/test.auf',
+                      hash: fromData('x').toString(),
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+        ],
+      });
+      await ensureDir(path.join(installationPath, 'plugins'));
+      await writeFile(path.join(installationPath, 'plugins/test.auf'), 'x');
+    });
+
+    it('一覧の取得は integrity が一致しても apm.json に書かない', async () => {
+      const { packages } = await getPackagesWithStatus(ctx, inst);
+
+      expect(packages[0].installationStatus).toBe(states.manuallyInstalled);
+      const ledger = await Ledger.load(installationPath);
+      expect(await ledger.hasPackage('author/plugin')).toBe(false);
+    });
+
+    it('採認すると integrity が一致したリリースを apm.json に記録する', async () => {
+      await adoptManuallyInstalled(ctx, inst);
+
+      const ledger = await Ledger.load(installationPath);
+      expect(await ledger.hasPackage('author/plugin')).toBe(true);
+      const { packages } = await getPackagesWithStatus(ctx, inst);
+      expect(packages[0].installationStatus).toBe(states.installed);
     });
   });
 

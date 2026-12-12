@@ -18,6 +18,7 @@ import Config from '../Config';
 import { type Installation, openInstallation } from '../installation';
 import Ledger from '../Ledger';
 import {
+  adoptManuallyInstalledCore,
   changeInstallationPath,
   ensureInstallationPath,
   getCoreDates,
@@ -42,6 +43,7 @@ const mocks = vi.hoisted(() => ({
   convertPackageIds: vi.fn(),
   getScriptsList: vi.fn(),
   refreshPackagesList: vi.fn(),
+  adoptManuallyInstalled: vi.fn(),
 }));
 
 vi.mock('electron', () => ({
@@ -74,6 +76,7 @@ vi.mock('./migration', () => ({
   migrationByFolder: mocks.migrationByFolder,
 }));
 vi.mock('./packageList', () => ({
+  adoptManuallyInstalled: mocks.adoptManuallyInstalled,
   convertPackageIds: mocks.convertPackageIds,
   refreshPackagesList: mocks.refreshPackagesList,
 }));
@@ -198,6 +201,65 @@ describe('core service', () => {
         aviutl: '未取得',
         exedit: '未取得',
       });
+    });
+  });
+
+  describe('手動インストールの採認', () => {
+    beforeEach(async () => {
+      const release = (version: string, hash: string) => ({
+        version,
+        integrity: { file: [{ target: 'aviutl.exe', hash }] },
+      });
+      await writeCachedCoreInfo({
+        aviutl: {
+          latestVersion: '1.10',
+          files: [{ filename: 'aviutl.exe' }],
+          releases: [
+            release('1.00', fromData('old exe').toString()),
+            release('1.10', fromData('exe').toString()),
+          ],
+        },
+        exedit: { latestVersion: '0.92', files: [], releases: [] },
+      });
+      await writeFile(path.join(installationPath, 'aviutl.exe'), 'exe');
+    });
+
+    it('表示テキストの取得は integrity が一致しても apm.json に書かない', async () => {
+      await getInstalledVersionTexts(ctx, inst);
+
+      const ledger = await Ledger.load(installationPath);
+      expect(await ledger.has('core.aviutl')).toBe(false);
+    });
+
+    it('採認すると integrity が一致したリリースを apm.json に記録する', async () => {
+      await adoptManuallyInstalledCore(ctx, inst);
+
+      const ledger = await Ledger.load(installationPath);
+      expect(await ledger.get('core.aviutl')).toBe('1.10');
+      expect(await ledger.has('core.exedit')).toBe(false);
+    });
+
+    it('記録済みのものは上書きしない', async () => {
+      const ledger = await Ledger.load(installationPath);
+      await ledger.setCore('aviutl', '1.00');
+
+      await adoptManuallyInstalledCore(ctx, inst);
+
+      expect(await ledger.get('core.aviutl')).toBe('1.00');
+    });
+
+    it('インストール先の変更で core とパッケージを採認する', async () => {
+      mocks.getInfo.mockResolvedValue({
+        scripts: [{ path: 's.json', modified: '2026-01-01' }],
+        core: { path: 'core.json', modified: '2026-01-01' },
+        packages: [{ path: 'p.json', modified: '2026-01-01' }],
+      });
+
+      await changeInstallationPath(ctx, inst);
+
+      const ledger = await Ledger.load(installationPath);
+      expect(await ledger.get('core.aviutl')).toBe('1.10');
+      expect(mocks.adoptManuallyInstalled).toHaveBeenCalledWith(ctx, inst);
     });
   });
 
