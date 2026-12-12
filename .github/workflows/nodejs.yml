@@ -34,3 +34,16 @@ jobs:
         run: |
           [ -f coverage/coverage.txt ] || exit 0
           { echo '## Coverage'; echo '```'; cat coverage/coverage.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+  # 利用者の大半は Windows。パス区切りや実ファイルを使うテストの食い違いを、パッケージ版の E2E より前に見つける
+  test-windows:
+    name: Test (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: '24'
+          cache: 'yarn'
+      - run: yarn install --frozen-lockfile --network-timeout 240000
+      - run: yarn test
