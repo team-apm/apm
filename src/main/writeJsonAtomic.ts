@@ -3,10 +3,9 @@ import { randomUUID } from 'node:crypto';
 
 /**
  * Writes JSON to a temporary file and renames it over the target.
- * 実ファイルへ直接 writeJson すると、書き込み中の電断・強制終了・ディスクフルで
- * 途中まで書かれた不正 JSON が残る。同じディレクトリ内の rename は原子的に置き換わる。
- * 一時ファイル名を書き込みごとに変えるので、同じファイルへの並行した書き込みでも
- * 一時ファイルを取り合わない(最後に rename したものが残る)。
+ * 実ファイルへ直接 writeJson すると、書き込み中の強制終了やディスクフルで
+ * 途中まで書かれた不正 JSON が残る。
+ * 一時ファイル名を毎回変えるのは、直列化していない呼び出し元が同じファイルへ並行して書いても一時ファイルを取り合わないようにするため。
  * @param {string} filePath - The target file.
  * @param {unknown} object - The value to write.
  * @param {object} [options] - Passed to writeJson.

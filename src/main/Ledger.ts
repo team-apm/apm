@@ -31,7 +31,7 @@ class Ledger {
   private object!: LedgerObject;
   private inTransaction = false;
   private dirty = false;
-  // 同じファイルへの writeJson が並行すると内容が交錯しうるため直列化する
+  // 後から呼んだ save の内容がファイルに残るよう直列化する
   private saveQueue: Promise<void> = Promise.resolve();
 
   /**
@@ -99,8 +99,6 @@ class Ledger {
    * @returns {Promise<void>} A promise that resolves when the object is saved.
    */
   private save(): Promise<void> {
-    // 途中まで書かれた apm.json が残ると、次回 load() が既定値へフォールバックして
-    // 導入記録が読めなくなる(config.json 側は electron-store が同じことをしている)
     const queued = this.saveQueue.then(() =>
       writeJsonAtomic(this.path, this.object, { spaces: 2 }),
     );

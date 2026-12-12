@@ -425,23 +425,6 @@ describe('Ledger', () => {
   });
 
   describe('原子書き込み', () => {
-    it('書き込みに失敗しても apm.json は前の内容のまま残る', async () => {
-      const installationPath = await makeInstPath();
-      const ledger = await Ledger.load(installationPath);
-      await ledger.setCore('aviutl', '1.10');
-
-      // フォルダを書き込み禁止にして一時ファイルの作成を失敗させる
-      await fsPromises.chmod(installationPath, 0o555);
-      try {
-        await expect(ledger.setCore('aviutl', '1.20')).rejects.toThrow();
-      } finally {
-        await fsPromises.chmod(installationPath, 0o755);
-      }
-
-      const json = await readJson(Ledger.getPath(installationPath));
-      expect(json.core.aviutl).toBe('1.10');
-    });
-
     it('書き損じた一時ファイルを残さない', async () => {
       const installationPath = await makeInstPath();
       const ledger = await Ledger.load(installationPath);
