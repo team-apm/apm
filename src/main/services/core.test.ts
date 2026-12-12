@@ -320,11 +320,11 @@ describe('core service', () => {
       expect((await readJson(ledgerPath())).core).toEqual({ aviutl: '1.10' });
     });
 
-    it('core の更新確認のあとの採認に失敗すると、更新確認も失敗する', async () => {
+    it('core の更新確認のあとの採認に失敗しても、更新確認は成功する', async () => {
       config.setInstallationPath(installationPath);
       await ensureDir(ledgerPath());
 
-      await expect(caller().checkLatestVersion()).rejects.toThrow(/EISDIR/);
+      await expect(caller().checkLatestVersion()).resolves.toBeUndefined();
     });
   });
 

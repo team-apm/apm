@@ -333,16 +333,16 @@ describe('packages service', () => {
       expect(packages[0].installationStatus).toBe(states.installed);
     });
 
-    it('一覧の再取得のあとの採認に失敗すると、再取得も失敗する', async () => {
+    it('一覧の再取得のあとの採認に失敗しても、再取得は成功する', async () => {
       mocks.getInfo.mockResolvedValueOnce({
         packages: [{ path: 'p.json', modified: '2026-01-01' }],
       });
       // apm.json の位置にディレクトリを置き、保存の rename を失敗させる
       await ensureDir(apmJsonPath());
 
-      await expect(caller().refreshList(installationPath)).rejects.toThrow(
-        /EISDIR/,
-      );
+      await expect(
+        caller().refreshList(installationPath),
+      ).resolves.toBeUndefined();
     });
   });
 

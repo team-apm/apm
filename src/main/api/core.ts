@@ -1,3 +1,4 @@
+import log from 'electron-log/main';
 import { openInstallation } from '../installation';
 import {
   adoptManuallyInstalledCore,
@@ -67,7 +68,7 @@ export const coreRouter = t.router({
       await adoptManuallyInstalledCore(
         ctx,
         openInstallation(ctx.config.getInstallationPath()),
-      );
+      ).catch(log.error);
   }),
   installProgram: winInstProcedure
     .input(installProgramInput)

@@ -1,3 +1,4 @@
+import log from 'electron-log/main';
 import {
   isHttpUrl,
   isSafeRelativePath,
@@ -161,7 +162,7 @@ export const packagesRouter = t.router({
     .query(async ({ ctx }) => await getPackages(ctx, ctx.inst)),
   refreshList: winInstProcedure.input(stringInput).mutation(async ({ ctx }) => {
     await refreshPackagesList(ctx, ctx.inst);
-    await adoptManuallyInstalled(ctx, ctx.inst);
+    await adoptManuallyInstalled(ctx, ctx.inst).catch(log.error);
   }),
   resolveInstallationStatus: winInstProcedure
     .input(stringInput)
