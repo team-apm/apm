@@ -4,7 +4,11 @@ import { LedgerObject } from '../types/ledger';
 import { PackageState } from '../types/packageState';
 import { compareVersionOp } from './compareVersion';
 import { verifyFilesByCount } from './install';
-import { parsePackageType, states } from './packageDisplay';
+import {
+  type InstallationStatus,
+  parsePackageType,
+  states,
+} from './packageDisplay';
 
 // 旧 src/renderer/main/packageUtil.ts から electron 非依存の計算部分を移設
 
@@ -97,9 +101,9 @@ export function getInstalledVersionOfPackage(
   manuallyInstalledFiles: string[],
   installedPackages: LedgerObject['packages'],
   installationPath: string,
-) {
-  let installationStatus;
-  let version;
+): [InstallationStatus, string | undefined] {
+  let installationStatus: InstallationStatus;
+  let version: string | undefined;
   let isInstalledPackage = false;
   let isManuallyInstalledPackage = false;
   for (const file of packageState.info.files) {

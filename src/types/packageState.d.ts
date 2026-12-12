@@ -1,4 +1,5 @@
 import { Packages } from 'apm-schema';
+import type { InstallationStatus } from '../shared/packageDisplay';
 
 /**
  * パッケージの定義(info)と、あるインストール先での現在の状態を束ねた型。
@@ -11,7 +12,7 @@ export type PackageState = {
   info: Packages['packages'][number];
   type: string[];
   version?: string;
-  installationStatus?: string;
+  installationStatus?: InstallationStatus;
   detached?: PackageState[];
   doNotInstall?: boolean;
 };

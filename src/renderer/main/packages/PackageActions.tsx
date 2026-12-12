@@ -359,7 +359,8 @@ function PackageActions({
   // 旧 setSelectedEntry の install-package ラベル切り替えと同一
   const installLabel =
     selectedEntry?.kind === 'package' &&
-    selectedEntry.p.installationStatus?.startsWith(states.installed)
+    (selectedEntry.p.installationStatus === states.installed ||
+      selectedEntry.p.installationStatus === states.installedButBroken)
       ? '　　更新　　'
       : 'インストール';
 

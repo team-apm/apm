@@ -20,7 +20,11 @@ import {
 } from 'react-bootstrap';
 import { compareVersion } from '../../../shared/compareVersion';
 import { matchesSearchFilter } from '../../../shared/fuzzySearch';
-import { parsePackageType, states } from '../../../shared/packageDisplay';
+import {
+  installationStatusLabels,
+  parsePackageType,
+  states,
+} from '../../../shared/packageDisplay';
 import {
   computeShareStringAlerts,
   parseShareString,
@@ -78,7 +82,7 @@ const developerText = (p: PackageState) =>
  * @returns {string} The installation-status text.
  */
 const installationStatusText = (p: PackageState) =>
-  p.installationStatus +
+  (p.installationStatus ? installationStatusLabels[p.installationStatus] : '') +
   (p.installationStatus === states.installed ? ': ' + p.version : '');
 
 /**
@@ -274,17 +278,17 @@ function PackagesTab(): JSX.Element {
       );
     } else if (filter.kind === 'install') {
       const q = filter.installFilter;
-      result = result.filter(({ values }) => {
-        const value = values.installationStatus;
+      result = result.filter(({ row }) => {
+        const status =
+          row.kind === 'package' ? row.p.installationStatus : undefined;
         if (q === 'true')
           return (
-            value.startsWith(states.installed) ||
-            value === states.installedButBroken
+            status === states.installed || status === states.installedButBroken
           );
-        if (q === 'manual') return value === states.manuallyInstalled;
+        if (q === 'manual') return status === states.manuallyInstalled;
         if (q === 'false')
           return (
-            value === states.notInstalled || value === states.otherInstalled
+            status === states.notInstalled || status === states.otherInstalled
           );
         return true;
       });
