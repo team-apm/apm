@@ -4,6 +4,7 @@ import fs, { mkdir } from 'fs-extra';
 import path from 'node:path';
 import { isParent } from '../../shared/apmPath';
 import { getHash } from '../../shared/getHash';
+import { isArchive } from '../../shared/unzip';
 
 // electron-dl の download() は session 共有の will-download リスナーを呼び出しの
 // たびに登録し、リスナーは自分宛てでない DownloadItem にも savePath を設定する。
@@ -91,13 +92,7 @@ export async function downloadFile(
   const dataDir = path.join(app.getPath('userData'), 'Data/');
   const opt = {
     overwrite: true,
-    directory: path.join(
-      dataDir,
-      subDir,
-      ['.zip', '.lzh', '.7z', '.rar'].includes(path.extname(url))
-        ? 'archive'
-        : '',
-    ),
+    directory: path.join(dataDir, subDir, isArchive(url) ? 'archive' : ''),
     filename: (keyText ? getHash(keyText) + '_' : '') + path.basename(url),
   };
   const retFilePath = path.join(opt.directory, opt.filename);

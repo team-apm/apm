@@ -1,5 +1,5 @@
 import { path7za } from '7zip-bin';
-import { readdir, remove } from 'fs-extra';
+import { mkdir, readdir, remove, rename } from 'fs-extra';
 import { extractFull } from 'node-7z';
 import { chmodSync } from 'node:fs';
 import path from 'node:path';
@@ -7,6 +7,17 @@ import win7zip from 'win-7zip';
 import { resolveInside } from './apmPath';
 
 const isDevEnv = process.env.NODE_ENV === 'development';
+
+const ARCHIVE_EXTENSIONS = new Set(['.zip', '.lzh', '.7z', '.rar']);
+
+/**
+ * Returns whether the file is an archive that unzip() can extract.
+ * @param {string} filePath - A file path or URL.
+ * @returns {boolean} True if the extension is an archive one.
+ */
+export function isArchive(filePath: string) {
+  return ARCHIVE_EXTENSIONS.has(path.extname(filePath));
+}
 
 let pathTo7zip = process.platform === 'win32' ? win7zip['7z'] : path7za;
 
@@ -96,6 +107,26 @@ async function unzip(zipPath: string, folderName?: string) {
       );
     });
   });
+}
+
+/**
+ * Extracts the archive, or moves a non-archive file into its own folder, and
+ * returns the folder to install from.
+ * @param {string} archivePath - The downloaded file.
+ * @param {string} [folderName] - The folder name. Defaults to the archive name (extracted) or `tmp_` + the file name (moved).
+ * @returns {Promise<string>} The folder that contains the files.
+ */
+export async function unzipOrMove(archivePath: string, folderName?: string) {
+  if (isArchive(archivePath)) return await unzip(archivePath, folderName);
+  // folderName はリモート由来(パッケージ ID)なので、展開経路(unzip)と同じく
+  // データフォルダの外を指していないか確かめてから作る
+  const newFolder = resolveInside(
+    path.dirname(archivePath),
+    folderName ?? 'tmp_' + path.basename(archivePath),
+  );
+  await mkdir(newFolder, { recursive: true });
+  await rename(archivePath, path.join(newFolder, path.basename(archivePath)));
+  return newFolder;
 }
 
 export default unzip;

@@ -1,6 +1,7 @@
 import { app, BrowserWindow, type DownloadItem, type Event } from 'electron';
 import path from 'node:path';
 import { resolveInside } from '../../shared/apmPath';
+import { isArchive } from '../../shared/unzip';
 
 const icon =
   process.platform === 'linux'
@@ -77,11 +78,8 @@ export function openBrowser(
       // getFilename() はサイト側が決める名前なので、パス区切りを含んでも
       // データフォルダの外へ出ないよう basename + resolveInside を通す
       const filename = path.basename(item.getFilename());
-      const ext = path.extname(filename);
       const dir = path.join(app.getPath('userData'), 'Data');
-      const subDirs = ['.zip', '.lzh', '.7z', '.rar'].includes(ext)
-        ? [type, 'archive']
-        : [type];
+      const subDirs = isArchive(filename) ? [type, 'archive'] : [type];
       item.setSavePath(resolveInside(dir, ...subDirs, filename));
 
       item.once('done', (_event, state) => {
