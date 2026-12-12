@@ -112,10 +112,10 @@ PR 前に上記 3 つ(lint / lint:ts / test)がすべて緑であること。
 
 ## 落とし穴
 
-機械化できる制約は ESLint で強制し、背景説明は該当コードのコメントに置く(ここには lint・型で守れない判断基準だけを残す)。lint 化済み: monaco-editor の型のみインポート、renderer / lib での fs 直接 import 禁止、renderer で tRPC クライアントを作るのは窓ごとに 1 か所だけ(いずれも `eslint.config.mjs` の `no-restricted-imports`)。コード側に説明があるもの: `compareVersion` の NaN 返却(JSDoc)、起動フローの順序(`src/renderer/main/startup.ts` のコメント)。
+機械化できる制約は ESLint で強制し、背景説明は該当コードのコメントに置く(ここには lint・型で守れない判断基準だけを残す)。lint 化済み: monaco-editor の型のみインポート、renderer での fs 直接 import 禁止、`src/shared` での Node 組み込み・fs-extra・electron・main への import 禁止、renderer で tRPC クライアントを作るのは窓ごとに 1 か所だけ(いずれも `eslint.config.mjs` の `no-restricted-imports`)。コード側に説明があるもの: `compareVersion` の NaN 返却(JSDoc)、起動フローの順序(`src/renderer/main/startup.ts` のコメント)。
 
 - main 窓は単一 React ルートだが、複数箇所から共有する実行状態(一覧再取得の phase・installationPath・firstLaunch)は `packages/packagesListCheck.ts` のようにモジュールシングルトン + `useSyncExternalStore` で持つ(起動元と表示側が別タブにまたがるため)。コンポーネント間の再取得通知は DOM イベント(`apm-packages-changed` / `apm-core-changed` / `apm-check-packages-list` / `apm-install-package-by-id`)が残っている(queryClient への一本化は Phase 5 の設計しなおしで検討)
-- メインワールドの React から import する shared モジュールは electron だけでなく **fs にも依存不可**(renderer のビルドに Node ポリフィルが無いため、fs-extra が混入するとビルドが落ちる)。直接 import は lint が検出するが、**shared モジュール経由の推移的な fs 依存は lint で検出できない**(ビルド失敗が検出線)。表示用の定数・純関数は `src/shared/packageDisplay.ts` のように fs 非依存モジュールへ分離する
+- `src/shared` は renderer からも import するので、fs などの副作用は呼び出し側から関数の引数で渡す(前例: `validateDataUrls` の `fileExists`、`getInstalledVersionOfPackage` の `filesExist`)。lint が止めるのは `src/shared` からの直接の import だけで、**npm パッケージの中で Node の fs などを使っているものは lint では止まらない**(renderer のビルドが落ちて初めて分かる)。`src/shared` に npm パッケージを足すときは、renderer で動くかを確かめる
 - trpc-electron(electron-trpc の tRPC 11 対応フォーク。0.7.1 までの本家は tRPC 11 非互換)は falsy なトップレベル入力(`false` / `0` / `''`)を `undefined` に変換する(main ハンドラが `input: g ? deserialize(g) : void 0` と真偽値評価しているため)。tRPC procedure の入力にプリミティブの boolean / number を直接渡さず、必ずオブジェクトで包む(`{ update: boolean }` 等)
 - **バンドルできない依存がある**(一覧は `vite.base.config.ts`)。自身の `__dirname` からファイルを読むもの(`7zip-bin` / `win-7zip` の実行ファイル)で、external にして `node_modules` ごと同梱する
 - 上の一覧から漏れるとパッケージ版だけが `MODULE_NOT_FOUND` で落ちるが、**Electron が main のロード例外をダイアログに出すため stderr には何も出ず「窓が開かない」としか見えない**。`assertExternals` プラグインが静的 import(`chunk.imports`)と出力コードの生 `require()` の両方を見てビルド時に落とすので、そのエラーが出たら「バンドルできるよう静的 import に直す」か「一覧に足す」かを選ぶ。外部化した依存がさらに実行時に require する依存は external にせず同梱一覧にだけ足す(external にするとバンドル内の別の import まで外部化される)

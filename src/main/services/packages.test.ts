@@ -14,7 +14,7 @@ import * as os from 'node:os';
 import path from 'node:path';
 import { fromData } from 'ssri';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { states } from '../../shared/packageUtil';
+import { states } from '../../shared/packageDisplay';
 import { packagesRouter } from '../api/packages';
 import { t } from '../api/trpc';
 import Config from '../Config';

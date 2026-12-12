@@ -3,6 +3,7 @@ import prettier from 'eslint-config-prettier';
 import importPlugin from 'eslint-plugin-import';
 import jsdoc from 'eslint-plugin-jsdoc';
 import globals from 'globals';
+import { builtinModules } from 'node:module';
 import { config, configs as tseslintConfigs } from 'typescript-eslint';
 
 // monaco-editor を値インポートするとバンドラが Monaco 全体を取り込み、
@@ -64,8 +65,9 @@ export default config(
   },
   {
     // renderer のビルドには Node ポリフィルが無く、fs が混入すると
-    // ビルドが落ちる。直接 import はここで検出する(shared モジュール経由の
-    // 推移的依存までは検出できない — その場合はビルド失敗が検出線)
+    // ビルドが落ちる。直接 import はここで、src/shared 経由の依存は下の
+    // src/shared の制限で検出する(npm パッケージ経由の推移的依存までは
+    // 検出できない — その場合はビルド失敗が検出線)
     files: ['src/renderer/**/*.ts', 'src/renderer/**/*.tsx'],
     rules: {
       '@typescript-eslint/no-restricted-imports': [
@@ -118,5 +120,46 @@ export default config(
   {
     files: ['src/renderer/main/TrpcProvider.tsx', 'src/renderer/about/App.tsx'],
     rules: { 'no-restricted-imports': 'off' },
+  },
+  {
+    // src/shared は renderer からも import されるため、Node・electron と
+    // main への依存を持ち込まない。必要な副作用は呼び出し側から関数で渡す。
+    // renderer と同じ @typescript-eslint/no-restricted-imports に書かないのは、
+    // 上の monaco の制限を options ごと置き換えてしまうため
+    files: ['src/shared/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            ...builtinModules,
+            'fs-extra',
+            'original-fs',
+            'electron',
+            'electron-log',
+            '7zip-bin',
+            'node-7z',
+            'win-7zip',
+            'ssri',
+          ].map((name) => ({
+            name,
+            message:
+              'src/shared は renderer からも import するため Node・electron 依存は不可。fs などは呼び出し側から関数で渡す。',
+          })),
+          patterns: [
+            {
+              group: ['node:*', 'fs/*', 'electron/*', 'electron-log/*'],
+              message:
+                'src/shared は renderer からも import するため Node・electron 依存は不可。',
+            },
+            {
+              group: ['**/main', '**/main/**'],
+              message:
+                'src/shared から main プロセスのモジュールは import 不可。必要な関数は呼び出し側から渡す。',
+            },
+          ],
+        },
+      ],
+    },
   },
 );
