@@ -32,8 +32,7 @@ const RAW_REQUIRE = /(?<!['"`])require\(["']([^"']+)["']\)/g;
  * 食い違いはビルド時に落とす。
  *
  * chunk.imports(静的 import 由来)だけでなく出力コードの生 require() も見る。
- * 後者を見落とすと、まさに位置を保つために require のまま残した依存
- * (vite.base.config.ts の positionalRequireDependencies)が素通りする。
+ * 後者を見落とすと、バンドルに生の require() のまま残った依存が素通りする。
  * @param {string[]} allowed - Dependencies that are intentionally external.
  * @returns {Plugin} The Vite plugin.
  */

@@ -16,14 +16,7 @@ const assetBearingDependencies = [
   'win-7zip',
 ];
 
-/**
- * Rollup の external にするもの(= バンドルから外し、node_modules ごと同梱する)。
- *
- * かつては「評価順を保つために生の `require()` のまま残す依存」もここにあった
- * (electron-squirrel-startup)。require したその瞬間に Squirrel のイベントを
- * 処理する作りで、AviUtl のショートカット削除との順序が index.ts の行の位置に
- * しか書かれていなかったため、#2417 で src/main/squirrel.ts へ畳んだ。
- */
+/** Rollup の external にするもの(= バンドルから外し、node_modules ごと同梱する)。 */
 export const externalDependencies = [...assetBearingDependencies];
 
 /** パッケージへ同梱する node_modules 一覧。 */
