@@ -150,6 +150,43 @@ describe('parsePackagesXml', () => {
     ).toBeUndefined();
   });
 
+  it('file の真偽属性は "true" のときだけ true になる', () => {
+    const xml = `<?xml version="1.0" encoding="utf-8"?>
+<packages>
+  <package>
+    <id>demo/flags</id>
+    <latestVersion>0.1</latestVersion>
+    <files>
+      <file optional="false" installOnly="false" directory="false" obsolete="false">a.auf</file>
+      <file optional="TRUE" installOnly="1" directory="" obsolete="yes">b.auf</file>
+    </files>
+  </package>
+</packages>
+`;
+    const files = parsePackagesXml(xml)['demo/flags'].files ?? [];
+    expect(files).toHaveLength(2);
+    for (const file of files) {
+      expect(file).toMatchObject({
+        isOptional: false,
+        isInstallOnly: false,
+        isDirectory: false,
+        isObsolete: false,
+      });
+    }
+  });
+
+  it('continuous="false" の latestVersion は継続更新として扱わない', () => {
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<packages>
+  <package>
+    <id>demo/versioned</id>
+    <latestVersion continuous="false">0.1</latestVersion>
+  </package>
+</packages>
+`;
+    expect(parsePackagesXml(xml)['demo/versioned'].isContinuous).toBe(false);
+  });
+
   it('不正な XML は例外を投げる', () => {
     expect(() => parsePackagesXml('<packages><package>')).toThrow();
   });
