@@ -29,7 +29,7 @@ export async function updateInfo(win: BrowserWindow, config: Config) {
       joinUrlOrPath(config.dataUrl.getMain(), 'list.json'),
     );
   } catch (e) {
-    // オフラインでも起動できるよう、取得済みの list.json で続ける。無ければ下の readJson が throw する
+    // オフラインでも起動できるよう、取得済みの list.json で続ける
     log.error(e);
   }
 
