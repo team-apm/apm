@@ -9,6 +9,7 @@ import {
   openPackageFolder,
 } from '../services/packageInstall';
 import {
+  adoptManuallyInstalled,
   convertPackageIds,
   getLedgerInstalledIds,
   getPackages,
@@ -215,11 +216,9 @@ export const packagesRouter = t.router({
   getPackagesWithStatus: winInstProcedure
     .input(packagesWithStatusInput)
     .query(async ({ input, ctx }) => {
-      return await getPackagesWithStatus(
-        ctx,
-        ctx.inst,
-        input.adoptManuallyInstalled,
-      );
+      if (input.adoptManuallyInstalled)
+        await adoptManuallyInstalled(ctx, ctx.inst);
+      return await getPackagesWithStatus(ctx, ctx.inst);
     }),
   installPackage: winInstProcedure
     .input(installPackageInput)
