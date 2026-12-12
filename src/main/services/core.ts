@@ -11,6 +11,7 @@ import type Config from '../Config';
 import type { Installation } from '../installation';
 import Ledger from '../Ledger';
 import { addAviUtlShortcut, removeAviUtlShortcut } from '../shortcut';
+import { isExeVersion } from './appUpdate';
 import { downloadFile } from './download';
 import { runInstallFlow } from './installFlow';
 import { migrationByFolder } from './migration';
@@ -118,12 +119,8 @@ export async function getInstalledVersionTexts(
   // Add a shortcut to the Start menu
   if (process.platform === 'win32') {
     const appDataPath = app.getPath('appData');
-    const apmPath = app.getPath('exe');
     const aviutlPath = path.join(inst.path, 'aviutl.exe');
-    if (
-      existsSync(aviutlPath) &&
-      apmPath.includes(path.dirname(appDataPath)) // Verify that it is the installed version of apm
-    ) {
+    if (existsSync(aviutlPath) && isExeVersion()) {
       addAviUtlShortcut(appDataPath, aviutlPath);
     } else {
       removeAviUtlShortcut(appDataPath);
