@@ -19,10 +19,7 @@ describe('parseModList', () => {
       'scripts が配列でない',
       (l: ReturnType<typeof list>) => delete (l as Partial<typeof l>).scripts,
     ],
-    [
-      'path が外へ出る',
-      (l: ReturnType<typeof list>) => (l.packages[0].path = '../a.json'),
-    ],
+    ['path が空', (l: ReturnType<typeof list>) => (l.packages[0].path = '')],
     [
       'modified が日時として読めない',
       (l: ReturnType<typeof list>) => (l.core.modified = 'yesterday'),
@@ -31,5 +28,11 @@ describe('parseModList', () => {
     const l = list();
     breakIt(l);
     expect(() => parseModList(l)).toThrow(TypeError);
+  });
+
+  it('同一オリジンの絶対 URL の path は resolvePath に任せて通す', () => {
+    const l = list();
+    l.packages[0].path = 'https://example.com/data/packages/a.json';
+    expect(parseModList(l)).toEqual(l);
   });
 });

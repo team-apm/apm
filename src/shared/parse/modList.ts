@@ -1,5 +1,4 @@
 import type { List } from 'apm-schema';
-import { isSafeRelativePath } from '../packageInfoValidation';
 
 // 壊れた要素だけを落とさずファイルごと拒否するのは、packages の要素が黙って
 // 落ちるとその取得先のパッケージが一覧から消え、利用者には理由が見えないため
@@ -13,8 +12,10 @@ function validateDataFile(entry: unknown, name: string): void {
   if (typeof entry !== 'object' || entry === null)
     throw new TypeError(`${name} is expected to be an object.`);
   const { path, modified } = entry as Record<string, unknown>;
-  if (typeof path !== 'string' || !isSafeRelativePath(path))
-    throw new TypeError(`An unsafe path was specified in ${name}. ${path}`);
+  // 同一オリジン・親ディレクトリ脱出の禁止は resolvePath が受け持つ。ここで
+  // isSafeRelativePath をかけると、resolvePath が通す同一オリジンの絶対 URL まで弾く
+  if (typeof path !== 'string' || path === '')
+    throw new TypeError(`An invalid path was specified in ${name}.`);
   // modified は new Date(...).getTime() で更新日時の比較と config に使う。
   // 日時として読めない値は NaN になり、比較が常に偽になって再取得されなくなる
   if (typeof modified !== 'string' || Number.isNaN(Date.parse(modified)))
