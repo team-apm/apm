@@ -195,7 +195,7 @@ function PackagesTab(): JSX.Element {
   const packagesQuery = useQuery(
     trpc.packages.getPackagesWithStatus.queryOptions(
       { installationPath, adoptManuallyInstalled: true },
-      { refetchOnWindowFocus: false },
+      { refetchOnWindowFocus: false, enabled: installationPath !== '' },
     ),
   );
   const scriptsQuery = useQuery(
@@ -207,6 +207,7 @@ function PackagesTab(): JSX.Element {
   const coreVersionsQuery = useQuery(
     trpc.core.getLedgerCoreVersions.queryOptions(installationPath, {
       refetchOnWindowFocus: false,
+      enabled: installationPath !== '',
     }),
   );
 

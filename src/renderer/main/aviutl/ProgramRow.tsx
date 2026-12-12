@@ -62,7 +62,9 @@ function ProgramRow({
   const queryClient = useQueryClient();
   const coreInfoQuery = useQuery(trpc.core.getCoreInfo.queryOptions());
   const installedTextsQuery = useQuery(
-    trpc.core.getInstalledVersionTexts.queryOptions(installationPath),
+    trpc.core.getInstalledVersionTexts.queryOptions(installationPath, {
+      enabled: installationPath !== '',
+    }),
   );
   const installProgram = useMutation(
     trpc.core.installProgram.mutationOptions(),

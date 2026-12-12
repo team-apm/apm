@@ -32,7 +32,7 @@ function BatchInstallList(): JSX.Element {
   const packagesQuery = useQuery(
     trpc.packages.getPackagesWithStatus.queryOptions(
       { installationPath, adoptManuallyInstalled: true },
-      { refetchOnWindowFocus: false },
+      { refetchOnWindowFocus: false, enabled: installationPath !== '' },
     ),
   );
 
