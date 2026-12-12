@@ -98,11 +98,8 @@ export async function installPackageArchive(
 
       installResult = verifyFilesByCount(inst.path, packageState.info.files);
     } else {
-      installResult = await install(
-        unzippedPath,
-        inst.path,
-        packageState.info.files,
-      );
+      await install(unzippedPath, inst.path, packageState.info.files);
+      installResult = true;
     }
   } catch (e) {
     log.error(e);
