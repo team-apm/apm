@@ -1,8 +1,8 @@
 import { app } from 'electron';
 import fs from 'fs-extra';
 import path from 'node:path';
-import { isParent } from '../../shared/apmPath';
-import { getHash } from '../../shared/getHash';
+import { isParent } from '../apmPath';
+import { getHash } from '../getHash';
 
 /**
  * Returns whether the temporary file exists and its path.

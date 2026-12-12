@@ -13,11 +13,11 @@ import * as os from 'node:os';
 import path from 'node:path';
 import { fromData } from 'ssri';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getHash } from '../../shared/getHash';
 import { states } from '../../shared/packageUtil';
 import { packagesRouter } from '../api/packages';
 import { t } from '../api/trpc';
 import Config from '../Config';
+import { getHash } from '../getHash';
 import { type Installation, openInstallation } from '../installation';
 import Ledger from '../Ledger';
 import {

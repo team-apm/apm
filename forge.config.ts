@@ -23,7 +23,7 @@ const config: ForgeConfig = {
     icon: 'icon/apm',
     asar: {
       // 7za は spawn する実行ファイルなので asar の外に出す
-      // (src/shared/unzip.ts が app.asar → app.asar.unpacked に読み替える)
+      // (src/main/unzip.ts が app.asar → app.asar.unpacked に読み替える)
       unpack: '**/node_modules/{7zip-bin,win-7zip}/**/*',
     },
     extraResource: 'ThirdPartyNotices.txt',

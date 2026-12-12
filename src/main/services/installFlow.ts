@@ -1,8 +1,8 @@
 import { app, type BrowserWindow, dialog } from 'electron';
 import log from 'electron-log/main';
 import path from 'node:path';
-import { verifyFile } from '../../shared/integrity';
-import { safeRemove } from '../../shared/safeRemove';
+import { verifyFile } from '../integrity';
+import { safeRemove } from '../safeRemove';
 
 /**
  * アーカイブ取得の結果。取得できたらそのパス、できなければ呼び出し元固有の

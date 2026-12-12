@@ -2,9 +2,9 @@ import { app, BrowserWindow, type DownloadItem } from 'electron';
 import { CancelError, download } from 'electron-dl';
 import fs, { mkdir } from 'fs-extra';
 import path from 'node:path';
-import { isParent } from '../../shared/apmPath';
-import { getHash } from '../../shared/getHash';
-import { isArchive } from '../../shared/unzip';
+import { isParent } from '../apmPath';
+import { getHash } from '../getHash';
+import { isArchive } from '../unzip';
 
 // electron-dl の download() は session 共有の will-download リスナーを呼び出しの
 // たびに登録し、リスナーは自分宛てでない DownloadItem にも savePath を設定する。

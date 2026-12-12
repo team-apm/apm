@@ -1,7 +1,7 @@
 import { app, BrowserWindow, type DownloadItem, type Event } from 'electron';
 import path from 'node:path';
-import { resolveInside } from '../../shared/apmPath';
-import { isArchive } from '../../shared/unzip';
+import { resolveInside } from '../apmPath';
+import { isArchive } from '../unzip';
 
 const icon =
   process.platform === 'linux'

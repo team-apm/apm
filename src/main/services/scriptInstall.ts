@@ -11,12 +11,12 @@ import {
 } from 'fs-extra';
 import * as matcher from 'matcher';
 import path from 'node:path';
-import { resolveInside } from '../../shared/apmPath';
 import { asyncFlatMap } from '../../shared/asyncFlatMap';
-import { getHash } from '../../shared/getHash';
 import { convertV1PackageIds } from '../../shared/packageId';
-import { unzipOrMove } from '../../shared/unzip';
+import { resolveInside } from '../apmPath';
+import { getHash } from '../getHash';
 import type { Installation } from '../installation';
+import { unzipOrMove } from '../unzip';
 import { writeJsonAtomic } from '../writeJsonAtomic';
 import { openBrowser } from './browser';
 import { downloadFile } from './download';

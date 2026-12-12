@@ -4,7 +4,6 @@ import log from 'electron-log/main';
 import { existsSync, readdir as fsReaddir, readJson, statSync } from 'fs-extra';
 import path from 'node:path';
 import { asyncFlatMap } from '../../shared/asyncFlatMap';
-import { checkIntegrity } from '../../shared/integrity';
 import {
   convertV1LedgerPackages,
   convertV1PackageIds,
@@ -23,6 +22,7 @@ import type {
 } from '../../types/packageState';
 import type Config from '../Config';
 import type { Installation } from '../installation';
+import { checkIntegrity } from '../integrity';
 import { downloadFile } from './download';
 import { getConvertDataUrl, getInfo, updateInfo } from './modList';
 import type { ServiceContext } from './serviceContext';
