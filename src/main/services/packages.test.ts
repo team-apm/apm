@@ -185,6 +185,31 @@ describe('packages service', () => {
       expect(packages[0].type).toEqual(['filter']);
     });
 
+    it('不正なエントリを含む packages.json を読むと、そのエントリは一覧に出ない', async () => {
+      const repo = 'https://example.com/packages.json';
+      config.dataUrl.setPackages([repo]);
+      await writeCachedRepo(repo, {
+        version: 3,
+        packages: [
+          {
+            id: 'author/escape',
+            name: '外へ出る',
+            files: [{ filename: '../evil.auf' }],
+          },
+          {
+            id: 'author/valid',
+            name: '正常',
+            files: [{ filename: 'plugins/valid.auf' }],
+          },
+        ],
+      });
+
+      const packages = await getPackages(ctx, inst);
+
+      expect(packages.map((p) => p.id)).toEqual(['author/valid']);
+      expect(mocks.showMessageBox).not.toHaveBeenCalled();
+    });
+
     it('壊れた一覧はダイアログを出してスキップする', async () => {
       const repo = 'https://example.com/broken.json';
       config.dataUrl.setPackages([repo]);

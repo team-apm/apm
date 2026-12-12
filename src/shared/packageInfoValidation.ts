@@ -1,5 +1,5 @@
-// tRPC 境界(renderer は非信頼)で packageState.info のセキュリティ不変条件を
-// 検証する。apm-schema の JSON Schema 全体を強制しないのは、name の文字数上限の
+// packages.json を読む地点(parsePackagesFile)でパッケージ情報のセキュリティ
+// 不変条件を検証する。apm-schema の JSON Schema 全体を強制しないのは、name の文字数上限の
 // ような表示用制約まで強制するとサードパーティ dataURL の緩いデータが
 // インストールできなくなるため(dataURL 自由入力の確定方針と衝突する)。
 // ここで守るのはパス・コマンド・URL に到達するフィールドだけで、
@@ -37,7 +37,7 @@ export function isHttpUrl(value: string): boolean {
  * Validates the security invariants of a package info object.
  * Throws a TypeError when a field that reaches paths, commands, or URLs
  * has an unsafe value.
- * @param {unknown} info - A package info sent over the tRPC boundary.
+ * @param {unknown} info - A package info read from a packages.json file.
  * @returns {Record<string, unknown>} The validated info.
  */
 export function validatePackageInfo(info: unknown): Record<string, unknown> {

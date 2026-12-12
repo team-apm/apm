@@ -94,21 +94,4 @@ describe('installPackage / uninstallPackage は id だけを受け取る', () =>
 
     expect(mocks.uninstallPackageFiles).not.toHaveBeenCalled();
   });
-
-  it('一覧の info がパス検証を通らなければ拒否する', async () => {
-    mocks.getPackages.mockResolvedValue([
-      {
-        id: 'author/listed',
-        info: { files: [{ filename: '../outside.auf' }], downloadURLs: [] },
-      },
-    ]);
-
-    await expect(
-      caller.uninstallPackage({
-        installationPath: '/inst',
-        id: 'author/listed',
-      }),
-    ).rejects.toThrow();
-    expect(mocks.uninstallPackageFiles).not.toHaveBeenCalled();
-  });
 });

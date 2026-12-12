@@ -1,12 +1,12 @@
-import { Packages } from 'apm-schema';
 import type { InstallationStatus } from '../shared/packageDisplay';
+import type { VerifiedPackageInfo } from '../shared/parse/packagesFile';
 
 /**
  * パッケージの定義(info)と、検出した type。getPackages が返す段階。
  */
 export type PackageDefinition = {
   id: string;
-  info: Packages['packages'][number];
+  info: VerifiedPackageInfo;
   type: string[];
 };
 
