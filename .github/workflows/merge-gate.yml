@@ -22,13 +22,16 @@ jobs:
     name: merge-gate
     runs-on: ubuntu-latest
     steps:
+      # PR の base からは読まない。積み上げた PR の base は未マージの下の PR のブランチで、
+      # そこで基準やスクリプトを書き換えると上の PR の判定を緩められる
       - uses: actions/checkout@v7.0.1
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: ${{ github.event.repository.default_branch }}
           fetch-depth: 0
           persist-credentials: false
-      - run: git fetch --no-tags origin "+refs/pull/${PR}/head:refs/remotes/pr/head"
+      - run: git fetch --no-tags origin "$BASE_SHA" "+refs/pull/${PR}/head:refs/remotes/pr/head"
         env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR: ${{ github.event.pull_request.number }}
       - run: node --test scripts/merge-gate.test.mjs
       - id: gate
