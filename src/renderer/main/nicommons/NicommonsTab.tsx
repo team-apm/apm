@@ -144,6 +144,7 @@ function NicommonsTab(): JSX.Element {
   const packagesQuery = useQuery(
     trpc.packages.getPackages.queryOptions(installationPath, {
       refetchOnWindowFocus: false,
+      enabled: installationPath !== '',
     }),
   );
   const packages = useMemo(
