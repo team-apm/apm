@@ -95,7 +95,14 @@ class Ledger {
       // 起動するたびに退避が増える。移動にすると、書き戻す前に落ちたとき
       // 残した記録まで apm.json から消える
       const backupPath = backupPathOf(path);
-      await copy(path, backupPath);
+      try {
+        await copy(path, backupPath);
+      } catch (e) {
+        // 退避できないまま書き戻すと元の記録が残らないので、書き戻さない。
+        // 読み込みまで失敗させると、一覧の表示もできなくなる
+        log.error(e);
+        return this;
+      }
       log.error(
         `${parsed.problems.join(' ')} Removed them from apm.json and copied the original to ${backupPath}.`,
       );
