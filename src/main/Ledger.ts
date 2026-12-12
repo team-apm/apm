@@ -1,9 +1,3 @@
-import {
-  deleteProperty,
-  getProperty,
-  hasProperty,
-  setProperty,
-} from 'dot-prop';
 import log from 'electron-log';
 import { readJson, remove, rename, writeJson } from 'fs-extra';
 import path from 'node:path';
@@ -28,8 +22,6 @@ class Ledger {
   // コンストラクタからは追えないため明示する
   private path!: string;
   private object!: LedgerObject;
-  private inTransaction = false;
-  private dirty = false;
   // 同じファイルへの writeJson が並行すると内容が交錯しうるため直列化する
   private saveQueue: Promise<void> = Promise.resolve();
 
@@ -69,9 +61,9 @@ class Ledger {
     try {
       const value: unknown = await readJson(path);
       // typeof null === 'object' なので null と配列も通ってしまう。通すと
-      // dot-prop の setProperty が無言で何もせず(null)、あるいは
-      // JSON.stringify が付加プロパティを落として(配列)、以後の書き込みが
-      // 永久に捨てられる。壊れたファイルとして既定値へ倒す
+      // 書き込みが例外になり(null)、あるいは JSON.stringify が付加プロパティを
+      // 落として(配列)、以後の書き込みが永久に捨てられる。壊れたファイルとして
+      // 既定値へ倒す
       if (
         value !== null &&
         typeof value === 'object' &&
@@ -123,132 +115,51 @@ class Ledger {
   }
 
   /**
-   * Starts a transaction. Subsequent set / delete calls are kept in memory
-   * (still visible via get / has) until commit() is called.
+   * Gets the recorded version of the core program.
+   * @param {'aviutl' | 'exedit'} program - A name of the program
+   * @returns {Promise<string | undefined>} The version, or undefined if not recorded.
    */
-  private begin() {
-    this.inTransaction = true;
-  }
-
-  /**
-   * Saves the changes accumulated since begin() to `apm.json` at once and
-   * ends the transaction. Does not write when nothing has changed.
-   * @returns {Promise<void>} A promise that resolves when the object is saved.
-   */
-  private async commit() {
-    this.inTransaction = false;
-    if (this.dirty) {
-      this.dirty = false;
-      await this.save();
-    }
-  }
-
-  /**
-   * Runs the given operation, writing everything it changed to `apm.json` in
-   * one go.
-   * begin / commit を公開せず必ずこの経路を通すのは、例外で commit を飛ばすと
-   * inTransaction が立ったままになり、以降の set / delete が「書き込みを遅延
-   * する」側へ落ちて二度とディスクに書かれないため(インストール記録が黙って
-   * 消える)。
-   * 失敗時に変更を破棄して復元しないのは、インスタンスがプロセス内で共有され
-   * ておりスナップショットへ戻すと、同じ間に別経路が行った即時書き込み
-   * (インストールの addPackage 等)まで巻き戻してしまうため。途中まで書かれても
-   * 次回の実行でやり直せる(冪等な)処理だけをここへ渡す。
-   * @param {() => Promise<T>} operation - The operation to run in the transaction.
-   * @returns {Promise<T>} The value returned by the operation.
-   */
-  public async transaction<T>(operation: () => Promise<T>): Promise<T> {
-    this.begin();
-    try {
-      return await operation();
-    } finally {
-      await this.commit();
-    }
-  }
-
-  /**
-   * Checks whether `apm.json` has the property.
-   * @param {string} path - Key to check existing
-   * @returns {Promise<boolean>} Whether `apm.json` has the property.
-   */
-  public async has(path: string): Promise<boolean> {
-    return hasProperty(this.object, path);
-  }
-
-  /**
-   * Gets the value from `apm.json`.
-   * @param {string} path - Key to get value
-   * @param {unknown} [defaultValue] - A value replaced when the property don't exists.
-   * @returns {Promise<unknown>} The property selected by key.
-   */
-  public async get(
-    path: string = '',
-    defaultValue?: unknown,
-  ): Promise<unknown> {
-    return getProperty(this.object, path, defaultValue);
-  }
-
-  /**
-   * Sets the value to `apm.json`.
-   * @param {string} path - Key to set value
-   * @param {unknown} [value] - A value to set
-   */
-  public async set(path: string, value: unknown) {
-    setProperty(this.object, path, value);
-    if (this.inTransaction) {
-      this.dirty = true;
-    } else {
-      await this.save();
-    }
-  }
-
-  /**
-   * Deletes the value from `apm.json`.
-   * @param {string} path - Key to delete value
-   * @returns {Promise<boolean>} Whether the property was deleted.
-   */
-  public async delete(path: string) {
-    const existed = deleteProperty(this.object, path);
-    if (this.inTransaction) {
-      if (existed) this.dirty = true;
-    } else {
-      await this.save();
-    }
-    return existed;
+  public async getCore(
+    program: 'aviutl' | 'exedit',
+  ): Promise<string | undefined> {
+    return this.object.core?.[program];
   }
 
   /**
    * Sets the core version to `apm.json`.
-   * @param {string} program - A name of the program
+   * @param {'aviutl' | 'exedit'} program - A name of the program
    * @param {string} version - A version of the program
    */
-  public async setCore(program: string, version: string) {
-    await this.set(`core.${program}`, version);
+  public async setCore(program: 'aviutl' | 'exedit', version: string) {
+    this.object.core ??= {};
+    this.object.core[program] = version;
+    await this.save();
+  }
+
+  /**
+   * Gets the data version of `apm.json`.
+   * @returns {Promise<string | undefined>} The data version, or undefined for v1.
+   */
+  public async getDataVersion(): Promise<string | undefined> {
+    return this.object.dataVersion;
+  }
+
+  /**
+   * Gets the mod time of the id-conversion dictionary last applied.
+   * @returns {Promise<number>} The mod time, or 0 if never applied.
+   */
+  public async getConvertMod(): Promise<number> {
+    return this.object.convertMod ?? 0;
   }
 
   /**
    * Returns the packages record, creating it when the loaded `apm.json`
    * does not have one.
-   * dot-prop の setProperty は途中の階層を作るので、パス経由だったころは
-   * 暗黙に作られていた。キーを直接触るならここで面倒を見る。
    * @returns {LedgerObject['packages']} The packages record.
    */
   private packagesRecord(): LedgerObject['packages'] {
     this.object.packages ??= {};
     return this.object.packages;
-  }
-
-  /**
-   * Records the change: defers the write inside a transaction, writes
-   * immediately otherwise.
-   * @param {boolean} changed - Whether the object actually changed.
-   */
-  private async recordChange(changed: boolean) {
-    if (this.inTransaction) {
-      if (changed) this.dirty = true;
-    } else {
-      await this.save();
-    }
   }
 
   /**
@@ -262,18 +173,45 @@ class Ledger {
 
   /**
    * Adds the information of the package to `apm.json`.
-   * パッケージ ID を dot-prop のパスとして渡さないのは、ID に '.' が
-   * 含まれると packages['a/b'].c のようにネストして書かれるため。
-   * 読み出し側(resolveInstallationStatus)は packages をフラットな
-   * Record として引くので、記録したのに未インストール判定になる。
-   * apm-schema の id は '.' を許さないが、dataURL は自由入力(確定方針)
-   * なので schema 非準拠の ID は到達しうる。
    * @param {string} id - The ID of the package
    * @param {string} version - The version of the package
    */
   public async addPackage(id: string, version: string) {
-    this.packagesRecord()[id] = { id, version };
-    await this.recordChange(true);
+    await this.addPackages([{ id, version }]);
+  }
+
+  /**
+   * Adds the information of the packages to `apm.json`, writing once.
+   * @param {{ id: string; version: string }[]} entries - The packages to add
+   */
+  public async addPackages(entries: { id: string; version: string }[]) {
+    if (entries.length === 0) return;
+    const packages = this.packagesRecord();
+    for (const { id, version } of entries) packages[id] = { id, version };
+    await this.save();
+  }
+
+  /**
+   * Gets the packages record of `apm.json`.
+   * @returns {Promise<LedgerObject['packages']>} The packages record.
+   */
+  public async getPackages(): Promise<LedgerObject['packages']> {
+    return this.packagesRecord();
+  }
+
+  /**
+   * Replaces the packages record and updates the given fields, writing once.
+   * パッケージと dataVersion / convertMod を別々に書くと、間で落ちたときに
+   * 変換済みのパッケージと変換前の dataVersion / convertMod が残る。
+   * @param {LedgerObject['packages']} packages - The new packages record
+   * @param {Pick<LedgerObject, 'dataVersion' | 'convertMod'>} fields - The fields to update
+   */
+  public async replacePackages(
+    packages: LedgerObject['packages'],
+    fields: Partial<Pick<LedgerObject, 'dataVersion' | 'convertMod'>>,
+  ) {
+    this.object = { ...this.object, ...fields, packages };
+    await this.save();
   }
 
   /**
@@ -282,9 +220,8 @@ class Ledger {
    */
   public async removePackage(id: string) {
     const packages = this.packagesRecord();
-    const existed = Object.hasOwn(packages, id);
-    if (existed) delete packages[id];
-    await this.recordChange(existed);
+    if (Object.hasOwn(packages, id)) delete packages[id];
+    await this.save();
   }
 }
 

@@ -370,7 +370,7 @@ describe('packages service', () => {
         true,
       );
       const ledger = await Ledger.load(installationPath);
-      expect(await ledger.get('packages.author/plugin.version')).toBe('1.2');
+      expect((await ledger.getPackages())['author/plugin'].version).toBe('1.2');
     });
 
     it('isContinuous のパッケージはインストール日をバージョンとして記録する', async () => {
@@ -388,9 +388,7 @@ describe('packages service', () => {
       await installPackageArchive(inst, archivePath, packageState);
 
       const ledger = await Ledger.load(installationPath);
-      const version = (await ledger.get(
-        'packages.author/continuous.version',
-      )) as string;
+      const { version } = (await ledger.getPackages())['author/continuous'];
       expect(version).toMatch(/^\d{4}\/\d{2}\/\d{2}$/);
     });
 
@@ -413,7 +411,7 @@ describe('packages service', () => {
 
       expect(result).toBe(false);
       const ledger = await Ledger.load(installationPath);
-      expect(await ledger.has('packages.author/missing')).toBe(false);
+      expect(await ledger.hasPackage('author/missing')).toBe(false);
     });
   });
 
@@ -650,7 +648,7 @@ describe('packages service', () => {
         await pathExists(path.join(installationPath, 'plugins/target.auf')),
       ).toBe(false);
       const ledger2 = await Ledger.load(installationPath);
-      expect(await ledger2.has('packages.a/b')).toBe(false);
+      expect(await ledger2.hasPackage('a/b')).toBe(false);
     });
 
     it('isInstallOnly のファイルは削除しない', async () => {
@@ -689,7 +687,7 @@ describe('packages service', () => {
       expect(result).toBe('removeFailed');
       // 失敗時は apm.json に残る(削除処理まで到達しない)
       const ledger2 = await Ledger.load(installationPath);
-      expect(await ledger2.has('packages.a/evil')).toBe(true);
+      expect(await ledger2.hasPackage('a/evil')).toBe(true);
     });
 
     it('script_ パッケージはローカル packages.json からも取り除く', async () => {
@@ -754,7 +752,7 @@ describe('packages service', () => {
       expect(local.packages[0].id).toMatch(/^script_/);
       expect(local.packages[0].developer).toBe('dev');
       const ledger = await Ledger.load(installationPath);
-      expect(await ledger.has('packages.' + local.packages[0].id)).toBe(true);
+      expect(await ledger.hasPackage(local.packages[0].id)).toBe(true);
     });
 
     it('スクリプトファイルが無ければ noScript', async () => {

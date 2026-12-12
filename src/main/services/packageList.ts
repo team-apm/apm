@@ -16,7 +16,6 @@ import {
   getManuallyInstalledFiles,
   states,
 } from '../../shared/packageUtil';
-import { LedgerObject } from '../../types/ledger';
 import type {
   PackageDefinition,
   PackageState,
@@ -92,17 +91,9 @@ export async function convertPackageIds(
   modTime: number,
 ) {
   const ledger = await inst.ledger();
-  await ledger.transaction(async () => {
-    const packages = (await ledger.get('packages')) as {
-      [key: string]: { id: string };
-    };
-
-    const convDict = await getIdDict(ctx, true);
-    convertV1LedgerPackages(packages, convDict);
-
-    await ledger.set('packages', packages);
-    await ledger.set('convertMod', modTime);
-  });
+  const packages = { ...(await ledger.getPackages()) };
+  convertV1LedgerPackages(packages, await getIdDict(ctx, true));
+  await ledger.replacePackages(packages, { convertMod: modTime });
 }
 
 // 壊れた一覧のダイアログを出したファイル(パスと更新時刻)。一覧は表示の
@@ -219,9 +210,7 @@ export async function resolveInstallationStatus(
 ): Promise<{ manuallyInstalledFiles: string[]; packages: ResolvedPackage[] }> {
   const packages = await getPackages(ctx, inst);
   const ledger = await inst.ledger();
-  const ledgerPackages = (await ledger.get(
-    'packages',
-  )) as LedgerObject['packages'];
+  const ledgerPackages = await ledger.getPackages();
   const installedFiles = await getInstalledFiles(inst.path);
   const manuallyInstalledFiles = getManuallyInstalledFiles(
     installedFiles,
@@ -245,31 +234,24 @@ export async function resolveInstallationStatus(
 
 /**
  * Records the packages whose release integrity matches an installed file as
- * installed in the ledger, and returns whether the ledger was modified.
- * 旧 getPackagesWithStatus 内の fixIntegrity 分岐の切り出し(挙動同一)。
+ * installed in the ledger.
  * @param {Installation} inst - The target installation.
  * @param {ResolvedPackage[]} packages - Packages with their installation status.
- * @returns {Promise<boolean>} Whether the ledger was modified.
  */
 export async function adoptManuallyInstalledPackages(
   inst: Installation,
   packages: ResolvedPackage[],
-): Promise<boolean> {
-  const ledger = await inst.ledger();
-  let modified = false;
-  await ledger.transaction(async () => {
-    for (const p of packages.filter(
-      (p) => p.installationStatus === states.manuallyInstalled,
-    )) {
-      for (const release of p.info.releases ?? []) {
-        if (await checkIntegrity(inst.path, release.integrity.file)) {
-          await ledger.addPackage(p.id, release.version);
-          modified = true;
-        }
-      }
+): Promise<void> {
+  const adopted: { id: string; version: string }[] = [];
+  for (const p of packages.filter(
+    (p) => p.installationStatus === states.manuallyInstalled,
+  )) {
+    for (const release of p.info.releases ?? []) {
+      if (await checkIntegrity(inst.path, release.integrity.file))
+        adopted.push({ id: p.id, version: release.version });
     }
-  });
-  return modified;
+  }
+  await (await inst.ledger()).addPackages(adopted);
 }
 
 /**
@@ -305,8 +287,8 @@ export async function getPackagesWithStatus(
   let exeditVer = '';
   try {
     const ledger = await inst.ledger();
-    aviUtlVer = (await ledger.get('core.' + 'aviutl', '')) as string;
-    exeditVer = (await ledger.get('core.' + 'exedit', '')) as string;
+    aviUtlVer = (await ledger.getCore('aviutl')) ?? '';
+    exeditVer = (await ledger.getCore('exedit')) ?? '';
   } catch (e) {
     log.info(e);
   }
@@ -376,9 +358,6 @@ export function getPackagesDates(
 
 /**
  * Returns the subset of the given package ids recorded in the ledger.
- * 旧 displayNicommonsIdList の apmJson.has('packages.' + id) 判定に相当する
- * (ID をパスとして渡さないので '.' を含む ID でも正しく引ける)
- * (dot-prop のパス解釈に依存するため判定ごと main 側で行う)。
  * @param {Installation} inst - The target installation.
  * @param {string[]} ids - Package ids to check.
  * @returns {Promise<string[]>} The ids recorded in the ledger.
