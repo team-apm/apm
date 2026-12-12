@@ -29,6 +29,8 @@ class Ledger {
   private object!: LedgerObject;
   // 後から呼んだ save の内容がファイルに残るよう直列化する
   private saveQueue: Promise<void> = Promise.resolve();
+  // 崩れた記録を外したまま、元の apm.json をまだ退避できていないときの退避先
+  private pendingBackup: string | undefined;
 
   /**
    * Gets the path to `apm.json`.
@@ -91,23 +93,15 @@ class Ledger {
     }
     this.object = parsed.ledger;
     if (parsed.problems.length > 0) {
-      // 退避だけして書き戻しを次の書き込みまで待つと、書き込みの無いまま
-      // 起動するたびに退避が増える。移動にすると、書き戻す前に落ちたとき
-      // 残した記録まで apm.json から消える
-      const backupPath = backupPathOf(path);
-      try {
-        await copy(path, backupPath);
-      } catch (e) {
-        // 退避できないまま書き戻すと元の記録が残らないので、書き戻さない。
-        // 読み込みまで失敗させると、一覧の表示もできなくなる
-        log.error(e);
-        return this;
-      }
+      // 書き戻しを次の書き込みまで待つと、書き込みの無いまま起動するたびに
+      // 退避が増える。移動で退避すると、書き戻す前に落ちたとき残した記録まで
+      // apm.json から消える
+      this.pendingBackup = backupPathOf(path);
       log.error(
-        `${parsed.problems.join(' ')} Removed them from apm.json and copied the original to ${backupPath}.`,
+        `${parsed.problems.join(' ')} Removing them from apm.json after copying the original to ${this.pendingBackup}.`,
       );
       // 書き戻せなくても読み込みは失敗させない。失敗させると、書き込みの
-      // 無い一覧の表示までできなくなる。元は退避済みで、次の書き込みで再び試す
+      // 無い一覧の表示までできなくなる。次の書き込みで退避から再び試す
       await this.save().catch((e) => log.error(e));
     }
 
@@ -119,9 +113,15 @@ class Ledger {
    * @returns {Promise<void>} A promise that resolves when the object is saved.
    */
   private save(): Promise<void> {
-    const queued = this.saveQueue.then(() =>
-      writeJsonAtomic(this.path, this.object, { spaces: 2 }),
-    );
+    const queued = this.saveQueue.then(async () => {
+      // 崩れた記録を外した内容で上書きする前に、元を必ず残す。退避に
+      // 失敗したら書かない
+      if (this.pendingBackup) {
+        await copy(this.path, this.pendingBackup);
+        this.pendingBackup = undefined;
+      }
+      await writeJsonAtomic(this.path, this.object, { spaces: 2 });
+    });
     // 失敗は呼び出し元へは queued で伝播させ、後続の書き込みは止めない
     this.saveQueue = queued.catch(() => {});
     return queued;

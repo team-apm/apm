@@ -55,7 +55,12 @@ export function parseLedger(raw: unknown): {
   }
   if (isRecord(ledger.packages)) {
     const packages = (ledger.packages = { ...ledger.packages });
-    for (const id of Object.keys(packages))
+    for (const id of Object.keys(packages)) {
+      // 第三者の dataURL が数値の latestVersion を配ると、apm 自身が数値の
+      // version を書く。記録ごと外すと更新も削除もできなくなるので文字列に戻す
+      const entry = packages[id];
+      if (isRecord(entry) && typeof entry.version === 'number')
+        packages[id] = { ...entry, version: String(entry.version) };
       removeUnless(
         packages,
         id,
@@ -64,6 +69,7 @@ export function parseLedger(raw: unknown): {
           (entry.version === undefined || isString(entry.version)),
         `packages[${JSON.stringify(id)}]`,
       );
+    }
   }
 
   return { ledger: ledger as LedgerObject, problems };

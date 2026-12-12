@@ -55,14 +55,24 @@ describe('parseLedger', () => {
       { packages: { 'c/d': { id: 'c/d', version: '1' } } },
     ],
     [
-      '記録の version が数値',
-      { packages: { 'a/b': { id: 'a/b', version: 1 } } },
+      '記録の version がオブジェクト',
+      { packages: { 'a/b': { id: 'a/b', version: {} } } },
       { packages: {} },
     ],
   ])('%s なら、その部分だけを外して知らせる', (_, raw, expected) => {
     const { ledger, problems } = parseLedger(raw);
     expect(ledger).toEqual(expected);
     expect(problems).toHaveLength(1);
+  });
+
+  it('記録の version が数値なら、記録を残して文字列に戻す', () => {
+    const { ledger, problems } = parseLedger({
+      packages: { 'a/b': { id: 'a/b', version: 1.2 } },
+    });
+    expect(ledger).toEqual({
+      packages: { 'a/b': { id: 'a/b', version: '1.2' } },
+    });
+    expect(problems).toEqual([]);
   });
 
   it.each([null, [], 'x', 1])('%j はファイルごと拒否する', (raw) => {

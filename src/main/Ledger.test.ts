@@ -165,6 +165,30 @@ describe('Ledger', () => {
       );
     });
 
+    it('元を退避できないあいだは、外した記録を apm.json から消さない', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      try {
+        vi.setSystemTime(new Date('2026-01-02T03:04:05.678Z'));
+        const installationPath = await makeInstPath();
+        const jsonPath = Ledger.getPath(installationPath);
+        const original = {
+          dataVersion: '3',
+          core: {},
+          packages: { 'author/broken': null },
+        };
+        await writeJson(jsonPath, original);
+        // 退避先に同名のディレクトリを置き、複製を失敗させる
+        await fsPromises.mkdir(`${jsonPath}.broken-2026-01-02T03-04-05-678Z`);
+
+        const ledger = await Ledger.load(installationPath);
+        await expect(ledger.addPackage('author/new', '1.0')).rejects.toThrow();
+
+        expect(await readJson(jsonPath)).toEqual(original);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('packages が配列でも、そのあとの記録が書き込まれる', async () => {
       const installationPath = await makeInstPath();
       const jsonPath = Ledger.getPath(installationPath);
