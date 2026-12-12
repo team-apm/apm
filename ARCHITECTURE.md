@@ -14,7 +14,7 @@ Electron の 3 窓 + main プロセス。窓はすべて `sandbox: true`。
 
 - ビジネスロジックは main プロセス(`src/main/services/`)。renderer からは tRPC(trpc-electron)で呼ぶ
 - このほか `services/browser.ts` がダウンロード用のモーダルブラウザ窓を動的に生成する(forge の renderer エントリではない)
-- IPC は tRPC に集約済み。例外は preload のエラーハンドラ用ダイアログの 1 チャンネルのみ(`src/common/ipc.ts` + `src/lib/ipcWrapper.ts`。preload に tRPC クライアントを置けない理由は `src/common/ipc.ts` のコメントを参照)
+- IPC は tRPC に集約済み。例外は preload のエラーハンドラ用ダイアログの 1 チャンネルのみ(`src/shared/ipcChannels.ts` + `src/renderer/ipcWrapper.ts`。preload に tRPC クライアントを置けない理由は `src/shared/ipcChannels.ts` のコメントを参照)
 
 ## ディレクトリと責務
 
@@ -58,13 +58,13 @@ graph LR
   L["{installationPath}/packages.json<br>{installationPath}/editorPackages.json"] --> M
   T --> M["パッケージ一覧<br>modList.ts + packageList.ts"]
   M --> I["インストール / 更新判定<br>installPackageFlow(packageInstall.ts)"]
-  I -->|"unzip + copy<br>(shared/install.ts)"| P["{installationPath}/plugins, script 等"]
+  I -->|"unzip + copy<br>(main/install.ts)"| P["{installationPath}/plugins, script 等"]
   I -->|導入記録| A["{installationPath}/apm.json<br>(Ledger)"]
 ```
 
-- dataURL は自由入力(allowlist しない)。防御は `src/shared/resolvePath.ts` の同一オリジン + 親ディレクトリ脱出禁止(確定方針)
+- dataURL は自由入力(allowlist しない)。防御は `src/main/resolvePath.ts` の同一オリジン + 親ディレクトリ脱出禁止(確定方針)
 - `{installationPath}` = ユーザーが選ぶ AviUtl インストールフォルダ。apm の状態はすべてここと electron-store(`Config.ts`)にある
-- ファイルの整合性は apm-data 側の ssri ハッシュを `src/shared/integrity.ts` で検証
+- ファイルの整合性は apm-data 側の ssri ハッシュを `src/main/integrity.ts` で検証
 
 ## 移行(ユーザーデータのバージョン)
 

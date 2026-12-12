@@ -1,5 +1,6 @@
 import type { Packages } from 'apm-schema';
 import path from 'node:path';
+import { verifyFilesByCount } from '../main/install';
 import { LedgerObject } from '../types/ledger';
 import type {
   PackageDefinition,
@@ -7,7 +8,6 @@ import type {
   ResolvedPackage,
 } from '../types/packageState';
 import { compareVersionOp } from './compareVersion';
-import { verifyFilesByCount } from './install';
 import {
   DEPENDENCY_ID,
   type InstallationStatus,

@@ -4,14 +4,12 @@ AviUtl Package Manager (apm) — AviUtl のプラグイン・スクリプトを�
 
 ## 構成
 
-| パス                 | 役割                                                                                                                                                 |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/main/`          | メインプロセス。`index.ts` = エントリ、`api/` = tRPC ルーター、`services/` = ビジネスロジック                                                        |
-| `src/renderer/`      | 窓ごと(`main` / `about` / `splash`)。forge.config.ts の `renderer[]` と 1:1 対応。各ディレクトリの `index.html` がビルドの入口                       |
-| `src/renderer/main/` | main 窓。単一 React ルート(`App.tsx`)+ タブごとのディレクトリ(`aviutl` / `packages` / `nicommons` / `settings` / `others`)+ 起動フロー(`startup.ts`) |
-| `src/lib/`           | renderer から使う electron 依存モジュール(`ipcWrapper.ts` = preload 専用)                                                                            |
-| `src/shared/`        | electron 非依存の純粋モジュール。ユニットテストの主対象                                                                                              |
-| `src/common/ipc.ts`  | preload 専用 IPC のチャンネル名定義(他はすべて tRPC。理由はファイル内コメント)                                                                       |
+| パス                 | 役割                                                                                                                                                                                    |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/main/`          | メインプロセス。`index.ts` = エントリ、`api/` = tRPC ルーター、`services/` = ビジネスロジック。直下には fs / node に依存する部品(`install.ts` / `unzip.ts` / `resolvePath.ts` 等)も置く |
+| `src/renderer/`      | 窓ごと(`main` / `about` / `splash`)。forge.config.ts の `renderer[]` と 1:1 対応。各ディレクトリの `index.html` がビルドの入口。直下の `ipcWrapper.ts` は preload 専用                  |
+| `src/renderer/main/` | main 窓。単一 React ルート(`App.tsx`)+ タブごとのディレクトリ(`aviutl` / `packages` / `nicommons` / `settings` / `others`)+ 起動フロー(`startup.ts`)                                    |
+| `src/shared/`        | electron 非依存の純粋モジュール。ユニットテストの主対象。`ipcChannels.ts` は preload 専用 IPC のチャンネル名定義(他はすべて tRPC。理由はファイル内コメント)                             |
 
 プロセス構成・main プロセスの内訳・データフローの詳細は ARCHITECTURE.md を参照。
 
@@ -37,11 +35,11 @@ PR 前に上記 3 つ(lint / lint:ts / test)がすべて緑であること。
 - **挙動変更と構造変更を同じ PR に混ぜない**。構造だけを変える PR では現行動作を保存し、途中で見つけたバグは issue 化して別 PR で直す
 - v3.x を小出しリリース(v4 番号は使わない)。リリースは release-it(手順は RELEASING.md、ブランチ運用は BRANCHING.md)
 - Windows メイン。明らかなクラッシュは直す。ビルドは 3 OS 継続 — mac/Linux 版に確たる実需要があるからではなく、開発環境が macOS であること(開発者自身の動作確認に必要)と、ファイル操作中心のアプリでクロスプラットフォーム維持コストが低いことが理由。維持コストが上がったら縮小を検討してよい
-- dataURL は自由入力を維持(allowlist しない)。防御は `src/shared/resolvePath.ts` の同一オリジン + 親ディレクトリ脱出禁止 + 未承認オリジン追加時の一度だけの確認ダイアログ(#2377)+ README/SECURITY での注意喚起
+- dataURL は自由入力を維持(allowlist しない)。防御は `src/main/resolvePath.ts` の同一オリジン + 親ディレクトリ脱出禁止 + 未承認オリジン追加時の一度だけの確認ダイアログ(#2377)+ README/SECURITY での注意喚起
 - i18n は後回し(まず日本語のまま。英語 UI は #1879)
 - メジャー依存更新は 1 PR = 1 major(dependabot は major を ignore — 下の「既知の固定」)
 - テスト: ユニットは Vitest。electron に依存しない純粋関数を優先してテストする
-- `src/shared/` = electron 完全非依存の純粋モジュール(main / renderer 両方から import 可)。electron に依存するものは `src/lib/`(renderer 系)や `src/main/` に置く
+- `src/shared/` = electron 完全非依存の純粋モジュール(main / renderer 両方から import 可)。electron や fs に依存するものは `src/main/` に置く(preload から使うものは `src/renderer/` 直下)
 
 ### 却下した選択肢(再提案しない)
 

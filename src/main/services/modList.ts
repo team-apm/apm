@@ -3,9 +3,9 @@ import type { BrowserWindow } from 'electron';
 import log from 'electron-log/main';
 import { readJson } from 'fs-extra';
 import * as os from 'node:os';
-import { joinUrlOrPath } from '../../shared/joinUrlOrPath';
-import { resolvePath } from '../../shared/resolvePath';
 import type Config from '../Config';
+import { joinUrlOrPath } from '../joinUrlOrPath';
+import { resolvePath } from '../resolvePath';
 import { downloadFile } from './download';
 import { existsTempFile } from './tempFile';
 

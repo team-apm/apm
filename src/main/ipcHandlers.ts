@@ -1,10 +1,10 @@
 import { dialog, ipcMain } from 'electron';
-import { IPC_CHANNELS } from '../common/ipc';
+import { IPC_CHANNELS } from '../shared/ipcChannels';
 
 /**
  * Registers the legacy IPC handlers used by the preload scripts.
  * メインワールドの renderer は tRPC(api/app.ts の openDialog)を使う。
- * ここに残るのは preload のエラーハンドラ専用チャンネルのみ(src/common/ipc.ts)
+ * ここに残るのは preload のエラーハンドラ専用チャンネルのみ(src/shared/ipcChannels.ts)
  */
 export function registerIpcHandlers() {
   ipcMain.handle(

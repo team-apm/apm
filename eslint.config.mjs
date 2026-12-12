@@ -66,7 +66,7 @@ export default config(
     // renderer のビルドには Node ポリフィルが無く、fs が混入すると
     // ビルドが落ちる。直接 import はここで検出する(shared モジュール経由の
     // 推移的依存までは検出できない — その場合はビルド失敗が検出線)
-    files: ['src/renderer/**/*.ts', 'src/renderer/**/*.tsx', 'src/lib/**/*.ts'],
+    files: ['src/renderer/**/*.ts', 'src/renderer/**/*.tsx'],
     rules: {
       '@typescript-eslint/no-restricted-imports': [
         'error',

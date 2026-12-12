@@ -3,7 +3,7 @@
 import 'electron-log/preload';
 import log from 'electron-log/renderer';
 import { exposeElectronTRPC } from 'trpc-electron/main';
-import { openDialog } from '../../lib/ipcWrapper';
+import { openDialog } from '../ipcWrapper';
 
 // 初期化フロー(migration → initSettings → ensureInstallationPath →
 // changeInstallationPath)はメインワールドの React 側

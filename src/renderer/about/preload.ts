@@ -3,7 +3,7 @@
 import 'electron-log/preload';
 import log from 'electron-log/renderer';
 import { exposeElectronTRPC } from 'trpc-electron/main';
-import { openDialog } from '../../lib/ipcWrapper';
+import { openDialog } from '../ipcWrapper';
 
 log.errorHandler.startCatching({
   onError: async () => {
