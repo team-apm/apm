@@ -175,6 +175,13 @@
   resolved "https://registry.yarnpkg.com/@bcoe/v8-coverage/-/v8-coverage-1.0.2.tgz#bbe12dca5b4ef983a0d0af4b07b9bc90ea0ababa"
   integrity sha512-6zABk/ECA/QYSCQ1NGiVwwbQerUCZ+TQbp64Q3AgmfNvurHH0j8TtXa1qbShXA6qqkpAj4V5W8pP6mLe1mcMqA==
 
+"@commitizen/config@1.0.1":
+  version "1.0.1"
+  resolved "https://registry.yarnpkg.com/@commitizen/config/-/config-1.0.1.tgz#6e4df65fe8906e77f41e2a361a4695657f176f04"
+  integrity sha512-nkXmq73uBNg/PJ7PNVNUZmNIhOWgPYPxxt2QZug57hjGwLU92t169eW87cG5hPtYnJVOhBW4O/aKy05PkCFYHQ==
+  dependencies:
+    strip-json-comments "^5.1.0"
+
 "@commitlint/cli@^21.3.0":
   version "21.3.0"
   resolved "https://registry.yarnpkg.com/@commitlint/cli/-/cli-21.3.0.tgz#4808f4856960c0a3e6d457aafdf3e55404728c45"
@@ -3211,19 +3218,17 @@ commitizen@^4.0.3:
     strip-bom "4.0.0"
     strip-json-comments "3.1.1"
 
-commitizen@^5.0.0:
-  version "5.0.0"
-  resolved "https://registry.yarnpkg.com/commitizen/-/commitizen-5.0.0.tgz#1758fb10db2d62e289fa3cd96dbb03f92730e652"
-  integrity sha512-2V/4tlcGJGI1gD/FJnKzKOd83KJGg4N4CYTD2l9DlgX6t8Ki6psd2V/5yz0wS944/IXiTF7oNvglNNd4fg/0Ig==
+commitizen@^6.0.0:
+  version "6.0.0"
+  resolved "https://registry.yarnpkg.com/commitizen/-/commitizen-6.0.0.tgz#e48a8a149daee144df9fa6845dda5604f83b2cdb"
+  integrity sha512-C0bxR+WmbXfWXVLrSsRPrGiG9u/VB4srQQIl50LSitBtO2pWyLbfDv6Gi030/DXCnQ/ZGZ4GtGCdSmblUhkRMQ==
   dependencies:
+    "@commitizen/config" "1.0.1"
     cachedir "2.4.0"
-    cz-conventional-changelog "3.3.0"
     dedent "1.7.2"
     detect-indent "7.0.2"
-    glob "15.0.0"
     inquirer "8.2.7"
     minimist "1.2.8"
-    strip-json-comments "5.1.0"
 
 compare-version@^0.1.2:
   version "0.1.2"
@@ -4817,14 +4822,6 @@ glob-parent@^6.0.2:
   dependencies:
     is-glob "^4.0.3"
 
-glob@15.0.0:
-  version "15.0.0"
-  resolved "https://registry.yarnpkg.com/glob/-/glob-15.0.0.tgz#24c9eee52c056525883ffe2a857b51ba8508922c"
-  integrity sha512-tiRK5MxAsWTadBLU7T3r2hanLM785BdqH9cfQ9wSTQNU+yULR5gTNiHjB1jpp88qIbX1U+rdrCUXhNv9A2G91g==
-  dependencies:
-    minimatch "^11.0.5"
-    path-scurry "^4.1.0"
-
 glob@7.2.3, glob@^7.1.3, glob@^7.1.4, glob@^7.1.6:
   version "7.2.3"
   resolved "https://registry.yarnpkg.com/glob/-/glob-7.2.3.tgz#b8df0fb802bbfa8e89bd1d938b4e16578ed44f2b"
@@ -6110,7 +6107,7 @@ mimic-response@^3.1.0:
   resolved "https://registry.yarnpkg.com/mimic-response/-/mimic-response-3.1.0.tgz#2d1d59af9c1b129815accc2c46a022a5ce1fa3c9"
   integrity sha512-z0yWI+4FDrrweS8Zmt4Ej5HdJmky15+L2e6Wgn3+iK5fWzb6T3fhNFq2+MeTRb064c6Wr4N/wv0DzQTjNzHNGQ==
 
-minimatch@^11.0.1, minimatch@^11.0.5, minimatch@^11.0.8:
+minimatch@^11.0.1, minimatch@^11.0.8:
   version "11.0.10"
   resolved "https://registry.yarnpkg.com/minimatch/-/minimatch-11.0.10.tgz#082ab490cc2f93849ecd04eed8175060fdd7c5c8"
   integrity sha512-L3/cjhQ5E6lft0VCp/2mO3Ic74RnutKy3rz7iGwp/6w1hKcO262g2rbfacFyw6eBig5OdI0nu5PpuA0/WQs9Tw==
@@ -6807,11 +6804,6 @@ path-parse@^1.0.7:
   version "1.0.7"
   resolved "https://registry.yarnpkg.com/path-parse/-/path-parse-1.0.7.tgz#fbc114b60ca42b30d9daf5858e4bd68bbedb6735"
   integrity sha512-LDJzPVEEEPR+y48z93A0Ed0yXb8pAByGWo/k5YYdYgpY2/2EsOsksJrq7lOHxryrVOn1ejG6oAp8ahvOIQD8sw==
-
-path-scurry@^4.1.0:
-  version "4.1.0"
-  resolved "https://registry.yarnpkg.com/path-scurry/-/path-scurry-4.1.0.tgz#47642fbbd383557982af4b3b533e34fbe7748ab2"
-  integrity sha512-V/lmmLwmIUkQzwMR7vAvmTfFH6Pq3QLJryRRO7QSEH5ZpjxpWXA5hGVH1fVnUaT8q8qb1J08NGaaTu501JLRnA==
 
 path-type@^2.0.0:
   version "2.0.0"
@@ -7925,7 +7917,7 @@ strip-json-comments@3.1.1, strip-json-comments@^3.1.1:
   resolved "https://registry.yarnpkg.com/strip-json-comments/-/strip-json-comments-3.1.1.tgz#31f1281b3832630434831c310c01cccda8cbe006"
   integrity sha512-6fPc+R4ihwqP6N/aIv2f1gMH8lOVtWQHoqC4yK6oSDVVocumAsfCqjkXnqiYMhmMwS/mEHLp7Vehlt3ql6lEig==
 
-strip-json-comments@5.1.0:
+strip-json-comments@^5.1.0:
   version "5.1.0"
   resolved "https://registry.yarnpkg.com/strip-json-comments/-/strip-json-comments-5.1.0.tgz#f66b505ae80936a4654377a05a7e5d44139f7fc0"
   integrity sha512-ErcwpJBYr8EfX/Br7JauOIGXoRE92w0hVtuS9j92UFgbATxA+WRSIZksSUDzEeItfWB/0QCEprTZT55RSINUHQ==
