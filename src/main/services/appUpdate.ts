@@ -1,6 +1,5 @@
 import { app, dialog, net, shell } from 'electron';
 import log from 'electron-log/main';
-import { readJsonSync } from 'fs-extra';
 import path from 'node:path';
 import { updateElectronApp } from 'update-electron-app';
 import type Config from '../Config';
@@ -37,19 +36,12 @@ export function ensureAutoUpdateDefault(config: Config) {
 export async function checkUpdate(silent = true) {
   const server = 'https://update.electronjs.org';
 
-  const pkg = readJsonSync(path.join(app.getAppPath(), 'package.json'));
-  const repoString = (pkg.repository && pkg.repository.url) || pkg.repository;
-  const repoURL = new URL(repoString);
-  const dirs = repoURL.pathname.split('/');
-  dirs.shift();
-  // const repo = `${dirs[0]}/${dirs[1].split('.')[0]}`;
   const repo = 'team-apm/apm';
 
   const feed = `${server}/${repo}/${process.platform}-${
     process.arch
   }/${app.getVersion()}`;
 
-  if (repoURL.hostname !== 'github.com') return;
   await app.whenReady();
 
   const icon = path.join(__dirname, '../icon/apm1024.png');

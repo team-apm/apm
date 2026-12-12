@@ -1,10 +1,12 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { Scripts } from 'apm-schema';
 import log from 'electron-log/renderer';
-import React, { type JSX, useEffect } from 'react';
+import { type JSX, useEffect } from 'react';
 import { Button, Spinner } from 'react-bootstrap';
 import { states } from '../../../shared/packageDisplay';
 import type { PackageState } from '../../../types/packageState';
-import { TRPCReact } from '../../trpc';
+import { useTRPC } from '../../trpc';
+import { installFailureMessage } from '../installResultMessages';
 import { type ActionPhase, usePhase } from '../usePhase';
 import { runPackagesListCheck } from './packagesListCheck';
 
@@ -92,15 +94,26 @@ function PackageActions({
   const folder = usePhase();
   const share = usePhase();
 
-  const utils = TRPCReact.useUtils();
-  const installPackageMutation =
-    TRPCReact.packages.installPackage.useMutation();
-  const installScriptMutation = TRPCReact.packages.installScript.useMutation();
-  const uninstallPackageMutation =
-    TRPCReact.packages.uninstallPackage.useMutation();
-  const openFolderMutation = TRPCReact.packages.openPackageFolder.useMutation();
-  const writeClipboardMutation = TRPCReact.writeClipboardText.useMutation();
-  const refreshListMutation = TRPCReact.packages.refreshList.useMutation();
+  const trpc = useTRPC();
+  const queryClient = useQueryClient();
+  const installPackageMutation = useMutation(
+    trpc.packages.installPackage.mutationOptions(),
+  );
+  const installScriptMutation = useMutation(
+    trpc.packages.installScript.mutationOptions(),
+  );
+  const uninstallPackageMutation = useMutation(
+    trpc.packages.uninstallPackage.mutationOptions(),
+  );
+  const openFolderMutation = useMutation(
+    trpc.packages.openPackageFolder.mutationOptions(),
+  );
+  const writeClipboardMutation = useMutation(
+    trpc.writeClipboardText.mutationOptions(),
+  );
+  const refreshListMutation = useMutation(
+    trpc.packages.refreshList.mutationOptions(),
+  );
 
   // 一覧(PackagesTab / BatchInstallList)と日付表示(ManualUpdateTable)の
   // 再取得。旧 setPackagesList 相当
@@ -139,16 +152,6 @@ function PackageActions({
 
     if (!result) {
       install.finish('エラーが発生しました。', 'danger');
-    } else if (result.route === 'flow') {
-      if (result.status === 'canceled') {
-        install.finish('インストールがキャンセルされました。', 'info');
-      } else if (result.status === 'downloadFailed') {
-        install.finish('ダウンロード中にエラーが発生しました。', 'danger');
-      } else if (result.status === 'notSupported') {
-        install.finish('未対応のスクリプトです。', 'danger');
-      } else {
-        install.finish('指定されたパッケージは存在しません。', 'danger');
-      }
     } else if (result.route === 'redirect') {
       if (result.status === 'success') {
         refreshLists();
@@ -156,18 +159,12 @@ function PackageActions({
       } else {
         install.finish('エラーが発生しました。', 'danger');
       }
-    } else if (result.status === 'noScript') {
-      install.finish('スクリプトが含まれていません。', 'danger');
-    } else if (result.status === 'containsPlugin') {
-      install.finish(
-        'プラグインが含まれているためインストールできません。',
-        'danger',
-      );
     } else if (result.status === 'success') {
       await checkPackagesList();
       install.finish('インストール完了', 'success');
     } else {
-      install.finish('エラーが発生しました。', 'danger');
+      const { message, color } = installFailureMessage(result.status);
+      install.finish(message, color);
     }
   };
 
@@ -220,19 +217,12 @@ function PackageActions({
       result = 'installFailed';
     }
 
-    if (result === 'canceled') {
-      install.finish('インストールがキャンセルされました。', 'info');
-    } else if (result === 'downloadFailed') {
-      install.finish('ダウンロード中にエラーが発生しました。', 'danger');
-    } else if (result === 'corrupt') {
-      install.finish('ファイルが一致しないため中止しました。', 'danger');
-    } else if (result === 'redownloadFailed') {
-      install.finish('ファイルのダウンロードに失敗しました。', 'danger');
-    } else if (result === 'success') {
+    if (result === 'success') {
       refreshLists();
       install.finish('インストール完了', 'success');
     } else {
-      install.finish('エラーが発生しました。', 'danger');
+      const { message, color } = installFailureMessage(result);
+      install.finish(message, color);
     }
   };
 
@@ -267,6 +257,13 @@ function PackageActions({
     }
 
     const uninstalledPackage = { ...selectedEntry.p };
+
+    // 無効化せず理由を出すのは、選択なし・インストール先未設定と同じ形に揃えるため。
+    // 手動インストール済みは記録に無いだけでファイルは在るので、弾かない
+    if (uninstalledPackage.installationStatus === states.notInstalled) {
+      uninstall.finish('インストールされていません。', 'danger');
+      return;
+    }
 
     let result: Awaited<
       ReturnType<typeof uninstallPackageMutation.mutateAsync>
@@ -332,7 +329,9 @@ function PackageActions({
     // getShareString は main 側で一覧の取得・状態判定まで辿るので、
     // list.json 未取得や apm.json の読み込み失敗で普通に throw する
     try {
-      const text = await utils.packages.getShareString.fetch(installationPath);
+      const text = await queryClient.fetchQuery(
+        trpc.packages.getShareString.queryOptions(installationPath),
+      );
       await writeClipboardMutation.mutateAsync({ text });
     } catch (e) {
       log.error('Failed to get the share string.', e);
@@ -345,7 +344,8 @@ function PackageActions({
   // 旧 setSelectedEntry の install-package ラベル切り替えと同一
   const installLabel =
     selectedEntry?.kind === 'package' &&
-    selectedEntry.p.installationStatus?.startsWith(states.installed)
+    (selectedEntry.p.installationStatus === states.installed ||
+      selectedEntry.p.installationStatus === states.installedButBroken)
       ? '　　更新　　'
       : 'インストール';
 

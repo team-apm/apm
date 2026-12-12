@@ -1,0 +1,59 @@
+# PR をメンテナの判断が要るかどうかで分け、ラベルと理由(ジョブサマリー)を付ける。
+# 基準は .github/merge-policy.json。マージはしない(auto-merge の有効化は別の判断)
+name: merge-gate
+
+# pull_request ではなく pull_request_target: pull_request だと PR 側の workflow が動き、
+# PR が自分の判定を書き換えられる。PR のコードは実行せず、git diff で読むだけにする
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: merge-gate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  classify:
+    name: merge-gate
+    runs-on: ubuntu-latest
+    steps:
+      # PR の base からは読まない。積み上げた PR の base は未マージの下の PR のブランチで、
+      # そこで基準やスクリプトを書き換えると上の PR の判定を緩められる
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+          persist-credentials: false
+      - run: git fetch --no-tags origin "$BASE_SHA" "+refs/pull/${PR}/head:refs/remotes/pr/head"
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR: ${{ github.event.pull_request.number }}
+      - run: node --test scripts/merge-gate.test.mjs
+      - id: gate
+        run: node scripts/merge-gate.mjs
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+      # 判定が失敗しても前回の auto-ok を残さない(VERDICT が空なら needs-maintainer になる)
+      - name: ラベルを付ける
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          VERDICT: ${{ steps.gate.outputs.verdict }}
+        run: |
+          gh label create 'merge: auto-ok' --color 0e8a16 --description 'merge-gate: メンテナの判断なしでマージしてよい' --force
+          gh label create 'merge: needs-maintainer' --color d93f0b --description 'merge-gate: メンテナの判断が要る' --force
+          if [ "$VERDICT" = auto-ok ]; then
+            gh pr edit "$PR" --add-label 'merge: auto-ok' --remove-label 'merge: needs-maintainer'
+          else
+            gh pr edit "$PR" --add-label 'merge: needs-maintainer' --remove-label 'merge: auto-ok'
+          fi

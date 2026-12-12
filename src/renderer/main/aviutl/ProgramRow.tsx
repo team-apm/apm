@@ -1,6 +1,7 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Core } from 'apm-schema';
 import log from 'electron-log/renderer';
-import React, {
+import {
   type JSX,
   useEffect,
   useRef,
@@ -9,11 +10,12 @@ import React, {
 } from 'react';
 import { Dropdown, Spinner } from 'react-bootstrap';
 import { releaseLabel } from '../../../shared/coreVersionText';
-import { TRPCReact } from '../../trpc';
+import { useTRPC } from '../../trpc';
 import {
   getInstallationPath,
   subscribeInstallationPath,
 } from '../installationPath';
+import { installFailureMessage } from '../installResultMessages';
 
 type ButtonPhase = 'idle' | 'loading' | 'success' | 'danger';
 
@@ -57,11 +59,17 @@ function ProgramRow({
   // 「インストール完了」が読み上げから消えてしまう
   const idleName = phase === 'idle' ? `${label}をインストール` : undefined;
 
-  const utils = TRPCReact.useUtils();
-  const coreInfoQuery = TRPCReact.core.getCoreInfo.useQuery();
-  const installedTextsQuery =
-    TRPCReact.core.getInstalledVersionTexts.useQuery(installationPath);
-  const installProgram = TRPCReact.core.installProgram.useMutation();
+  const trpc = useTRPC();
+  const queryClient = useQueryClient();
+  const coreInfoQuery = useQuery(trpc.core.getCoreInfo.queryOptions());
+  const installedTextsQuery = useQuery(
+    trpc.core.getInstalledVersionTexts.queryOptions(installationPath, {
+      enabled: installationPath !== '',
+    }),
+  );
+  const installProgram = useMutation(
+    trpc.core.installProgram.mutationOptions(),
+  );
 
   // 通知元(startup / SelectInstallationPathButton / BatchInstallButton /
   // ManualUpdateTable)とは親子関係に無く、タブもまたぐため props でも
@@ -70,12 +78,14 @@ function ProgramRow({
   // インストール先そのものはストアの購読で別に追う
   useEffect(() => {
     const listener = () => {
-      void utils.core.getCoreInfo.invalidate();
-      void utils.core.getInstalledVersionTexts.invalidate();
+      void queryClient.invalidateQueries(trpc.core.getCoreInfo.pathFilter());
+      void queryClient.invalidateQueries(
+        trpc.core.getInstalledVersionTexts.pathFilter(),
+      );
     };
     window.addEventListener('apm-core-changed', listener);
     return () => window.removeEventListener('apm-core-changed', listener);
-  }, [utils]);
+  }, [queryClient, trpc]);
 
   // tRPC の Serialize 型はプロパティを optional 化するため元の型に戻す
   const coreInfo = (coreInfoQuery.data ?? null) as Core | null;
@@ -114,29 +124,14 @@ function ProgramRow({
       return;
     }
 
-    if (result === 'noVersionData') {
-      showError('バージョンデータが存在しません。');
-      return;
-    }
-    if (result === 'downloadFailed') {
-      showError('ダウンロード中にエラーが発生しました。');
-      return;
-    }
-    if (result === 'corrupt') {
-      showError('ファイルが一致しないため中止しました。');
-      return;
-    }
-    if (result === 'redownloadFailed') {
-      showError('ファイルのダウンロードに失敗しました。');
-      return;
-    }
     if (result !== 'success') {
-      // installFailed: エラー内容は main プロセス側でログ済み
-      showError('エラーが発生しました。');
+      showError(installFailureMessage(result).message);
       return;
     }
 
-    await utils.core.getInstalledVersionTexts.invalidate();
+    await queryClient.invalidateQueries(
+      trpc.core.getInstalledVersionTexts.pathFilter(),
+    );
     // パッケージ一覧・日付表示・ニコニ・コモンズ ID 一覧を再描画する
     // (旧 setPackagesList 相当)
     window.dispatchEvent(new Event('apm-packages-changed'));

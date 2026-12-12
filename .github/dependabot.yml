@@ -1,14 +1,10 @@
-# To get started with Dependabot version updates, you'll need to specify which
-# package ecosystems to update and where the package manifests are located.
-# Please see the documentation for all configuration options:
-# https://help.github.com/github/administering-a-repository/configuration-options-for-dependency-updates
-
+# https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference
 version: 2
 updates:
-  - package-ecosystem: 'npm' # See documentation for possible values
-    directory: '/' # Location of package manifests
+  - package-ecosystem: 'npm'
+    directory: '/'
     schedule:
-      # 1人運用で追い切れる頻度に抑える(daily だと PR が滞留する)
+      # daily だと 1 人ではレビューが追いつかない
       interval: 'weekly'
     open-pull-requests-limit: 5
     ignore:
@@ -20,8 +16,7 @@ updates:
         update-types: ['version-update:semver-major']
       - dependency-name: '@trpc/*'
         update-types: ['version-update:semver-major']
-      # react-query の major は tRPC の peer 依存と絡むため tRPC 更新と合わせて計画的に上げる
-      # (tRPC 11 + react-query v5 へは移行済み。次の major も同様の扱い)
+      # major だけ上げると tRPC の peer 依存を満たさなくなるので、tRPC と同時に上げる
       - dependency-name: '@tanstack/react-query'
         update-types: ['version-update:semver-major']
       - dependency-name: 'eslint'
@@ -33,6 +28,13 @@ updates:
       - dependency-name: 'matcher'
         update-types: ['version-update:semver-major']
     groups:
+      # 依存は条件に合う最初のグループに入る。下のグループに major だけを残すため先頭に置く
+      minor-and-patch:
+        update-types: ['minor', 'patch']
+      # groups を書いたエコシステムのセキュリティ更新は、リポジトリ設定の grouped security updates ではまとまらない
+      security:
+        applies-to: security-updates
+        update-types: ['minor', 'patch']
       commitizen:
         patterns:
           - 'commitizen'
@@ -58,6 +60,11 @@ updates:
           - '@types/react-dom'
           - 'react'
           - 'react-dom'
+      # @vitest/coverage-v8 は vitest とまったく同じバージョンを peer 依存として要求するので、別々の PR だと lock が壊れる
+      vitest:
+        patterns:
+          - 'vitest'
+          - '@vitest/*'
 
   - package-ecosystem: 'bundler'
     directory: '/docs'

@@ -1,10 +1,18 @@
 import type { Packages } from 'apm-schema';
 import path from 'node:path';
 import { LedgerObject } from '../types/ledger';
-import { PackageState } from '../types/packageState';
+import type {
+  PackageDefinition,
+  PackageState,
+  ResolvedPackage,
+} from '../types/packageState';
 import { compareVersionOp } from './compareVersion';
 import { verifyFilesByCount } from './install';
-import { parsePackageType, states } from './packageDisplay';
+import {
+  type InstallationStatus,
+  parsePackageType,
+  states,
+} from './packageDisplay';
 
 // 旧 src/renderer/main/packageUtil.ts から electron 非依存の計算部分を移設
 
@@ -56,7 +64,7 @@ export function detectPackageTypes(
 export function getManuallyInstalledFiles(
   files: string[],
   installedPackages: LedgerObject['packages'],
-  packages: PackageState[],
+  packages: PackageDefinition[],
 ) {
   let retFiles = [...files];
   for (const packageState of packages) {
@@ -92,14 +100,14 @@ export function getManuallyInstalledFiles(
  * @returns {object} Installed version or installation status of the package
  */
 export function getInstalledVersionOfPackage(
-  packageState: PackageState,
+  packageState: PackageDefinition,
   installedFiles: string[],
   manuallyInstalledFiles: string[],
   installedPackages: LedgerObject['packages'],
   installationPath: string,
-) {
-  let installationStatus;
-  let version;
+): [InstallationStatus, string | undefined] {
+  let installationStatus: InstallationStatus;
+  let version: string | undefined;
   let isInstalledPackage = false;
   let isManuallyInstalledPackage = false;
   for (const file of packageState.info.files) {
@@ -147,18 +155,21 @@ export function getInstalledVersionOfPackage(
  * @returns {object[]} - packages
  */
 export function computePackagesStatus(
-  _packages: PackageState[],
+  _packages: ResolvedPackage[],
   aviUtlVer: string,
   exeditVer: string,
-) {
-  const packages = [..._packages].map((p) => {
+): PackageState[] {
+  const packages: PackageState[] = [..._packages].map((p) => {
     return { ...p };
   });
+  // 同じ id が複数あれば最初のものを使う(配列の find と同じ)
+  const byId = new Map<string, PackageState>();
+  for (const p of packages) if (!byId.has(p.id)) byId.set(p.id, p);
   const aviUtlR = /aviutl\d/;
   const exeditR = /exedit\d/;
 
   const computeInstallable = (id: string): boolean => {
-    const thisPackage = packages.filter((p) => p.id === id).find(() => true);
+    const thisPackage = byId.get(id);
     if (thisPackage) {
       const isDepsInstallable = (): boolean =>
         (thisPackage.info.dependencies ?? []) // [].every((x) => x) :true
@@ -212,7 +223,7 @@ export function computePackagesStatus(
       rawId.match(
         /^((?:[A-Za-z0-9]+\/[A-Za-z0-9]+)|(?:aviutl[A-Za-z0-9.]+)|(?:exedit[A-Za-z0-9.]+))(?:(<|<=|=|>=|>)([^<=>&|\n]+))?$/u,
       ) ?? [];
-    const thisPackage = packages.filter((p) => p.id === id).find(() => true);
+    const thisPackage = byId.get(id);
     if (thisPackage) {
       const statusInstalled =
         thisPackage.installationStatus !== states.installedButBroken &&
@@ -232,7 +243,7 @@ export function computePackagesStatus(
     }
   };
   const missingDeps = (id: string): string[] => {
-    const thisPackage = packages.filter((p) => p.id === id).find(() => true);
+    const thisPackage = byId.get(id);
     if (thisPackage && isInstalled(id)) {
       return (thisPackage.info.dependencies ?? [])
         .filter(
@@ -256,7 +267,7 @@ export function computePackagesStatus(
   packages.forEach((p) => {
     p.doNotInstall = !isInstallable(p.id);
     p.detached = missingDeps(p.id).flatMap((depsID) => {
-      const dep = packages.find((pp) => pp.id === depsID);
+      const dep = byId.get(depsID);
       return dep ? [dep] : [];
     });
   });

@@ -1,3 +1,4 @@
+import { createStore } from '../createStore';
 import type { ActionPhase } from '../usePhase';
 
 // 旧 package.ts の checkPackagesList(パッケージ一覧の再取得ボタンフロー)の
@@ -8,32 +9,10 @@ import type { ActionPhase } from '../usePhase';
 // Context ではなくモジュールシングルトン + useSyncExternalStore で共有する
 // (installationPath / startup の firstLaunch も同じパターン)。
 
-let phase: ActionPhase = { kind: 'idle' };
+const phaseStore = createStore<ActionPhase>({ kind: 'idle' });
+const setPhase = phaseStore.set;
+export const { get: getPhase, subscribe: subscribePhase } = phaseStore;
 let timer: ReturnType<typeof setTimeout> | null = null;
-const listeners = new Set<() => void>();
-
-const setPhase = (next: ActionPhase) => {
-  phase = next;
-  listeners.forEach((listener) => listener());
-};
-
-/**
- * Subscribes to the phase changes (for useSyncExternalStore).
- * @param {() => void} listener - Called on every phase change.
- * @returns {() => void} The unsubscribe function.
- */
-export function subscribePhase(listener: () => void) {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
-
-/**
- * Returns the current phase (for useSyncExternalStore).
- * @returns {ActionPhase} The current phase.
- */
-export function getPhase() {
-  return phase;
-}
 
 /**
  * Runs the packages-list check flow: shows the loading states, refreshes the

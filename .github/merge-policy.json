@@ -1,0 +1,40 @@
+{
+  "$comment": "メンテナの判断なしでマージしてよい PR の条件。scripts/merge-gate.mjs が読み、merge-gate.yml が PR にラベルを付ける。main プロセス(src/main/)は利用者のディスクを直接触るので丸ごと判断対象にする。変えるときは AGENTS.md の「マージの判断」も読む",
+  "autoTypes": ["refactor", "test", "docs", "style", "chore"],
+  "maxChangedLines": 400,
+  "maxFiles": 15,
+  "judgePaths": [
+    "^\\.github/",
+    "^\\.claude/",
+    "^\\.husky/",
+    "^\\.gitattributes$",
+    "^AGENTS\\.md$",
+    "^CLAUDE\\.md$",
+    "^SECURITY\\.md$",
+    "^scripts/",
+    "^e2e/",
+    "^package\\.json$",
+    "^yarn\\.lock$",
+    "^tsconfig\\.json$",
+    "^eslint\\.config\\.mjs$",
+    "^forge\\.config\\.ts$",
+    "^vite\\.[a-z]+\\.config\\.ts$",
+    "^vitest\\.config\\.ts$",
+    "^playwright\\.config\\.ts$",
+    "^\\.release-it\\.json$",
+    "^src/main/",
+    "^src/common/",
+    "^src/lib/ipcWrapper\\.ts$",
+    "^src/renderer/[^/]+/(preload\\.ts|index\\.html)$",
+    "^src/shared/(resolvePath|installerArgs|safeRemove|apmPath|integrity|getHash|install|unzip|dataUrl)\\.ts$"
+  ],
+  "dependabot": {
+    "author": "dependabot[bot]",
+    "autoTitle": "bump the (minor-and-patch|security) group",
+    "pinned": [
+      "@electron-forge/",
+      "@electron-internal/extract-zip",
+      "extract-zip"
+    ]
+  }
+}

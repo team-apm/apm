@@ -1,5 +1,5 @@
-import type { Scripts } from 'apm-schema';
-import React, {
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
   type JSX,
   useEffect,
   useMemo,
@@ -18,148 +18,26 @@ import {
   Spinner,
 } from 'react-bootstrap';
 import { compareVersion } from '../../../shared/compareVersion';
-import { matchesSearchFilter } from '../../../shared/fuzzySearch';
 import { parsePackageType, states } from '../../../shared/packageDisplay';
 import {
   computeShareStringAlerts,
   parseShareString,
 } from '../../../shared/shareString';
 import type { PackageState } from '../../../types/packageState';
-import { TRPCReact } from '../../trpc';
+import { useTRPC } from '../../trpc';
 import {
   getInstallationPath,
   subscribeInstallationPath,
 } from '../installationPath';
 import PackageActions, { type SelectedEntry } from './PackageActions';
 import { getPhase, subscribePhase } from './packagesListCheck';
-
-// list.js から引き継いだ distance: 10000 は bitap のスコアから位置の項を
-// 実質消し、誤字率だけで判定させる(長文の末尾でも引けるようにするため)。
-// 抑制項が無くなるぶん短い語の誤字許容が効きすぎるので、誤字数の上限を
-// 語の長さから決めて釣り合わせる。4 文字で 1 誤字、3 文字なら 0 誤字
-const searchOptions = { distance: 10000, charsPerError: 4 };
-
-// 部分一致だけで引く列。長くて情報密度が低く、誤字許容で引くと無関係な
-// 行まで一致する。実測では "psd" が pageURL の "https:" に 1 誤字で当たり、
-// 285 件中 277 件(97%)がヒットしていた
-const SUBSTRING_ONLY_COLUMNS = new Set([
-  'description',
-  'pageURL',
-  'dependencyInformation',
-]);
-
-type WebpageItem = Scripts['webpage'][number];
-
-type Row =
-  | { kind: 'package'; key: string; p: PackageState }
-  | { kind: 'scriptSite'; key: string; w: WebpageItem };
-
-type SortState = { column: 'name' | 'developer'; order: 'asc' | 'desc' };
-
-type Filter =
-  | { kind: 'none' }
-  | { kind: 'type'; typeFilter: string }
-  | { kind: 'install'; installFilter: string };
-
-/**
- * Returns the displayed developer text of a package.
- * @param {PackageState} p - The package.
- * @returns {string} The developer text.
- */
-const developerText = (p: PackageState) =>
-  p.info.originalDeveloper
-    ? `${p.info.developer}（オリジナル：${p.info.originalDeveloper}）`
-    : p.info.developer;
-
-/**
- * Returns the displayed installation-status text of a package.
- * @param {PackageState} p - The package.
- * @returns {string} The installation-status text.
- */
-const installationStatusText = (p: PackageState) =>
-  p.installationStatus +
-  (p.installationStatus === states.installed ? ': ' + p.version : '');
-
-/**
- * Returns the displayed dependency text of a package.
- * @param {PackageState} p - The package.
- * @param {PackageState[]} packages - All packages (for resolving names).
- * @returns {string} The dependency text.
- */
-const dependencyText = (p: PackageState, packages: PackageState[]) =>
-  p.info.dependencies
-    ?.map((ids) =>
-      Array.from(
-        new Set(
-          ids
-            .split('|')
-            .map((id) => packages.find((q) => q.id === id)?.info?.name),
-        ),
-      ).join(' or '),
-    )
-    .flatMap((text) => (text ? ['🔗 ' + text] : []))
-    .join(' ') ?? '';
-
-/**
- * Returns the searchable / sortable column values of a row.
- * 旧 list.js の valueNames(columns)と同じ列構成。
- * @param {Row} row - The row.
- * @param {PackageState[]} packages - All packages (for resolving dependency names).
- * @returns {Record<string, string>} The column values.
- */
-const rowValues = (row: Row, packages: PackageState[]) => {
-  if (row.kind === 'package') {
-    const p = row.p;
-    return {
-      packageID: p.id,
-      name: p.info.name,
-      overview: p.info.overview,
-      developer: developerText(p),
-      type: parsePackageType(p.type ?? []).join('\n'),
-      latestVersion: p.info.latestVersion,
-      installationStatus: installationStatusText(p),
-      description: p.info.description,
-      pageURL: p.info.pageURL,
-      dependencyInformation: dependencyText(p, packages),
-    };
-  }
-  const w = row.w;
-  return {
-    packageID: '',
-    name: w.developer,
-    overview: '配布サイトからスクリプトをインストール',
-    developer: w.developer,
-    type: 'スクリプト配布サイト',
-    latestVersion: '',
-    installationStatus: '',
-    description: w.description ?? '',
-    pageURL: w.url,
-    dependencyInformation: '',
-  };
-};
-
-/**
- * Case-insensitive natural compare (list.js の string-natural-compare 相当)。
- * @param {string} a - First string.
- * @param {string} b - Second string.
- * @returns {number} The comparison result.
- */
-const naturalCompare = (a: string, b: string) => {
-  const ax = a.toLowerCase();
-  const bx = b.toLowerCase();
-  const chunk = /(\d+|\D+)/g;
-  const ac = ax.match(chunk) ?? [];
-  const bc = bx.match(chunk) ?? [];
-  const length = Math.min(ac.length, bc.length);
-  for (let i = 0; i < length; i++) {
-    if (ac[i] === bc[i]) continue;
-    const an = Number(ac[i]);
-    const bn = Number(bc[i]);
-    if (!Number.isNaN(an) && !Number.isNaN(bn)) return an - bn;
-    return ac[i] < bc[i] ? -1 : 1;
-  }
-  return ac.length - bc.length;
-};
+import {
+  computeVisibleRows,
+  type Filter,
+  type Row as ListRow,
+  type SortState,
+  type WebpageItem,
+} from './visibleRows';
 
 /**
  * The whole pane of the packages tab (旧 index.html の section#packages の
@@ -189,32 +67,45 @@ function PackagesTab(): JSX.Element {
   const [filter, setFilter] = useState<Filter>({ kind: 'none' });
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
 
-  const utils = TRPCReact.useUtils();
-  const packagesQuery = TRPCReact.packages.getPackagesWithStatus.useQuery(
-    { installationPath, adoptManuallyInstalled: true },
-    { refetchOnWindowFocus: false },
+  const trpc = useTRPC();
+  const queryClient = useQueryClient();
+  const packagesQuery = useQuery(
+    trpc.packages.getPackagesWithStatus.queryOptions(
+      { installationPath, adoptManuallyInstalled: true },
+      { refetchOnWindowFocus: false, enabled: installationPath !== '' },
+    ),
   );
-  const scriptsQuery = TRPCReact.packages.getScriptsList.useQuery(
-    { update: false },
-    { refetchOnWindowFocus: false },
+  const scriptsQuery = useQuery(
+    trpc.packages.getScriptsList.queryOptions(
+      { update: false },
+      { refetchOnWindowFocus: false },
+    ),
   );
-  const coreVersionsQuery = TRPCReact.core.getLedgerCoreVersions.useQuery(
-    installationPath,
-    { refetchOnWindowFocus: false },
+  const coreVersionsQuery = useQuery(
+    trpc.core.getLedgerCoreVersions.queryOptions(installationPath, {
+      refetchOnWindowFocus: false,
+      enabled: installationPath !== '',
+    }),
   );
 
   // 他コンポーネントからの一覧の再取得要求
   useEffect(() => {
     const onPackagesChanged = () => {
-      void utils.packages.getPackagesWithStatus.invalidate();
-      void utils.packages.getScriptsList.invalidate();
-      void utils.core.getLedgerCoreVersions.invalidate();
+      void queryClient.invalidateQueries(
+        trpc.packages.getPackagesWithStatus.pathFilter(),
+      );
+      void queryClient.invalidateQueries(
+        trpc.packages.getScriptsList.pathFilter(),
+      );
+      void queryClient.invalidateQueries(
+        trpc.core.getLedgerCoreVersions.pathFilter(),
+      );
     };
     window.addEventListener('apm-packages-changed', onPackagesChanged);
     return () => {
       window.removeEventListener('apm-packages-changed', onPackagesChanged);
     };
-  }, [utils]);
+  }, [queryClient, trpc]);
 
   // 一覧再取得(runPackagesListCheck)の実行中はオーバーレイを表示する
   const checkPhase = useSyncExternalStore(subscribePhase, getPhase);
@@ -227,14 +118,14 @@ function PackagesTab(): JSX.Element {
     []) as string[];
   const webpages = (scriptsQuery.data?.webpage ?? []) as WebpageItem[];
 
-  const rows = useMemo<Row[]>(() => {
+  const rows = useMemo<ListRow[]>(() => {
     const packageRows = packages
       .filter(
         (p) =>
           !(p.info.isHidden && p.installationStatus === states.notInstalled),
       )
-      .map((p): Row => ({ kind: 'package', key: `package:${p.id}`, p }));
-    const scriptSiteRows = webpages.map((w): Row => ({
+      .map((p): ListRow => ({ kind: 'package', key: `package:${p.id}`, p }));
+    const scriptSiteRows = webpages.map((w): ListRow => ({
       kind: 'scriptSite',
       key: `scriptSite:${w.url}`,
       w,
@@ -247,72 +138,23 @@ function PackagesTab(): JSX.Element {
     [searchString],
   );
 
-  const visibleRows = useMemo(() => {
-    let result = rows.map((row) => ({
-      row,
-      values: rowValues(row, packages),
-    }));
-
-    // フィルタ(タイプ / インストール状況)。検索と重ねて適用される
-    if (filter.kind === 'type') {
-      const query = parsePackageType([filter.typeFilter]);
-      result = result.filter(({ values }) =>
-        query.some((q) => values.type.includes(q)),
-      );
-    } else if (filter.kind === 'install') {
-      const q = filter.installFilter;
-      result = result.filter(({ values }) => {
-        const value = values.installationStatus;
-        if (q === 'true')
-          return (
-            value.startsWith(states.installed) ||
-            value === states.installedButBroken
-          );
-        if (q === 'manual') return value === states.manuallyInstalled;
-        if (q === 'false')
-          return (
-            value === states.notInstalled || value === states.otherInstalled
-          );
-        return true;
-      });
-    }
-
-    // 検索。共有文字列なら ID 完全一致、それ以外は fuzzy 検索
-    if (parsedShareString) {
-      result = result.filter(({ values }) =>
-        parsedShareString.packages.includes(values.packageID.toLowerCase()),
-      );
-    } else if (searchString) {
-      result = result.filter(({ values }) => {
-        const fuzzy: string[] = [];
-        const substring: string[] = [];
-        for (const [column, value] of Object.entries(values)) {
-          (SUBSTRING_ONLY_COLUMNS.has(column) ? substring : fuzzy).push(value);
-        }
-        return matchesSearchFilter(
-          fuzzy,
-          substring,
-          searchString,
-          searchOptions,
-        );
-      });
-    }
-
-    const direction = sort.order === 'asc' ? 1 : -1;
-    result.sort(
-      (a, b) =>
-        naturalCompare(a.values[sort.column], b.values[sort.column]) *
-        direction,
-    );
-    return result;
-  }, [rows, packages, filter, parsedShareString, searchString, sort]);
+  const visibleRows = useMemo(
+    () =>
+      computeVisibleRows(rows, packages, {
+        filter,
+        parsedShareString,
+        searchString,
+        sort,
+      }),
+    [rows, packages, filter, parsedShareString, searchString, sort],
+  );
 
   const alertStrings = useMemo(() => {
     if (!parsedShareString || !coreVersionsQuery.data) return [];
     return computeShareStringAlerts(parsedShareString, coreVersionsQuery.data);
   }, [parsedShareString, coreVersionsQuery.data]);
 
-  const selectRow = (row: Row) => {
+  const selectRow = (row: ListRow) => {
     setSelectedKey(row.key);
   };
 
