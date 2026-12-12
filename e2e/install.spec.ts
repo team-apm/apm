@@ -140,4 +140,12 @@ test('dataURL の差し替えとパッケージのインストール・アンイ
   );
   expect(existsSync(path.join(installationPath, 'dummy.auf'))).toBe(false);
   await expect(row).not.toContainText('インストール済み');
+
+  // 未インストールのまま押すと、完了ではなくその旨が出る
+  await row.click();
+  await window.locator('#uninstall-package').click();
+  await expect(window.locator('#uninstall-package')).toHaveText(
+    'インストールされていません。',
+    { timeout: 30_000 },
+  );
 });
