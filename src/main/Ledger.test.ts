@@ -18,8 +18,8 @@ vi.mock('electron-log', () => ({
 }));
 
 /**
- * Ledger の特性化テスト。書き込みのたびに apm.json へ書く挙動と、
- * transaction の中ではまとめて 1 回だけ書く挙動を、ディスクの内容で固定する。
+ * Ledger の特性化テスト。書き込みのたびに apm.json へ書く挙動を、
+ * ディスクの内容で固定する。
  */
 describe('Ledger', () => {
   const tempDirs: string[] = [];
@@ -247,106 +247,30 @@ describe('Ledger', () => {
     });
   });
 
-  describe('transaction(まとめ書き)', () => {
-    it('中の書き込みは遅延し、抜けるときに 1 回だけ書き込む', async () => {
+  describe('addPackages', () => {
+    it('複数のパッケージを 1 回の書き込みで記録する', async () => {
       const installationPath = await makeInstPath();
       const jsonPath = Ledger.getPath(installationPath);
       const ledger = await Ledger.load(installationPath);
 
-      await ledger.transaction(async () => {
-        await ledger.setCore('aviutl', '1.10');
-        await ledger.addPackage('author/plugin', '1.0');
+      await ledger.addPackages([
+        { id: 'author/a', version: '1.0' },
+        { id: 'author/b', version: '2.0' },
+      ]);
 
-        // 抜けるまではディスクに書き込まれない
-        expect(await pathExists(jsonPath)).toBe(false);
-        // read-your-writes: メモリ上では書いた値が見える
-        expect(await ledger.hasPackage('author/plugin')).toBe(true);
-      });
-
-      expect(await readJson(jsonPath)).toEqual({
-        dataVersion: '3',
-        core: { aviutl: '1.10' },
-        packages: { 'author/plugin': { id: 'author/plugin', version: '1.0' } },
+      expect((await readJson(jsonPath)).packages).toEqual({
+        'author/a': { id: 'author/a', version: '1.0' },
+        'author/b': { id: 'author/b', version: '2.0' },
       });
     });
 
-    it('中の removePackage も遅延される', async () => {
-      const installationPath = await makeInstPath();
-      const jsonPath = Ledger.getPath(installationPath);
-      await writeJson(jsonPath, {
-        dataVersion: '3',
-        core: {},
-        packages: { 'author/plugin': { id: 'author/plugin', version: '1.0' } },
-      });
-      const ledger = await Ledger.load(installationPath);
-
-      await ledger.transaction(async () => {
-        await ledger.removePackage('author/plugin');
-        expect(Object.keys((await readJson(jsonPath)).packages)).toEqual([
-          'author/plugin',
-        ]);
-      });
-
-      expect((await readJson(jsonPath)).packages).toEqual({});
-    });
-
-    it('変更がないまま抜けてもファイルを書き込まない', async () => {
+    it('空なら書き込まない', async () => {
       const installationPath = await makeInstPath();
       const ledger = await Ledger.load(installationPath);
 
-      await ledger.transaction(async () => {
-        // 記録の無い removePackage はオブジェクトを変更しないため dirty にならない
-        await ledger.removePackage('author/missing');
-      });
+      await ledger.addPackages([]);
 
       expect(await pathExists(Ledger.getPath(installationPath))).toBe(false);
-    });
-
-    it('抜けた後の書き込みは従来どおり即時書き込みに戻る', async () => {
-      const installationPath = await makeInstPath();
-      const jsonPath = Ledger.getPath(installationPath);
-      const ledger = await Ledger.load(installationPath);
-
-      await ledger.transaction(async () => {
-        await ledger.setCore('aviutl', '1.10');
-      });
-
-      await ledger.setCore('exedit', '0.92');
-      expect((await readJson(jsonPath)).core).toEqual({
-        aviutl: '1.10',
-        exedit: '0.92',
-      });
-    });
-
-    it('中で例外が起きても中断までの変更を書き込み、例外は呼び出し元へ伝わる', async () => {
-      const installationPath = await makeInstPath();
-      const jsonPath = Ledger.getPath(installationPath);
-      const ledger = await Ledger.load(installationPath);
-
-      await expect(
-        ledger.transaction(async () => {
-          await ledger.setCore('aviutl', '1.10');
-          throw new Error('boom');
-        }),
-      ).rejects.toThrow('boom');
-
-      expect((await readJson(jsonPath)).core).toEqual({ aviutl: '1.10' });
-    });
-
-    it('中で例外が起きた後も書き込みは即時に戻る(トランザクションを閉じ忘れない)', async () => {
-      const installationPath = await makeInstPath();
-      const jsonPath = Ledger.getPath(installationPath);
-      const ledger = await Ledger.load(installationPath);
-
-      await expect(
-        ledger.transaction(async () => {
-          throw new Error('boom');
-        }),
-      ).rejects.toThrow('boom');
-
-      // 閉じ忘れると以降の書き込みが遅延側へ落ち、二度と書き込まれない
-      await ledger.setCore('exedit', '0.92');
-      expect((await readJson(jsonPath)).core).toEqual({ exedit: '0.92' });
     });
   });
 
@@ -398,34 +322,6 @@ describe('Ledger', () => {
       const json = await readJson(Ledger.getPath(installationPath));
       expect(Object.keys(json.packages).sort()).toEqual([
         'author/adopted',
-        'author/installed',
-      ]);
-    });
-
-    it('トランザクション中の変更は別経路の load からも見える', async () => {
-      const installationPath = await makeInstPath();
-
-      const writer = await Ledger.load(installationPath);
-      await writer.transaction(async () => {
-        await writer.addPackage('author/plugin', '1.0');
-
-        const reader = await Ledger.load(installationPath);
-        expect(await reader.hasPackage('author/plugin')).toBe(true);
-      });
-    });
-
-    it('トランザクション中は別経路の書き込みもディスクへの反映を待つ', async () => {
-      const installationPath = await makeInstPath();
-      const jsonPath = Ledger.getPath(installationPath);
-
-      const writer = await Ledger.load(installationPath);
-      await writer.transaction(async () => {
-        const other = await Ledger.load(installationPath);
-        await other.addPackage('author/installed', '1.0');
-        expect(await pathExists(jsonPath)).toBe(false);
-      });
-
-      expect(Object.keys((await readJson(jsonPath)).packages)).toEqual([
         'author/installed',
       ]);
     });

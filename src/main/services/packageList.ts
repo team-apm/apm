@@ -90,15 +90,11 @@ export async function convertPackageIds(
   inst: Installation,
   modTime: number,
 ) {
+  const convDict = await getIdDict(ctx, true);
   const ledger = await inst.ledger();
-  await ledger.transaction(async () => {
-    const packages = await ledger.getPackages();
-
-    const convDict = await getIdDict(ctx, true);
-    convertV1LedgerPackages(packages, convDict);
-
-    await ledger.replacePackages(packages, { convertMod: modTime });
-  });
+  const packages = await ledger.getPackages();
+  convertV1LedgerPackages(packages, convDict);
+  await ledger.replacePackages(packages, { convertMod: modTime });
 }
 
 // 壊れた一覧のダイアログを出したファイル(パスと更新時刻)。一覧は表示の
@@ -239,31 +235,27 @@ export async function resolveInstallationStatus(
 
 /**
  * Records the packages whose release integrity matches an installed file as
- * installed in the ledger, and returns whether the ledger was modified.
- * 旧 getPackagesWithStatus 内の fixIntegrity 分岐の切り出し(挙動同一)。
+ * installed in the ledger.
  * @param {Installation} inst - The target installation.
  * @param {ResolvedPackage[]} packages - Packages with their installation status.
- * @returns {Promise<boolean>} Whether the ledger was modified.
  */
 export async function adoptManuallyInstalledPackages(
   inst: Installation,
   packages: ResolvedPackage[],
-): Promise<boolean> {
-  const ledger = await inst.ledger();
-  let modified = false;
-  await ledger.transaction(async () => {
+): Promise<void> {
+  const adopted: { id: string; version: string }[] = [];
+  try {
     for (const p of packages.filter(
       (p) => p.installationStatus === states.manuallyInstalled,
     )) {
       for (const release of p.info.releases ?? []) {
-        if (await checkIntegrity(inst.path, release.integrity.file)) {
-          await ledger.addPackage(p.id, release.version);
-          modified = true;
-        }
+        if (await checkIntegrity(inst.path, release.integrity.file))
+          adopted.push({ id: p.id, version: release.version });
       }
     }
-  });
-  return modified;
+  } finally {
+    await (await inst.ledger()).addPackages(adopted);
+  }
 }
 
 /**
