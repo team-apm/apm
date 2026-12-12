@@ -4,7 +4,7 @@ import * as os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Config from '../Config';
-import { updateInfo } from './modList';
+import { getInfo, updateInfo } from './modList';
 
 const mocks = vi.hoisted(() => ({
   userDataDir: { value: '' },
@@ -26,6 +26,7 @@ vi.mock('electron-log/main', () => ({
 vi.mock('./download', () => ({ downloadFile: mocks.downloadFile }));
 
 const win = {} as BrowserWindow;
+const MODIFIED = '2026-01-01T00:00:00.000Z';
 
 describe('updateInfo', () => {
   const tempDirs: string[] = [];
@@ -52,7 +53,10 @@ describe('updateInfo', () => {
     mocks.downloadFile.mockRejectedValueOnce(new Error('offline'));
     await ensureDir(path.join(mocks.userDataDir.value, 'Data'));
     await writeJson(path.join(mocks.userDataDir.value, 'Data', 'list.json'), {
-      packages: [{ path: 'packages.json' }],
+      core: { path: 'core.json', modified: MODIFIED },
+      convert: { path: 'convert.json', modified: MODIFIED },
+      packages: [{ path: 'packages.json', modified: MODIFIED }],
+      scripts: [{ path: 'scripts.json', modified: MODIFIED }],
     });
 
     await updateInfo(win, config);
@@ -60,5 +64,20 @@ describe('updateInfo', () => {
     expect(config.dataUrl.getPackages()).toEqual([
       'https://example.com/data/packages.json',
     ]);
+  });
+
+  it('形が壊れた list.json は、読む時点でパースの失敗として扱う', async () => {
+    const listPath = path.join(mocks.userDataDir.value, 'Data', 'list.json');
+    await ensureDir(path.dirname(listPath));
+    await writeJson(listPath, {
+      core: { path: 'core.json', modified: MODIFIED },
+      convert: { path: 'convert.json', modified: MODIFIED },
+      packages: [{ path: 'packages.json', modified: 'not a date' }],
+      scripts: [],
+    });
+
+    await expect(getInfo(win, config)).rejects.toThrow(
+      'Failed to parse list.json.',
+    );
   });
 });

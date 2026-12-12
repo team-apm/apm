@@ -3,6 +3,7 @@ import type { BrowserWindow } from 'electron';
 import log from 'electron-log/main';
 import { readJson } from 'fs-extra';
 import * as os from 'node:os';
+import { parseModList } from '../../shared/parse/modList';
 import type Config from '../Config';
 import { joinUrlOrPath } from '../joinUrlOrPath';
 import { resolvePath } from '../resolvePath';
@@ -34,7 +35,7 @@ export async function updateInfo(win: BrowserWindow, config: Config) {
   }
 
   const modFile = existsTempFile('list.json');
-  const info = (await readJson(modFile.path)) as List;
+  const info = parseModList(await readJson(modFile.path));
   const URLs = config.dataUrl
     .getExtra()
     .split(os.EOL)
@@ -67,7 +68,7 @@ export async function getInfo(
   const modFile = existsTempFile('list.json');
   if (!modFile.exists) throw new Error('list.json is not downloaded.');
   try {
-    return (await readJson(modFile.path)) as List;
+    return parseModList(await readJson(modFile.path));
   } catch (e) {
     throw new Error('Failed to parse list.json.', { cause: e });
   }

@@ -4,6 +4,7 @@ import log from 'electron-log/main';
 import { existsSync, readJson } from 'fs-extra';
 import path from 'node:path';
 import { installedVersionText } from '../../shared/coreVersionText';
+import { parseCoreFile } from '../../shared/parse/coreFile';
 import type Config from '../Config';
 import { install, verifyFilesByCount } from '../install';
 import type { Installation } from '../installation';
@@ -28,7 +29,7 @@ import { existsTempFile } from './tempFile';
 /**
  * Returns an object parsed from core.json.
  * 旧 src/renderer/main/core.ts の getCoreInfo と同一の挙動
- * (未取得なら null、パース失敗はログして null)。
+ * (未取得なら null、パースや形の検証の失敗はログして null)。
  * @param {ServiceContext} ctx - The service context.
  * @returns {Promise<Core | null>} An object parsed from core.json.
  */
@@ -40,7 +41,7 @@ export async function getCoreInfo(ctx: ServiceContext): Promise<Core | null> {
   if (!coreFile.exists) return null;
 
   try {
-    return (await readJson(coreFile.path)) as Core;
+    return parseCoreFile(await readJson(coreFile.path));
   } catch (e) {
     log.error(e);
     return null;
