@@ -125,8 +125,10 @@ export async function installScriptArchive(
   url: string,
   matchInfo: ScriptMatchInfo,
 ): Promise<InstallScriptResult> {
+  let leftover: string | undefined;
   try {
     const unzippedPath = await unzipOrMove(archivePath);
+    leftover = unzippedPath;
     const plan = planScriptInstall(
       await readTree(unzippedPath),
       url,
@@ -161,6 +163,8 @@ export async function installScriptArchive(
     const newPath = path.join(path.dirname(unzippedPath), newPackage.id);
     if (existsSync(newPath)) await rm(newPath, { recursive: true });
     await rename(unzippedPath, newPath);
+    // 成功時に消さないのは、openPackageFolder が ID 名のフォルダを開くため
+    leftover = undefined;
 
     // 旧 parseJson.addPackage と同一の挙動(既存一覧の ID 変換込み)
     const localPackagesPath = inst.localRepoPath;
@@ -183,6 +187,11 @@ export async function installScriptArchive(
   } catch (e) {
     log.error(e);
     return 'installFailed';
+  } finally {
+    if (leftover)
+      await rm(leftover, { recursive: true, force: true }).catch((e) =>
+        log.error(e),
+      );
   }
 }
 
