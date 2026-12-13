@@ -19,7 +19,7 @@ function Startup(): null {
   const started = useRef(false);
   useEffect(() => {
     // React のマウントより後に開始すれば十分で、完了は待たない
-    // (各コンポーネントは installationPath ストアと apm-* イベントで追従する)
+    // (各コンポーネントは installationPath ストアと react-query の取り直しで追従する)
     if (started.current) return;
     started.current = true;
     void runStartupFlow(trpcClient);
@@ -55,7 +55,7 @@ const TABS: { id: string; label: string; pane: JSX.Element }[] = [
  * タブ切り替えは react-bootstrap の Tab(旧 Bootstrap の data API は廃止。
  * About 窓に続く react-bootstrap の採用)。pane は非アクティブでも
  * マウントしたままにする(旧実装の display:none と同じ。クエリや
- * イベント購読を生かすため)。
+ * ストアの購読を生かすため)。
  * @returns {JSX.Element} The rendered component.
  */
 function App(): JSX.Element {

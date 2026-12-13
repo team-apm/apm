@@ -1,5 +1,5 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { type JSX, useEffect, useSyncExternalStore } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { type JSX, useSyncExternalStore } from 'react';
 import { ListGroup } from 'react-bootstrap';
 import { installationStatusLabels } from '../../../shared/packageDisplay';
 import type { PackageState } from '../../../types/packageState';
@@ -16,9 +16,9 @@ import {
  * (pane の React 化前は portal で静的 HTML の ul へ差し込んでいた)。
  * 旧 package.ts の updateBatchInstallList と同一の表示。
  * クエリは PackagesTab と同じキーでキャッシュを共有する。
- * インストール先は installationPath ストアの購読で追う。apm-packages-changed
- * を待つと、起動フロー(startup.ts)も SelectInstallationPathButton も
- * setInstallationPath より前にそれを撃つため、確定前の値を読んでしまう。
+ * インストール先は installationPath ストアの購読で追う。一覧の取り直しは
+ * 起動フロー(startup.ts)も SelectInstallationPathButton も
+ * setInstallationPath より前に頼むため、そこで読むと確定前の値になる。
  * @returns {JSX.Element} The rendered component.
  */
 function BatchInstallList(): JSX.Element {
@@ -28,27 +28,12 @@ function BatchInstallList(): JSX.Element {
   );
 
   const trpc = useTRPC();
-  const queryClient = useQueryClient();
   const packagesQuery = useQuery(
     trpc.packages.getPackagesWithStatus.queryOptions(installationPath, {
       refetchOnWindowFocus: false,
       enabled: installationPath !== '',
     }),
   );
-
-  // 他コンポーネント(BatchInstallButton / PackageActions / packagesListCheck)
-  // からの再取得通知。通知元とは親子関係に無くタブもまたぐため、props でも
-  // Context でもなく window イベントで受ける。インストール先の変化は
-  // ストアの購読で別に追う
-  useEffect(() => {
-    const listener = () => {
-      void queryClient.invalidateQueries(
-        trpc.packages.getPackagesWithStatus.pathFilter(),
-      );
-    };
-    window.addEventListener('apm-packages-changed', listener);
-    return () => window.removeEventListener('apm-packages-changed', listener);
-  }, [queryClient, trpc]);
 
   // tRPC の Serialize 型はプロパティを optional 化するため元の型に戻す
   const packages = (packagesQuery.data?.packages ?? []) as PackageState[];

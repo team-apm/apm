@@ -7,8 +7,8 @@ import { TRPCProvider } from '../trpc';
 
 // client はモジュールレベルで 1 つだけ持つ。1 窓に tRPC クライアントを
 // 複数作るとリクエスト ID が衝突する(AGENTS.md 落とし穴)
-const queryClient = new QueryClient();
-const trpcClient = createTRPCClient<AppRouter>({
+export const queryClient = new QueryClient();
+export const trpcClient = createTRPCClient<AppRouter>({
   links: [ipcLink()],
 });
 
