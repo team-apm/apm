@@ -13,6 +13,7 @@ import * as matcher from 'matcher';
 import path from 'node:path';
 import { asyncFlatMap } from '../../shared/asyncFlatMap';
 import { convertV1PackageIds } from '../../shared/packageId';
+import { parseScriptsFile } from '../../shared/parse/scriptsFile';
 import { resolveInside } from '../apmPath';
 import { getHash } from '../getHash';
 import type { Installation } from '../installation';
@@ -56,7 +57,15 @@ export async function getScriptsList(ctx: ServiceContext, update: boolean) {
       log.error(e);
       continue;
     }
-    const json: Scripts = await readJson(scriptsJson);
+    let json: Scripts;
+    // 読めないファイルで一覧全体を失敗させないのは、取得に失敗したときと
+    // 同じく、ほかの取得先のスクリプトを使えるようにするため
+    try {
+      json = parseScriptsFile(await readJson(scriptsJson));
+    } catch (e) {
+      log.error(e);
+      continue;
+    }
     result.webpage = result.webpage.concat(json.webpage);
     result.scripts = result.scripts.concat(json.scripts);
   }
