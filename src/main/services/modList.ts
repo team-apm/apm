@@ -1,6 +1,7 @@
 import type { List } from 'apm-schema';
 import type { BrowserWindow } from 'electron';
 import log from 'electron-log/main';
+// eslint-disable-next-line no-restricted-imports -- 読んだ値はそのまま parseModList に通す
 import { readJson } from 'fs-extra';
 import * as os from 'node:os';
 import { parseModList } from '../../shared/parse/modList';

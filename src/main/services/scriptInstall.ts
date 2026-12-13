@@ -5,6 +5,7 @@ import {
   existsSync,
   readdir as fsReaddir,
   mkdir,
+  // eslint-disable-next-line no-restricted-imports -- scripts.json は parseScriptsFile に通す。ローカルリポジトリの packages.json は apm が書いたもので、パーサを通さない
   readJson,
   rename,
   rm,

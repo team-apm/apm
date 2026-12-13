@@ -1,5 +1,6 @@
 import type { Packages } from 'apm-schema';
 import { app } from 'electron';
+// eslint-disable-next-line no-restricted-imports -- editorPackages.json は apm のデータ編集画面が書いたもので、パーサを通さない
 import { existsSync, readJson } from 'fs-extra';
 import { states } from '../../shared/packageDisplay';
 import { convertV1PackageIds } from '../../shared/packageId';

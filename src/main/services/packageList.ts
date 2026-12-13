@@ -1,6 +1,7 @@
 import type { Packages } from 'apm-schema';
 import { dialog } from 'electron';
 import log from 'electron-log/main';
+// eslint-disable-next-line no-restricted-imports -- 読んだ値は parseIdDict か parsePackagesFile に通す。後者は ID 変換を先にかけるため、読み込みとパースを分けて呼ぶ
 import { existsSync, readdir as fsReaddir, readJson, statSync } from 'fs-extra';
 import path from 'node:path';
 import { asyncFlatMap } from '../../shared/asyncFlatMap';
