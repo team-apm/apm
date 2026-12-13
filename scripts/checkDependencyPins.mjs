@@ -31,10 +31,14 @@ const mergeGatePinned = JSON.parse(
 const section = /## 既知の固定と理由[^\n]*\n([\s\S]*?)\n## /.exec(
   read('AGENTS.md'),
 )[1];
-const agentsTable = section
+const rows = section
   .split('\n')
   .filter((l) => /^\| `/.test(l))
-  .flatMap((l) => [...l.split('|')[1].matchAll(/`([^`]+)`/g)].map((m) => m[1]));
+  .map((l) => {
+    const [, names, how] = l.split('|');
+    return { names: [...names.matchAll(/`([^`]+)`/g)].map((m) => m[1]), how };
+  });
+const agentsTable = rows.flatMap((r) => r.names);
 
 const matches = (pattern, name) =>
   new RegExp(
@@ -65,6 +69,21 @@ for (const name of agentsTable)
     errors.push(
       `AGENTS.md「既知の固定と理由」の表にある ${name} を、どの設定ファイルも止めていない`,
     );
+
+// 「止め方」の列に道具の名前があるかと、その道具の設定に依存の名前があるかを、行ごとに突き合わせる
+for (const [tool, names] of [
+  ['dependabot', dependabotIgnore],
+  ['ncu', ncuReject],
+  ['merge-gate', mergeGatePinned],
+])
+  for (const { names: rowNames, how } of rows)
+    for (const name of rowNames)
+      if (how.includes(tool) !== names.includes(name))
+        errors.push(
+          how.includes(tool)
+            ? `AGENTS.md の表は ${name} を ${tool} で止めると書いているが、${tool} の設定に無い`
+            : `${tool} の設定は ${name} を止めているが、AGENTS.md の表の「止め方」に ${tool} が無い`,
+        );
 
 if (errors.length > 0) {
   console.error(errors.join('\n'));
