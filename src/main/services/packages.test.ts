@@ -122,9 +122,9 @@ describe('packages service', () => {
 
   /**
    * Writes the cached id-conversion dictionary (empty by default).
-   * @param {Record<string, string>} [dict] - The dictionary content.
+   * @param {object} [dict] - The dictionary content.
    */
-  const writeConvertDict = async (dict: Record<string, string> = {}) => {
+  const writeConvertDict = async (dict: object = {}) => {
     await writeCachedRepo('https://example.com/convert.json', dict);
   };
 
@@ -183,6 +183,26 @@ describe('packages service', () => {
       expect(packages).toHaveLength(1);
       expect(packages[0].id).toBe('new/id');
       expect(packages[0].type).toEqual(['filter']);
+    });
+
+    it('変換辞書の変換先が文字列でない項目は使わず、パッケージは旧 ID のまま一覧に出る', async () => {
+      const repo = 'https://example.com/packages.json';
+      config.dataUrl.setPackages([repo]);
+      await writeCachedRepo(repo, {
+        version: 3,
+        packages: [
+          {
+            id: 'oldid',
+            name: 'テスト',
+            files: [{ filename: 'plugins/test.auf' }],
+          },
+        ],
+      });
+      await writeConvertDict({ oldid: 123 });
+
+      const packages = await getPackages(ctx, inst);
+
+      expect(packages.map((p) => p.id)).toEqual(['oldid']);
     });
 
     it('不正なエントリを含む packages.json を読むと、そのエントリは一覧に出ない', async () => {
@@ -446,10 +466,10 @@ describe('packages service', () => {
 
     /**
      * Makes the dictionary download wait until the returned function is called.
-     * @param {Record<string, string>} dict - The dictionary to serve.
+     * @param {unknown} dict - The dictionary to serve.
      * @returns {Promise<() => void>} Releases the pending download.
      */
-    const holdDictDownload = async (dict: Record<string, string>) => {
+    const holdDictDownload = async (dict: unknown) => {
       const file = path.join(mocks.userDataDir.value, 'held-convert.json');
       await writeJson(file, dict);
       let release!: () => void;
@@ -504,6 +524,46 @@ describe('packages service', () => {
         'author/new': { id: 'author/new', version: '1.0' },
         'author/installed': { id: 'author/installed', version: '2.0' },
       });
+    });
+
+    it('変換先が壊れた項目は使わず、その記録は旧 ID のまま残し、ほかの項目は変換する', async () => {
+      await writeJson(apmJsonPath(), {
+        dataVersion: '3',
+        core: {},
+        packages: {
+          broken: { id: 'broken', version: '1.0' },
+          unsafe: { id: 'unsafe', version: '1.0' },
+          old: { id: 'old', version: '2.0' },
+        },
+      });
+      const release = await holdDictDownload({
+        broken: null,
+        unsafe: '../escape',
+        old: 'author/new',
+      });
+      release();
+
+      await convertPackageIds(ctx, inst, 123);
+
+      expect((await readJson(apmJsonPath())).packages).toEqual({
+        broken: { id: 'broken', version: '1.0' },
+        unsafe: { id: 'unsafe', version: '1.0' },
+        'author/new': { id: 'author/new', version: '2.0' },
+      });
+    });
+
+    it('変換辞書がオブジェクトでなければ、記録は旧 ID のまま残す', async () => {
+      const before = {
+        dataVersion: '3',
+        core: {},
+        packages: { old: { id: 'old', version: '1.0' } },
+      };
+      await writeJson(apmJsonPath(), before);
+      const release = await holdDictDownload(['author/new']);
+      release();
+
+      await convertPackageIds(ctx, inst, 123);
+      expect((await readJson(apmJsonPath())).packages).toEqual(before.packages);
     });
 
     it('変換辞書を取得できなければ convertMod を書かず、旧 ID もそのまま残す', async () => {
