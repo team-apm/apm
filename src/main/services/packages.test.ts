@@ -1219,18 +1219,8 @@ describe('packages service', () => {
       expect(result).toBe('noScript');
     });
 
-    it('プラグインファイルが混ざっていれば containsPlugin', async () => {
-      // 非アーカイブ経路はファイル 1 つなので、プラグイン同梱の判定には
-      // スクリプトとプラグインを含むフォルダ構造が要る。tmp フォルダを
-      // 直接作って rename 経路に相当する形を再現する
-      const dir = path.join(mocks.userDataDir.value, 'Data/package');
-      const archivePath = path.join(dir, 'bundle.anm');
-      await writeFile(archivePath, 'x');
-      // 先にスクリプトを配置してから同じフォルダにプラグインを足すことは
-      // 非アーカイブ経路ではできないため、ここでは containsPlugin の判定は
-      // プラグインファイル単体で確認する
-      const pluginArchive = path.join(dir, 'plugin.auf');
-      await writeFile(pluginArchive, 'x');
+    it('プラグインだけでスクリプトが無ければ、containsPlugin ではなく noScript', async () => {
+      const pluginArchive = await makeScriptArchive('plugin.auf');
 
       const result = await installScriptArchive(
         ctx,
@@ -1415,14 +1405,13 @@ describe('packages service', () => {
         ).toEqual(['a.obj']);
       });
 
-      it('スクリプトが除外する名前にしか無いと、ほかのファイルを配置したあとで installFailed になる', async () => {
-        // 現行の挙動を固定する。配置したファイルは残り、記録は書かれない
+      it('スクリプトが除外する名前にしか無ければ noScript で、何も配置しない', async () => {
         const bundle = await makeBundle(['readme.anm', 'img.png']);
 
-        await expect(install(bundle)).resolves.toBe('installFailed');
-        expect(
-          await readdir(path.join(installationPath, 'script/cool')),
-        ).toEqual(['img.png']);
+        await expect(install(bundle)).resolves.toBe('noScript');
+        expect(await pathExists(path.join(installationPath, 'script'))).toBe(
+          false,
+        );
         expect(
           await pathExists(path.join(installationPath, 'packages.json')),
         ).toBe(false);

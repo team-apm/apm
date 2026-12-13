@@ -24,8 +24,7 @@ export type ScriptInstallPlan =
       scriptRoot: string;
       /** Entry names directly under scriptRoot to copy into script/{folder}. */
       copies: string[];
-      /** Undefined when no script file is left after the deny list. */
-      package: Packages['packages'][number] | undefined;
+      package: Packages['packages'][number];
     };
 
 // To avoid a bug in the library
@@ -97,19 +96,16 @@ export function planScriptInstall(
     isDirectory: e.type === 'directory',
   }));
   const scriptFiles = files.filter((f) => scriptExtRegex.test(f.filename));
-  const plan = {
-    status: 'install',
-    scriptRoot: root.dir,
-    copies: copied.map((e) => e.name),
-  } as const;
-  if (scriptFiles.length === 0) return { ...plan, package: undefined };
+  if (scriptFiles.length === 0) return { status: 'noScript' };
 
   const name = path.basename(
     scriptFiles[0].filename,
     path.extname(scriptFiles[0].filename),
   );
   return {
-    ...plan,
+    status: 'install',
+    scriptRoot: root.dir,
+    copies: copied.map((e) => e.name),
     package: {
       id: 'script_' + getHash(name),
       name: name,
