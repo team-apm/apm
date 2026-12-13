@@ -21,7 +21,7 @@ updates:
         update-types: ['version-update:semver-major']
       - dependency-name: 'eslint'
         update-types: ['version-update:semver-major']
-      - dependency-name: '@typescript-eslint/*'
+      - dependency-name: 'typescript-eslint'
         update-types: ['version-update:semver-major']
       - dependency-name: 'matcher'
         update-types: ['version-update:semver-major']
@@ -46,9 +46,6 @@ updates:
       eslint:
         patterns:
           - 'eslint*'
-      typescript-eslint:
-        patterns:
-          - '@typescript-eslint/*'
       prettier:
         patterns:
           - 'prettier*'
