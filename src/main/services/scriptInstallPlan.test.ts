@@ -32,6 +32,27 @@ describe('planScriptInstall', () => {
     ).toEqual({ status: 'containsPlugin' });
   });
 
+  it('配置元の外にあるプラグインでも containsPlugin', () => {
+    expect(
+      plan([dir('x', [dir('y', [file('a.obj')])]), file('p.auf')]),
+    ).toEqual({ status: 'containsPlugin' });
+  });
+
+  it('ファイルでもフォルダでもないものは、配置元の判定には使わず、コピーはする', () => {
+    const result = plan([
+      dir('x', [{ type: 'other', name: 'link.anm' }]),
+      file('a.anm'),
+    ]);
+
+    expect(result).toMatchObject({ status: 'install', scriptRoot: '' });
+    if (result.status !== 'install') return;
+    expect(result.copies).toEqual(['x', 'a.anm']);
+    expect(result.package?.files).toEqual([
+      { filename: 'script/cool/x', isDirectory: true },
+      { filename: 'script/cool/a.anm', isDirectory: false },
+    ]);
+  });
+
   it('スクリプトを直下に持つ最初のフォルダを、上から順に探して配置元にする', () => {
     const result = plan([
       file('top.png'),
