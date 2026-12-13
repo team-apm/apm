@@ -1406,6 +1406,22 @@ describe('packages service', () => {
         );
       });
 
+      it.each([
+        ['noScript', ['img.png'], 'cool'],
+        ['containsPlugin', ['a.anm', 'p.auf'], 'cool'],
+        ['installFailed', ['a.anm'], '../../evil'],
+      ])(
+        '%s のときは、展開したフォルダを残さない',
+        async (status, files, folder) => {
+          const bundle = await makeBundle(files);
+
+          await expect(install(bundle, { folder })).resolves.toBe(status);
+          expect(
+            await pathExists(path.join(path.dirname(bundle), 'tmp_b')),
+          ).toBe(false);
+        },
+      );
+
       it('深い階層にしかスクリプトが無くても、その階層を配置元にする', async () => {
         const bundle = await makeBundle(['x/y/a.obj', 'x/top.png']);
 
