@@ -1,4 +1,5 @@
 import log from 'electron-log';
+// eslint-disable-next-line no-restricted-imports -- 読めない理由(ENOENT・構文エラー・それ以外)で扱いを分けるため、readJson と parseLedger を分けて呼ぶ
 import { copy, readJson, rename } from 'fs-extra';
 import path from 'node:path';
 import { parseLedger } from '../shared/parse/ledger';

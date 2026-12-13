@@ -1,5 +1,6 @@
 import type { Packages } from 'apm-schema';
 import log from 'electron-log/main';
+// eslint-disable-next-line no-restricted-imports -- ローカルリポジトリの packages.json は apm が書いたもので、パーサを通さない
 import { existsSync, readJson, rm } from 'fs-extra';
 import path from 'node:path';
 import { convertV1PackageIds } from '../../shared/packageId';

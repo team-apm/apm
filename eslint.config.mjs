@@ -162,4 +162,29 @@ export default config(
       ],
     },
   },
+  {
+    // テストは書き込んだ結果を確かめるために読むので対象外
+    files: ['src/main/**/*.ts'],
+    ignores: ['**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: 'fs-extra',
+              importNames: [
+                'readJson',
+                'readJsonSync',
+                'readJSON',
+                'readJSONSync',
+              ],
+              message:
+                '外から来た JSON は読んだ地点で src/shared/parse/ のパーサに通す。パーサが要らないファイルなら、import の行に eslint-disable-next-line と理由を書く。',
+            },
+          ],
+        },
+      ],
+    },
+  },
 );
