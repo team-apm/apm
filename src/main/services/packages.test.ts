@@ -4,6 +4,7 @@ import {
   ensureDir,
   mkdtemp,
   pathExists,
+  readdir,
   readJson,
   remove,
   utimes,
@@ -1261,6 +1262,171 @@ describe('packages service', () => {
           path.resolve(installationPath, 'script', '../../evil'),
         ),
       ).toBe(false);
+    });
+
+    describe('展開後のフォルダ構造', () => {
+      // 拡張子の無いパスは展開されずにフォルダごと移されるので、
+      // 7za を使わずにアーカイブの中身と同じ構造を作れる
+      const makeBundle = async (files: string[]) => {
+        const bundle = path.join(mocks.userDataDir.value, 'Data/package/b');
+        for (const f of files) {
+          await ensureDir(path.dirname(path.join(bundle, f)));
+          await writeFile(path.join(bundle, f), f);
+        }
+        return bundle;
+      };
+      const install = (
+        archivePath: string,
+        matchInfo: Parameters<typeof installScriptArchive>[4] = {
+          folder: 'cool',
+        },
+      ) =>
+        installScriptArchive(
+          ctx,
+          inst,
+          archivePath,
+          'https://example.com/scripts',
+          matchInfo,
+        );
+      const readLocal = async () =>
+        (await readJson(path.join(installationPath, 'packages.json'))).packages;
+
+      it('スクリプトを直下に持つフォルダの中身を、除外する名前を除いて配置する', async () => {
+        const bundle = await makeBundle([
+          'readme.txt',
+          'top.png',
+          'inner/a.anm',
+          'inner/img.png',
+          'inner/README.md',
+          'inner/note.txt',
+          'inner/x.zip',
+          'inner/x.aup',
+          'inner/Copyright',
+          'inner/img/1.png',
+          'inner/doc/manual.html',
+          'inner/old/a.anm',
+          'inner/old_v1/a.anm',
+        ]);
+
+        await expect(install(bundle)).resolves.toBe('success');
+
+        const placed = path.join(installationPath, 'script/cool');
+        expect((await readdir(placed)).sort()).toEqual([
+          'a.anm',
+          'img',
+          'img.png',
+        ]);
+        expect(await pathExists(path.join(placed, 'img/1.png'))).toBe(true);
+      });
+
+      it('パッケージ情報を最初のスクリプト名から作り、ローカル packages.json に書く', async () => {
+        const bundle = await makeBundle(['a.anm', 'img/1.png']);
+
+        await install(bundle, {
+          folder: 'cool',
+          developer: 'dev',
+          dependencies: ['dep/x'],
+        });
+
+        const [pkg] = await readLocal();
+        expect({
+          ...pkg,
+          files: [...pkg.files].sort(
+            (x: { filename: string }, y: { filename: string }) =>
+              x.filename.localeCompare(y.filename),
+          ),
+        }).toEqual({
+          id: 'script_' + getHash('a'),
+          name: 'a',
+          overview: 'スクリプト',
+          description: 'スクリプト一覧: a.anm',
+          developer: 'dev',
+          dependencies: ['dep/x'],
+          pageURL: 'https://example.com/scripts',
+          downloadURLs: ['https://example.com/scripts'],
+          latestVersion: expect.stringMatching(/^\d{4}\/\d{2}\/\d{2}$/),
+          files: [
+            { filename: 'script/cool/a.anm', isDirectory: false },
+            { filename: 'script/cool/img', isDirectory: true },
+          ],
+        });
+      });
+
+      it('developer が無ければ - を書き、dependencies は書かない', async () => {
+        const bundle = await makeBundle(['a.anm']);
+
+        await install(bundle);
+
+        const [pkg] = await readLocal();
+        expect(pkg.developer).toBe('-');
+        expect(pkg).not.toHaveProperty('dependencies');
+      });
+
+      it('展開したフォルダをパッケージ ID の名前に変える', async () => {
+        const bundle = await makeBundle(['a.anm']);
+        const id = 'script_' + getHash('a');
+        const stale = path.join(path.dirname(bundle), id);
+        await ensureDir(stale);
+        await writeFile(path.join(stale, 'stale.txt'), 'x');
+
+        await install(bundle);
+
+        expect(await readdir(stale)).toEqual(['b']);
+      });
+
+      it('同じ ID の記録を置き換え、ほかのパッケージは残す', async () => {
+        const id = 'script_' + getHash('a');
+        await writeJson(path.join(installationPath, 'packages.json'), {
+          version: 3,
+          packages: [
+            { id, name: 'old' },
+            { id: 'other/pkg', name: 'other' },
+          ],
+        });
+        const bundle = await makeBundle(['a.anm']);
+
+        await install(bundle);
+
+        const local = await readJson(
+          path.join(installationPath, 'packages.json'),
+        );
+        expect(local.version).toBe(3);
+        expect(local.packages.map((p: { id: string }) => p.id)).toEqual([
+          'other/pkg',
+          id,
+        ]);
+      });
+
+      it('どの階層にでもプラグインがあれば containsPlugin で、何も配置しない', async () => {
+        const bundle = await makeBundle(['a.anm', 'deep/er/p.auf']);
+
+        await expect(install(bundle)).resolves.toBe('containsPlugin');
+        expect(await pathExists(path.join(installationPath, 'script'))).toBe(
+          false,
+        );
+      });
+
+      it('深い階層にしかスクリプトが無くても、その階層を配置元にする', async () => {
+        const bundle = await makeBundle(['x/y/a.obj', 'x/top.png']);
+
+        await expect(install(bundle)).resolves.toBe('success');
+        expect(
+          await readdir(path.join(installationPath, 'script/cool')),
+        ).toEqual(['a.obj']);
+      });
+
+      it('スクリプトが除外する名前にしか無いと、ほかのファイルを配置したあとで installFailed になる', async () => {
+        // 現行の挙動を固定する。配置したファイルは残り、記録は書かれない
+        const bundle = await makeBundle(['readme.anm', 'img.png']);
+
+        await expect(install(bundle)).resolves.toBe('installFailed');
+        expect(
+          await readdir(path.join(installationPath, 'script/cool')),
+        ).toEqual(['img.png']);
+        expect(
+          await pathExists(path.join(installationPath, 'packages.json')),
+        ).toBe(false);
+      });
     });
   });
 
