@@ -1,11 +1,12 @@
 import type { InstallationStatus } from '../shared/packageDisplay';
+import type { PackageId } from '../shared/packageId';
 import type { VerifiedPackageInfo } from '../shared/parse/packagesFile';
 
 /**
  * パッケージの定義(info)と、検出した type。getPackages が返す段階。
  */
 export type PackageDefinition = {
-  id: string;
+  id: PackageId;
   info: VerifiedPackageInfo;
   type: string[];
 };

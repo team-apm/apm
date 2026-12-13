@@ -1,13 +1,18 @@
 import type { Packages } from 'apm-schema';
+import { isPackageId, type PackageId } from '../packageId';
 import {
-  isSafeRelativePath,
   validatePackageInfo,
+  type WithSafePaths,
 } from '../packageInfoValidation';
 
 declare const verified: unique symbol;
 
+type PackageInfo = Packages['packages'][number];
+
 /** A package info that passed parsePackagesFile. */
-export type VerifiedPackageInfo = Packages['packages'][number] & {
+export type VerifiedPackageInfo = Omit<PackageInfo, 'id' | 'files'> & {
+  id: PackageId;
+  files: WithSafePaths<PackageInfo['files'][number]>[];
   readonly [verified]: true;
 };
 
@@ -35,7 +40,7 @@ export function parsePackagesFile(raw: unknown): {
   for (const entry of packages) {
     const id = (entry as { id?: unknown } | null)?.id;
     try {
-      if (typeof id !== 'string' || !isSafeRelativePath(id))
+      if (typeof id !== 'string' || !isPackageId(id))
         throw new TypeError(`An unsafe id was specified. ${id}`);
       validatePackageInfo(entry);
       result.packages.push(entry as VerifiedPackageInfo);

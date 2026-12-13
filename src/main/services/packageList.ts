@@ -9,6 +9,7 @@ import { states } from '../../shared/packageDisplay';
 import {
   convertV1LedgerPackages,
   convertV1PackageIds,
+  type PackageId,
   type PackageIdDict,
 } from '../../shared/packageId';
 import {
@@ -279,7 +280,7 @@ export async function adoptManuallyInstalledPackages(
   inst: Installation,
   packages: ResolvedPackage[],
 ): Promise<void> {
-  const adopted: { id: string; version: string }[] = [];
+  const adopted: { id: PackageId; version: string }[] = [];
   try {
     for (const p of packages.filter(
       (p) => p.installationStatus === states.manuallyInstalled,

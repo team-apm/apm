@@ -1,5 +1,6 @@
 import type { IpcMainInvokeEvent } from 'electron';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { PackageId } from '../../shared/packageId';
 import type Config from '../Config';
 import { packagesRouter } from './packages';
 import { t } from './trpc';
@@ -54,7 +55,7 @@ describe('installPackage / uninstallPackage は id だけを受け取る', () =>
     await expect(
       caller.installPackage({
         installationPath: '/inst',
-        id: 'author/listed',
+        id: 'author/listed' as PackageId,
         direct: false,
       }),
     ).resolves.toBe('success');
@@ -71,14 +72,14 @@ describe('installPackage / uninstallPackage は id だけを受け取る', () =>
     await expect(
       caller.installPackage({
         installationPath: '/inst',
-        id: 'author/unknown',
+        id: 'author/unknown' as PackageId,
         direct: false,
       }),
     ).rejects.toThrow('The package does not exist');
     await expect(
       caller.uninstallPackage({
         installationPath: '/inst',
-        id: 'author/unknown',
+        id: 'author/unknown' as PackageId,
       }),
     ).rejects.toThrow('The package does not exist');
 
@@ -89,7 +90,10 @@ describe('installPackage / uninstallPackage は id だけを受け取る', () =>
   it('インストール先の外を指す id はアンインストールせずに拒否する', async () => {
     mocks.getPackages.mockResolvedValue([{ ...listed, id: '../escape' }]);
     await expect(
-      caller.uninstallPackage({ installationPath: '/inst', id: '../escape' }),
+      caller.uninstallPackage({
+        installationPath: '/inst',
+        id: '../escape' as PackageId,
+      }),
     ).rejects.toThrow();
 
     expect(mocks.uninstallPackageFiles).not.toHaveBeenCalled();

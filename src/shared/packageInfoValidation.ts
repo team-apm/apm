@@ -5,6 +5,19 @@
 // ここで守るのはパス・コマンド・URL に到達するフィールドだけで、
 // 形の細部はサービス層(resolveInside / safeRemove / execFile)が二重に守る。
 
+declare const safeRelativePath: unique symbol;
+
+/** A path that passed isSafeRelativePath. */
+export type SafeRelativePath = string & { readonly [safeRelativePath]: true };
+
+/** A files[] entry whose paths passed isSafeRelativePath. */
+export type WithSafePaths<
+  F extends { filename: string; archivePath?: string },
+> = Omit<F, 'filename' | 'archivePath'> & {
+  filename: SafeRelativePath;
+  archivePath?: SafeRelativePath;
+};
+
 /** Control characters (C0 and DEL) that never appear in legitimate values. */
 // eslint-disable-next-line no-control-regex
 const CONTROL_CHARS = /[\x00-\x1f\x7f]/;
@@ -14,7 +27,7 @@ const CONTROL_CHARS = /[\x00-\x1f\x7f]/;
  * @param {string} value - A path from remote package data.
  * @returns {boolean} Whether the path is safe to join under a base folder.
  */
-export function isSafeRelativePath(value: string): boolean {
+export function isSafeRelativePath(value: string): value is SafeRelativePath {
   if (value === '' || CONTROL_CHARS.test(value)) return false;
   // 絶対パス(/ 始まり・\ 始まり・ドライブレター)は基点を無視できてしまう
   if (value.startsWith('/') || value.startsWith('\\')) return false;

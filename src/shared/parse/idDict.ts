@@ -1,5 +1,4 @@
-import type { PackageIdDict } from '../packageId';
-import { isSafeRelativePath } from '../packageInfoValidation';
+import { isPackageId, type PackageIdDict } from '../packageId';
 
 // ファイルごと拒否せず壊れた項目だけを落とすのは、落ちた項目はその旧 ID が
 // 変換されないだけで済むため。ファイルごと拒否すると convertMod が書かれず、
@@ -29,7 +28,7 @@ export function parseIdDict(raw: unknown): {
   for (const [oldId, newId] of Object.entries(raw)) {
     // 変換先はパッケージ一覧の id と同じ検証を通す。通らない ID のパッケージは
     // 一覧に出ないので、そこへ変換した導入記録はどのパッケージとも結びつかなくなる
-    if (typeof newId === 'string' && isSafeRelativePath(newId))
+    if (typeof newId === 'string' && isPackageId(newId))
       result.dict[oldId] = newId;
     else
       result.rejected.push({

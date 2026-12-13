@@ -1,5 +1,22 @@
 import type { Core } from 'apm-schema';
-import { isHttpUrl, isSafeRelativePath } from '../packageInfoValidation';
+import {
+  isHttpUrl,
+  isSafeRelativePath,
+  type WithSafePaths,
+} from '../packageInfoValidation';
+
+type Program = Core['aviutl'];
+
+/** A program of core.json whose file paths passed isSafeRelativePath. */
+export type VerifiedProgram = Omit<Program, 'files'> & {
+  files: WithSafePaths<Program['files'][number]>[];
+};
+
+/** A core.json that passed parseCoreFile. */
+export type VerifiedCore = Omit<Core, 'aviutl' | 'exedit'> & {
+  aviutl: VerifiedProgram;
+  exedit: VerifiedProgram;
+};
 
 // 壊れた要素だけを落とさずファイルごと拒否するのは、files から isUninstallOnly
 // の要素が落ちると本体の更新でユーザーの設定ファイルが上書きされるため。
@@ -58,12 +75,12 @@ function validateProgram(program: unknown, name: string): void {
  * Throws a TypeError if a field the services touch has an invalid shape or
  * breaks the invariants of paths or URLs.
  * @param {unknown} raw - The parsed JSON of a core.json file.
- * @returns {Core} The verified core info.
+ * @returns {VerifiedCore} The verified core info.
  */
-export function parseCoreFile(raw: unknown): Core {
+export function parseCoreFile(raw: unknown): VerifiedCore {
   if (!isObject(raw))
     throw new TypeError('core.json is expected to be an object.');
   validateProgram(raw.aviutl, 'aviutl');
   validateProgram(raw.exedit, 'exedit');
-  return raw as unknown as Core;
+  return raw as unknown as VerifiedCore;
 }

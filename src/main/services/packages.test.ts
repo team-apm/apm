@@ -16,6 +16,7 @@ import path from 'node:path';
 import { fromData } from 'ssri';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { states } from '../../shared/packageDisplay';
+import type { PackageId } from '../../shared/packageId';
 import { packagesRouter } from '../api/packages';
 import { t } from '../api/trpc';
 import Config from '../Config';
@@ -306,7 +307,7 @@ describe('packages service', () => {
       await ensureDir(path.join(installationPath, 'plugins'));
       await writeFile(path.join(installationPath, 'plugins/test.auf'), 'x');
       const ledger = await Ledger.load(installationPath);
-      await ledger.addPackage('author/plugin', '1.0');
+      await ledger.addPackage('author/plugin' as PackageId, '1.0');
 
       const { packages, manuallyInstalledFiles } =
         await resolveInstallationStatus(ctx, inst);
@@ -512,7 +513,7 @@ describe('packages service', () => {
       const converting = convertPackageIds(ctx, inst, 123);
       await vi.waitFor(() => expect(mocks.downloadFile).toHaveBeenCalled());
       const ledger = await Ledger.load(installationPath);
-      await ledger.addPackage('author/installed', '2.0');
+      await ledger.addPackage('author/installed' as PackageId, '2.0');
       expect(Object.keys((await readJson(apmJsonPath())).packages)).toEqual([
         'old',
         'author/installed',
@@ -1082,7 +1083,7 @@ describe('packages service', () => {
       await ensureDir(path.join(installationPath, 'plugins'));
       await writeFile(path.join(installationPath, 'plugins/target.auf'), 'x');
       const ledger = await Ledger.load(installationPath);
-      await ledger.addPackage('a/b', '1.0');
+      await ledger.addPackage('a/b' as PackageId, '1.0');
 
       const result = await uninstallPackageFiles(ctx, inst, {
         id: 'a/b',
@@ -1104,7 +1105,7 @@ describe('packages service', () => {
     it('isInstallOnly のファイルは削除しない', async () => {
       await writeFile(path.join(installationPath, 'keep.txt'), 'x');
       const ledger = await Ledger.load(installationPath);
-      await ledger.addPackage('a/keep', '1.0');
+      await ledger.addPackage('a/keep' as PackageId, '1.0');
 
       const result = await uninstallPackageFiles(ctx, inst, {
         id: 'a/keep',
@@ -1123,7 +1124,7 @@ describe('packages service', () => {
 
     it('インストール先の外を指す filename は削除に失敗し removeFailed', async () => {
       const ledger = await Ledger.load(installationPath);
-      await ledger.addPackage('a/evil', '1.0');
+      await ledger.addPackage('a/evil' as PackageId, '1.0');
 
       const result = await uninstallPackageFiles(ctx, inst, {
         id: 'a/evil',
@@ -1151,7 +1152,7 @@ describe('packages service', () => {
         ],
       });
       const ledger = await Ledger.load(installationPath);
-      await ledger.addPackage('script_abc', '2026/01/01');
+      await ledger.addPackage('script_abc' as PackageId, '2026/01/01');
 
       const result = await uninstallPackageFiles(ctx, inst, {
         id: 'script_abc',
@@ -1459,9 +1460,9 @@ describe('packages service', () => {
       const ledger = await Ledger.load(installationPath);
       await ledger.setCore('aviutl', '1.10');
       await ledger.setCore('exedit', '0.92');
-      await ledger.addPackage('b/x', '1.0');
-      await ledger.addPackage('a/y', '1.0');
-      await ledger.addPackage('script_z', '2026/01/01');
+      await ledger.addPackage('b/x' as PackageId, '1.0');
+      await ledger.addPackage('a/y' as PackageId, '1.0');
+      await ledger.addPackage('script_z' as PackageId, '2026/01/01');
 
       const share = await buildShareString(ctx, inst);
 
@@ -1475,7 +1476,7 @@ describe('packages service', () => {
   describe('getLedgerInstalledIds', () => {
     it('apm.json に記録済みの ID だけを返す', async () => {
       const ledger = await Ledger.load(installationPath);
-      await ledger.addPackage('a/b', '1.0');
+      await ledger.addPackage('a/b' as PackageId, '1.0');
 
       expect(await getLedgerInstalledIds(inst, ['a/b', 'c/d'])).toEqual([
         'a/b',

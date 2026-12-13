@@ -1,11 +1,14 @@
-import type { Core, Program } from 'apm-schema';
 import { app } from 'electron';
 import log from 'electron-log/main';
 // eslint-disable-next-line no-restricted-imports -- 読んだ値はそのまま parseCoreFile に通す
 import { existsSync, readJson } from 'fs-extra';
 import path from 'node:path';
 import { installedVersionText } from '../../shared/coreVersionText';
-import { parseCoreFile } from '../../shared/parse/coreFile';
+import {
+  parseCoreFile,
+  type VerifiedCore,
+  type VerifiedProgram,
+} from '../../shared/parse/coreFile';
 import type Config from '../Config';
 import { install, verifyFilesByCount } from '../install';
 import type { Installation } from '../installation';
@@ -32,9 +35,11 @@ import { existsTempFile } from './tempFile';
  * 旧 src/renderer/main/core.ts の getCoreInfo と同一の挙動
  * (未取得なら null、パースや形の検証の失敗はログして null)。
  * @param {ServiceContext} ctx - The service context.
- * @returns {Promise<Core | null>} An object parsed from core.json.
+ * @returns {Promise<VerifiedCore | null>} An object parsed from core.json.
  */
-export async function getCoreInfo(ctx: ServiceContext): Promise<Core | null> {
+export async function getCoreInfo(
+  ctx: ServiceContext,
+): Promise<VerifiedCore | null> {
   const { win, config } = ctx;
   const coreFile = existsTempFile(
     path.join('core', path.basename(await getCoreDataUrl(win, config))),
@@ -141,7 +146,7 @@ export async function getInstalledVersionTexts(
   if (inst.path && coreInfo) {
     const ledger = await inst.ledger();
     for (const program of ['aviutl', 'exedit'] as const) {
-      const progInfo: Program = coreInfo[program];
+      const progInfo: VerifiedProgram = coreInfo[program];
       const installedVersion = (await ledger.getCore(program)) ?? null;
       const filesVerified = verifyFilesByCount(inst.path, progInfo.files);
       texts[program] = installedVersionText(
@@ -186,7 +191,7 @@ export async function installCoreProgram(
     return 'noVersionData';
   }
 
-  const progInfo = coreInfo[program] as Program;
+  const progInfo = coreInfo[program];
   const release = progInfo.releases.find((r) => r.version === version);
   if (!release) {
     throw new Error(`No release found. program:${program} version:${version}`);

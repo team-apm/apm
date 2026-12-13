@@ -4,6 +4,7 @@ import { extractFull } from 'node-7z';
 import { chmodSync } from 'node:fs';
 import path from 'node:path';
 import win7zip from 'win-7zip';
+import type { SafeRelativePath } from '../shared/packageInfoValidation';
 import { resolveInside } from './apmPath';
 
 const isDevEnv = process.env.NODE_ENV === 'development';
@@ -113,10 +114,13 @@ async function unzip(zipPath: string, folderName?: string) {
  * Extracts the archive, or moves a non-archive file into its own folder, and
  * returns the folder to install from.
  * @param {string} archivePath - The downloaded file.
- * @param {string} [folderName] - The folder name. Defaults to the archive name (extracted) or `tmp_` + the file name (moved).
+ * @param {SafeRelativePath} [folderName] - The folder name. Defaults to the archive name (extracted) or `tmp_` + the file name (moved).
  * @returns {Promise<string>} The folder that contains the files.
  */
-export async function unzipOrMove(archivePath: string, folderName?: string) {
+export async function unzipOrMove(
+  archivePath: string,
+  folderName?: SafeRelativePath,
+) {
   if (isArchive(archivePath)) return await unzip(archivePath, folderName);
   // folderName は外部由来なので resolveInside を通す
   const newFolder = resolveInside(

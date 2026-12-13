@@ -1,3 +1,25 @@
+import {
+  isSafeRelativePath,
+  type SafeRelativePath,
+} from './packageInfoValidation';
+
+declare const packageId: unique symbol;
+
+/**
+ * A package id that passed isPackageId. Ids also name the extraction folder,
+ * so every package id is a safe relative path.
+ */
+export type PackageId = SafeRelativePath & { readonly [packageId]: true };
+
+/**
+ * Returns whether the value can be used as a package id.
+ * @param {string} value - An id from package data or the renderer.
+ * @returns {boolean} Whether the value is a valid package id.
+ */
+export function isPackageId(value: string): value is PackageId {
+  return isSafeRelativePath(value);
+}
+
 /**
  * データ v1 の旧パッケージ ID から現行 ID への変換辞書(convert.json の中身)。
  */

@@ -1,8 +1,6 @@
 import log from 'electron-log/main';
-import {
-  isHttpUrl,
-  isSafeRelativePath,
-} from '../../shared/packageInfoValidation';
+import { isPackageId, type PackageId } from '../../shared/packageId';
+import { isHttpUrl } from '../../shared/packageInfoValidation';
 import type { PackageDefinition } from '../../types/packageState';
 import type { Installation } from '../installation';
 import {
@@ -47,11 +45,11 @@ const scriptsListInput = (value: unknown): { update: boolean } => {
   return { update };
 };
 
-const packageIdInput = (value: unknown): string => {
+const packageIdInput = (value: unknown): PackageId => {
   if (typeof value !== 'string')
     throw new TypeError('id is expected to be a string.');
   // id は展開先フォルダ名になるため、files[].filename と同じ関門を通す
-  if (!isSafeRelativePath(value))
+  if (!isPackageId(value))
     throw new TypeError('id is expected to be a safe relative path.');
   return value;
 };
@@ -63,13 +61,13 @@ const packageIdInput = (value: unknown): string => {
  * パッケージ(任意のインストーラ・URL)を渡せてしまうため。
  * @param {ServiceContext} ctx - The service context.
  * @param {Installation} inst - The target installation.
- * @param {string} id - The package id.
+ * @param {PackageId} id - The package id.
  * @returns {Promise<Pick<PackageDefinition, 'id' | 'info'>>} The package.
  */
 async function findPackage(
   ctx: ServiceContext,
   inst: Installation,
-  id: string,
+  id: PackageId,
 ): Promise<Pick<PackageDefinition, 'id' | 'info'>> {
   const found = (await getPackages(ctx, inst)).find((p) => p.id === id);
   if (!found) throw new TypeError(`The package does not exist: ${id}`);
@@ -80,7 +78,7 @@ const installPackageInput = (
   value: unknown,
 ): {
   installationPath: string;
-  id: string;
+  id: PackageId;
   direct: boolean;
 } => {
   if (typeof value !== 'object' || value === null)
@@ -101,7 +99,7 @@ const uninstallPackageInput = (
   value: unknown,
 ): {
   installationPath: string;
-  id: string;
+  id: PackageId;
 } => {
   if (typeof value !== 'object' || value === null)
     throw new TypeError('An object is expected.');

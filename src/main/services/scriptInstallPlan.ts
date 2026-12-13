@@ -1,6 +1,7 @@
 import type { Packages } from 'apm-schema';
 import * as matcher from 'matcher';
 import path from 'node:path';
+import type { PackageId } from '../../shared/packageId';
 import { getHash } from '../getHash';
 
 export type FileTree = FileTreeEntry[];
@@ -24,7 +25,7 @@ export type ScriptInstallPlan =
       scriptRoot: string;
       /** Entry names directly under scriptRoot to copy into script/{folder}. */
       copies: string[];
-      package: Packages['packages'][number];
+      package: Packages['packages'][number] & { id: PackageId };
     };
 
 // To avoid a bug in the library
@@ -107,7 +108,7 @@ export function planScriptInstall(
     scriptRoot: root.dir,
     copies: copied.map((e) => e.name),
     package: {
-      id: 'script_' + getHash(name),
+      id: ('script_' + getHash(name)) as PackageId,
       name: name,
       overview: 'スクリプト',
       description:
@@ -119,6 +120,6 @@ export function planScriptInstall(
       downloadURLs: [url],
       latestVersion: date,
       files: files,
-    } as Packages['packages'][number],
+    } as Packages['packages'][number] & { id: PackageId },
   };
 }

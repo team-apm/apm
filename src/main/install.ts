@@ -1,13 +1,14 @@
 import { copy, existsSync } from 'fs-extra';
 import path from 'node:path';
+import type { SafeRelativePath } from '../shared/packageInfoValidation';
 import { resolveInside } from './apmPath';
 import { safeRemove } from './safeRemove';
 
 export type Files = {
-  filename: string;
+  filename: SafeRelativePath;
   isUninstallOnly?: boolean;
   isObsolete?: boolean;
-  archivePath?: string;
+  archivePath?: SafeRelativePath;
 }[];
 
 /**

@@ -12,6 +12,7 @@ import { add } from 'node-7z';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import type { SafeRelativePath } from '../shared/packageInfoValidation';
 import unzip, { isArchive, removeSymlinks, unzipOrMove } from './unzip';
 
 // The prebuilt 7za binary shipped by 7zip-bin is not always installed with
@@ -195,7 +196,7 @@ describe('unzipOrMove', () => {
     const file = path.join(dir, 'plugin.auf');
     await writeFile(file, 'auf');
 
-    const folder = await unzipOrMove(file, 'author/pkg');
+    const folder = await unzipOrMove(file, 'author/pkg' as SafeRelativePath);
 
     expect(folder).toBe(path.join(dir, 'author/pkg'));
     expect(await pathExists(path.join(folder, 'plugin.auf'))).toBe(true);
@@ -220,8 +221,8 @@ describe('unzipOrMove', () => {
     const file = path.join(dir, 'plugin.auf');
     await writeFile(file, 'auf');
 
-    await expect(unzipOrMove(file, '../escape')).rejects.toThrow(
-      'An invalid path outside the base folder was specified.',
-    );
+    await expect(
+      unzipOrMove(file, '../escape' as SafeRelativePath),
+    ).rejects.toThrow('An invalid path outside the base folder was specified.');
   });
 });
