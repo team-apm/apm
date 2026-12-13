@@ -9,6 +9,7 @@ import {
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import type { SafeRelativePath } from '../shared/packageInfoValidation';
 import { install, verifyFilesByCount } from './install';
 
 // 旧 src/renderer/main/common.ts の install / verifyFilesByCount の特性化テスト
@@ -34,20 +35,24 @@ describe('verifyFilesByCount', () => {
   it('通常ファイルがすべて存在すれば true', async () => {
     const inst = await makeTempDir('apm-verify-');
     await writeFile(path.join(inst, 'a.auf'), '');
-    expect(verifyFilesByCount(inst, [{ filename: 'a.auf' }])).toBe(true);
+    expect(
+      verifyFilesByCount(inst, [{ filename: 'a.auf' as SafeRelativePath }]),
+    ).toBe(true);
   });
 
   it('通常ファイルが欠けていれば false', async () => {
     const inst = await makeTempDir('apm-verify-');
-    expect(verifyFilesByCount(inst, [{ filename: 'a.auf' }])).toBe(false);
+    expect(
+      verifyFilesByCount(inst, [{ filename: 'a.auf' as SafeRelativePath }]),
+    ).toBe(false);
   });
 
   it('isUninstallOnly と isObsolete のファイルは数えない', async () => {
     const inst = await makeTempDir('apm-verify-');
     expect(
       verifyFilesByCount(inst, [
-        { filename: 'old.auf', isObsolete: true },
-        { filename: 'readme.txt', isUninstallOnly: true },
+        { filename: 'old.auf' as SafeRelativePath, isObsolete: true },
+        { filename: 'readme.txt' as SafeRelativePath, isUninstallOnly: true },
       ]),
     ).toBe(true);
   });
@@ -60,7 +65,12 @@ describe('install', () => {
     await writeFile(path.join(src, 'aviutl.exe'), 'exe');
     await writeFile(path.join(src, 'readme.txt'), 'readme');
 
-    await install(src, inst, [{ filename: 'aviutl.exe' }], true);
+    await install(
+      src,
+      inst,
+      [{ filename: 'aviutl.exe' as SafeRelativePath }],
+      true,
+    );
 
     expect(await readFile(path.join(inst, 'aviutl.exe'), 'utf8')).toBe('exe');
     expect(await pathExists(path.join(inst, 'readme.txt'))).toBe(true);
@@ -79,8 +89,8 @@ describe('install', () => {
       src,
       inst,
       [
-        { filename: 'exedit.auf' },
-        { filename: 'exedit.ini', isUninstallOnly: true },
+        { filename: 'exedit.auf' as SafeRelativePath },
+        { filename: 'exedit.ini' as SafeRelativePath, isUninstallOnly: true },
       ],
       true,
     );
@@ -102,7 +112,7 @@ describe('install', () => {
     await install(
       src,
       inst,
-      [{ filename: 'exedit.ini', isUninstallOnly: true }],
+      [{ filename: 'exedit.ini' as SafeRelativePath, isUninstallOnly: true }],
       true,
     );
 
@@ -117,7 +127,9 @@ describe('install', () => {
     await writeFile(path.join(src, 'plugin.auf'), 'plugin');
     await writeFile(path.join(src, 'readme.txt'), 'readme');
 
-    await install(src, inst, [{ filename: 'plugins/plugin.auf' }]);
+    await install(src, inst, [
+      { filename: 'plugins/plugin.auf' as SafeRelativePath },
+    ]);
 
     expect(await readFile(path.join(inst, 'plugins/plugin.auf'), 'utf8')).toBe(
       'plugin',
@@ -132,7 +144,10 @@ describe('install', () => {
     await writeFile(path.join(src, 'x64/plugin.auf'), 'x64 plugin');
 
     await install(src, inst, [
-      { filename: 'plugins/plugin.auf', archivePath: 'x64' },
+      {
+        filename: 'plugins/plugin.auf' as SafeRelativePath,
+        archivePath: 'x64' as SafeRelativePath,
+      },
     ]);
 
     expect(await readFile(path.join(inst, 'plugins/plugin.auf'), 'utf8')).toBe(
@@ -147,8 +162,8 @@ describe('install', () => {
     await writeFile(path.join(inst, 'old.auf'), 'old');
 
     await install(src, inst, [
-      { filename: 'plugin.auf' },
-      { filename: 'old.auf', isObsolete: true },
+      { filename: 'plugin.auf' as SafeRelativePath },
+      { filename: 'old.auf' as SafeRelativePath, isObsolete: true },
     ]);
 
     expect(await pathExists(path.join(inst, 'old.auf'))).toBe(false);
@@ -162,9 +177,9 @@ describe('install', () => {
     await writeFile(path.join(inst, 'keep.ini'), 'user setting');
 
     await install(src, inst, [
-      { filename: 'plugin.auf' },
-      { filename: 'config.ini', isUninstallOnly: true },
-      { filename: 'keep.ini', isUninstallOnly: true },
+      { filename: 'plugin.auf' as SafeRelativePath },
+      { filename: 'config.ini' as SafeRelativePath, isUninstallOnly: true },
+      { filename: 'keep.ini' as SafeRelativePath, isUninstallOnly: true },
     ]);
 
     expect(await readFile(path.join(inst, 'config.ini'), 'utf8')).toBe(
@@ -181,7 +196,7 @@ describe('install', () => {
     const inst = await makeTempDir('apm-install-dst-');
 
     await expect(
-      install(src, inst, [{ filename: 'missing.auf' }]),
+      install(src, inst, [{ filename: 'missing.auf' as SafeRelativePath }]),
     ).rejects.toThrow();
   });
 
@@ -197,7 +212,10 @@ describe('install', () => {
       install(
         src,
         inst,
-        [{ filename: 'aviutl.exe' }, { filename: 'exedit.auf' }],
+        [
+          { filename: 'aviutl.exe' as SafeRelativePath },
+          { filename: 'exedit.auf' as SafeRelativePath },
+        ],
         true,
       ),
     ).rejects.toThrow('Could not verify that the files was installed.');
@@ -211,7 +229,10 @@ describe('install', () => {
 
     await expect(
       install(src, inst, [
-        { filename: 'plugins/apm-install-secret.txt', archivePath: '..' },
+        {
+          filename: 'plugins/apm-install-secret.txt' as SafeRelativePath,
+          archivePath: '..' as SafeRelativePath,
+        },
       ]),
     ).rejects.toThrow(/invalid path/);
     expect(
@@ -227,7 +248,7 @@ describe('install', () => {
     await writeFile(path.join(src, 'escaped.auf'), 'evil');
 
     await expect(
-      install(src, inst, [{ filename: '../escaped.auf' }]),
+      install(src, inst, [{ filename: '../escaped.auf' as SafeRelativePath }]),
     ).rejects.toThrow(/invalid path/);
     expect(await pathExists(outside)).toBe(false);
   });

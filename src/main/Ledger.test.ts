@@ -3,6 +3,7 @@ import { promises as fsPromises } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { PackageId } from '../shared/packageId';
 import Ledger from './Ledger';
 
 // 壊れた apm.json の読み込みテストでエラーログがテスト出力を汚さないようにする
@@ -108,7 +109,7 @@ describe('Ledger', () => {
       const ledger = await Ledger.load(installationPath);
 
       // 既定値へ倒れていれば書き込みが効く
-      await ledger.addPackage('author/plugin', '1.0');
+      await ledger.addPackage('author/plugin' as PackageId, '1.0');
       expect(await ledger.hasPackage('author/plugin')).toBe(true);
       expect(
         (await readJson(Ledger.getPath(installationPath))).packages,
@@ -181,7 +182,9 @@ describe('Ledger', () => {
         await fsPromises.mkdir(`${jsonPath}.broken-2026-01-02T03-04-05-678Z`);
 
         const ledger = await Ledger.load(installationPath);
-        await expect(ledger.addPackage('author/new', '1.0')).rejects.toThrow();
+        await expect(
+          ledger.addPackage('author/new' as PackageId, '1.0'),
+        ).rejects.toThrow();
 
         expect(await readJson(jsonPath)).toEqual(original);
       } finally {
@@ -195,7 +198,7 @@ describe('Ledger', () => {
       await writeJson(jsonPath, { dataVersion: '3', core: {}, packages: [] });
 
       const ledger = await Ledger.load(installationPath);
-      await ledger.addPackage('author/plugin', '1.0');
+      await ledger.addPackage('author/plugin' as PackageId, '1.0');
 
       expect((await readJson(jsonPath)).packages).toEqual({
         'author/plugin': { id: 'author/plugin', version: '1.0' },
@@ -298,7 +301,7 @@ describe('Ledger', () => {
       const ledger = await Ledger.load(installationPath);
 
       await ledger.setCore('aviutl', '1.10');
-      await ledger.addPackage('author/plugin', 'v1.2.3');
+      await ledger.addPackage('author/plugin' as PackageId, 'v1.2.3');
 
       expect(await readJson(jsonPath)).toEqual({
         dataVersion: '3',
@@ -316,7 +319,7 @@ describe('Ledger', () => {
       const installationPath = await makeInstPath();
       const ledger = await Ledger.load(installationPath);
 
-      await ledger.addPackage('author/plugin.en', 'v1.0.0');
+      await ledger.addPackage('author/plugin.en' as PackageId, 'v1.0.0');
 
       expect(
         (await readJson(Ledger.getPath(installationPath))).packages,
@@ -330,8 +333,8 @@ describe('Ledger', () => {
       const installationPath = await makeInstPath();
       const ledger = await Ledger.load(installationPath);
 
-      await ledger.addPackage('author/plugin.en', 'v1.0.0');
-      await ledger.addPackage('author/plugin', 'v2.0.0');
+      await ledger.addPackage('author/plugin.en' as PackageId, 'v1.0.0');
+      await ledger.addPackage('author/plugin' as PackageId, 'v2.0.0');
 
       // パス経由だと addPackage('author/plugin') が
       // packages['author/plugin'] を丸ごと置き換えて前者を消していた
@@ -347,7 +350,7 @@ describe('Ledger', () => {
       const installationPath = await makeInstPath();
       const ledger = await Ledger.load(installationPath);
 
-      await ledger.addPackage('author/plugin.en', 'v1.0.0');
+      await ledger.addPackage('author/plugin.en' as PackageId, 'v1.0.0');
       await ledger.removePackage('author/plugin.en');
 
       expect(
@@ -363,8 +366,8 @@ describe('Ledger', () => {
       const ledger = await Ledger.load(installationPath);
 
       await ledger.addPackages([
-        { id: 'author/a', version: '1.0' },
-        { id: 'author/b', version: '2.0' },
+        { id: 'author/a' as PackageId, version: '1.0' },
+        { id: 'author/b' as PackageId, version: '2.0' },
       ]);
 
       expect((await readJson(jsonPath)).packages).toEqual({
@@ -390,7 +393,7 @@ describe('Ledger', () => {
       const writer = await Ledger.load(installationPath);
       await writer.setCore('aviutl', '1.10');
       await writer.setCore('exedit', '0.92');
-      await writer.addPackage('author/plugin', 'v1.2.3');
+      await writer.addPackage('author/plugin' as PackageId, 'v1.2.3');
 
       expect(await readJson(Ledger.getPath(installationPath))).toEqual({
         dataVersion: '3',
@@ -424,8 +427,8 @@ describe('Ledger', () => {
         Ledger.load(installationPath),
       ]);
       await Promise.all([
-        installer.addPackage('author/installed', '1.0'),
-        adopter.addPackage('author/adopted', '2.0'),
+        installer.addPackage('author/installed' as PackageId, '1.0'),
+        adopter.addPackage('author/adopted' as PackageId, '2.0'),
       ]);
 
       const json = await readJson(Ledger.getPath(installationPath));

@@ -2,6 +2,7 @@ import log from 'electron-log';
 // eslint-disable-next-line no-restricted-imports -- 読めない理由(ENOENT・構文エラー・それ以外)で扱いを分けるため、readJson と parseLedger を分けて呼ぶ
 import { copy, readJson, rename } from 'fs-extra';
 import path from 'node:path';
+import type { PackageId } from '../shared/packageId';
 import { parseLedger } from '../shared/parse/ledger';
 import { type LedgerObject } from '../types/ledger';
 import { writeJsonAtomic } from './writeJsonAtomic';
@@ -211,18 +212,18 @@ class Ledger {
 
   /**
    * Adds the information of the package to `apm.json`.
-   * @param {string} id - The ID of the package
+   * @param {PackageId} id - The ID of the package
    * @param {string} version - The version of the package
    */
-  public async addPackage(id: string, version: string) {
+  public async addPackage(id: PackageId, version: string) {
     await this.addPackages([{ id, version }]);
   }
 
   /**
    * Adds the information of the packages to `apm.json`, writing once.
-   * @param {{ id: string; version: string }[]} entries - The packages to add
+   * @param {{ id: PackageId; version: string }[]} entries - The packages to add
    */
-  public async addPackages(entries: { id: string; version: string }[]) {
+  public async addPackages(entries: { id: PackageId; version: string }[]) {
     if (entries.length === 0) return;
     const packages = this.packagesRecord();
     for (const { id, version } of entries) packages[id] = { id, version };
