@@ -156,9 +156,6 @@ export async function installScriptArchive(
     await Promise.all(copies.map((c) => copy(c.src, c.dest)));
 
     const newPackage = plan.package;
-    // 配置する前に止めないのは、配置してから失敗する現行の挙動を、
-    // 構造だけを変える段階では保つため
-    if (!newPackage) throw new Error('No script file is left to record.');
 
     // Rename the extracted folder
     const newPath = path.join(path.dirname(unzippedPath), newPackage.id);

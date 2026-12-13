@@ -1415,14 +1415,13 @@ describe('packages service', () => {
         ).toEqual(['a.obj']);
       });
 
-      it('スクリプトが除外する名前にしか無いと、ほかのファイルを配置したあとで installFailed になる', async () => {
-        // 現行の挙動を固定する。配置したファイルは残り、記録は書かれない
+      it('スクリプトが除外する名前にしか無ければ noScript で、何も配置しない', async () => {
         const bundle = await makeBundle(['readme.anm', 'img.png']);
 
-        await expect(install(bundle)).resolves.toBe('installFailed');
-        expect(
-          await readdir(path.join(installationPath, 'script/cool')),
-        ).toEqual(['img.png']);
+        await expect(install(bundle)).resolves.toBe('noScript');
+        expect(await pathExists(path.join(installationPath, 'script'))).toBe(
+          false,
+        );
         expect(
           await pathExists(path.join(installationPath, 'packages.json')),
         ).toBe(false);

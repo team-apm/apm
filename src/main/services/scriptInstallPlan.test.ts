@@ -47,7 +47,7 @@ describe('planScriptInstall', () => {
     expect(result).toMatchObject({ status: 'install', scriptRoot: '' });
     if (result.status !== 'install') return;
     expect(result.copies).toEqual(['x', 'a.anm']);
-    expect(result.package?.files).toEqual([
+    expect(result.package.files).toEqual([
       { filename: 'script/cool/x', isDirectory: true },
       { filename: 'script/cool/a.anm', isDirectory: false },
     ]);
@@ -127,12 +127,9 @@ describe('planScriptInstall', () => {
     });
   });
 
-  it('スクリプトが除外する名前にしか無ければ、配置はするがパッケージ情報は作らない', () => {
+  it('スクリプトが除外する名前にしか無ければ noScript', () => {
     expect(plan([file('readme.anm'), file('img.png')])).toEqual({
-      status: 'install',
-      scriptRoot: '',
-      copies: ['img.png'],
-      package: undefined,
+      status: 'noScript',
     });
   });
 });
