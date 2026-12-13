@@ -9,13 +9,10 @@ import {
   rename,
   rm,
 } from 'fs-extra';
-import * as matcher from 'matcher';
 import path from 'node:path';
-import { asyncFlatMap } from '../../shared/asyncFlatMap';
 import { convertV1PackageIds } from '../../shared/packageId';
 import { parseScriptsFile } from '../../shared/parse/scriptsFile';
 import { resolveInside } from '../apmPath';
-import { getHash } from '../getHash';
 import type { Installation } from '../installation';
 import { unzipOrMove } from '../unzip';
 import { writeJsonAtomic } from '../writeJsonAtomic';
@@ -28,6 +25,13 @@ import {
   type InstallPackageResult,
 } from './packageInstall';
 import { getIdDict, getPackagesWithStatus } from './packageList';
+import {
+  type FileTree,
+  type FileTreeEntry,
+  isMatch,
+  planScriptInstall,
+  type ScriptMatchInfo,
+} from './scriptInstallPlan';
 import type { ServiceContext } from './serviceContext';
 
 /**
@@ -82,15 +86,22 @@ export async function getScriptsList(ctx: ServiceContext, update: boolean) {
   return result;
 }
 
-// To avoid a bug in the library
-// https://github.com/sindresorhus/matcher/issues/32
-const isMatch = (
-  input: string | readonly string[],
-  pattern: readonly string[],
-) => pattern.some((p) => matcher.isMatch(input, p));
-
 export type InstallScriptResult =
   'success' | 'noScript' | 'containsPlugin' | 'installFailed';
+
+const readTree = async (dir: string): Promise<FileTree> =>
+  Promise.all(
+    (await fsReaddir(dir, { withFileTypes: true })).map(
+      async (d): Promise<FileTreeEntry> =>
+        d.isDirectory()
+          ? {
+              type: 'directory',
+              name: d.name,
+              entries: await readTree(path.join(dir, d.name)),
+            }
+          : { type: d.isFile() ? 'file' : 'other', name: d.name },
+    ),
+  );
 
 /**
  * Unzips the downloaded script archive, verifies and copies the script files,
@@ -103,10 +114,7 @@ export type InstallScriptResult =
  * @param {Installation} inst - The target installation.
  * @param {string} archivePath - Path to the downloaded archive.
  * @param {string} url - The URL of the script distribution page.
- * @param {object} matchInfo - The matched script information.
- * @param {string} matchInfo.folder - A folder name to copy the scripts into.
- * @param {string} [matchInfo.developer] - The developer of the script.
- * @param {string[]} [matchInfo.dependencies] - Dependencies of the script.
+ * @param {ScriptMatchInfo} matchInfo - The matched script information.
  * @returns {Promise<InstallScriptResult>} The result of the installation.
  */
 export async function installScriptArchive(
@@ -114,123 +122,47 @@ export async function installScriptArchive(
   inst: Installation,
   archivePath: string,
   url: string,
-  matchInfo: { folder: string; developer?: string; dependencies?: string[] },
+  matchInfo: ScriptMatchInfo,
 ): Promise<InstallScriptResult> {
-  const pluginExtRegex = /\.(auf|aui|auo|auc|aul)$/;
-  const scriptExtRegex = /\.(anm|obj|cam|tra|scn)$/;
-
-  const searchScriptRoot = async (dirName: string): Promise<string[]> => {
-    const dirents = await fsReaddir(dirName, {
-      withFileTypes: true,
-    });
-    return dirents.find((i) => i.isFile() && scriptExtRegex.test(i.name))
-      ? [dirName]
-      : await asyncFlatMap(
-          dirents.filter((i) => i.isDirectory()),
-          (i) => searchScriptRoot(path.join(dirName, i.name)),
-        );
-  };
-
-  const extExists = async (
-    dirName: string,
-    regex: RegExp,
-  ): Promise<boolean> => {
-    const dirents = await fsReaddir(dirName, {
-      withFileTypes: true,
-    });
-    return dirents.filter((i) => i.isFile() && regex.test(i.name)).length > 0
-      ? true
-      : (
-          await asyncFlatMap(
-            dirents.filter((i) => i.isDirectory()),
-            (i) => extExists(path.join(dirName, i.name), regex),
-          )
-        ).some((e) => e);
-  };
-
   try {
     const unzippedPath = await unzipOrMove(archivePath);
+    const plan = planScriptInstall(
+      await readTree(unzippedPath),
+      url,
+      matchInfo,
+      getDate(),
+    );
 
-    if (!(await extExists(unzippedPath, scriptExtRegex))) {
+    if (plan.status === 'noScript') {
       log.error('No script files are included.');
       return 'noScript';
     }
-    if (await extExists(unzippedPath, pluginExtRegex)) {
+    if (plan.status === 'containsPlugin') {
       log.error('Plugin files are included.');
       return 'containsPlugin';
     }
 
-    // Copying files
-    const denyList = [
-      '*readme*',
-      '*copyright*',
-      '*.txt',
-      '*.zip',
-      '*.aup',
-      '*.md',
-      'doc',
-      'old',
-      'old_*',
-    ];
-    const scriptRoot = (await searchScriptRoot(unzippedPath))[0];
     // folder は scripts.json(リモート)由来。インストール先の外に出る指定を
     // 書き込み前に弾く
     const scriptFolder = resolveInside(inst.path, 'script', matchInfo.folder);
-    const entriesToCopy = (
-      await fsReaddir(scriptRoot, {
-        withFileTypes: true,
-      })
-    )
-      .filter((p) => !isMatch([p.name], denyList))
-      .map((p) => {
-        return {
-          src: path.join(scriptRoot, p.name),
-          dest: resolveInside(scriptFolder, p.name),
-          filename: path
-            .join('script', matchInfo.folder, p.name)
-            .replaceAll('\\', '/'),
-          isDirectory: p.isDirectory(),
-        };
-      });
+    const copies = plan.copies.map((name) => ({
+      src: path.join(unzippedPath, plan.scriptRoot, name),
+      dest: resolveInside(scriptFolder, name),
+    }));
     await mkdir(scriptFolder, {
       recursive: true,
     });
-    await Promise.all(
-      entriesToCopy.map((filePath) => copy(filePath.src, filePath.dest)),
-    );
+    await Promise.all(copies.map((c) => copy(c.src, c.dest)));
 
-    // Constructing package information
-    const files = entriesToCopy.map((i) => {
-      return { filename: i.filename, isDirectory: i.isDirectory };
-    });
-
-    const filteredFiles = files.filter((f) => scriptExtRegex.test(f.filename));
-    const name = path.basename(
-      filteredFiles[0].filename,
-      path.extname(filteredFiles[0].filename),
-    );
-    const id = 'script_' + getHash(name);
+    const newPackage = plan.package;
+    // 配置する前に止めないのは、配置してから失敗する現行の挙動を、
+    // 構造だけを変える段階では保つため
+    if (!newPackage) throw new Error('No script file is left to record.');
 
     // Rename the extracted folder
-    const newPath = path.join(path.dirname(unzippedPath), id);
+    const newPath = path.join(path.dirname(unzippedPath), newPackage.id);
     if (existsSync(newPath)) await rm(newPath, { recursive: true });
     await rename(unzippedPath, newPath);
-
-    // Save package information
-    const newPackage = {
-      id: id,
-      name: name,
-      overview: 'スクリプト',
-      description:
-        'スクリプト一覧: ' +
-        filteredFiles.map((f) => path.basename(f.filename)).join(', '),
-      developer: matchInfo?.developer ?? '-',
-      dependencies: matchInfo?.dependencies,
-      pageURL: url,
-      downloadURLs: [url] as [string, ...string[]],
-      latestVersion: getDate(),
-      files: files,
-    };
 
     // 旧 parseJson.addPackage と同一の挙動(既存一覧の ID 変換込み)
     const localPackagesPath = inst.localRepoPath;
@@ -238,8 +170,10 @@ export async function installScriptArchive(
       ? ((await readJson(localPackagesPath)) as Packages).packages
       : [];
     convertV1PackageIds(localPackages, await getIdDict(ctx));
-    const newLocalPackages = localPackages.filter((p) => p.id !== id);
-    newLocalPackages.push(newPackage as Packages['packages'][number]);
+    const newLocalPackages = localPackages.filter(
+      (p) => p.id !== newPackage.id,
+    );
+    newLocalPackages.push(newPackage);
     await writeJsonAtomic(localPackagesPath, {
       version: 3,
       packages: newLocalPackages,
