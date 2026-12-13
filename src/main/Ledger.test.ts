@@ -130,6 +130,99 @@ describe('Ledger', () => {
     });
   });
 
+  describe('形の崩れた apm.json', () => {
+    const listBackups = async (installationPath: string) =>
+      (await fsPromises.readdir(installationPath)).filter((name) =>
+        name.startsWith('apm.json.broken-'),
+      );
+
+    it('壊れた記録だけを外し、ほかの記録を残したまま書き戻して元を退避する', async () => {
+      const installationPath = await makeInstPath();
+      const jsonPath = Ledger.getPath(installationPath);
+      const original = {
+        dataVersion: '3',
+        core: { aviutl: '1.10' },
+        packages: {
+          'author/kept': { id: 'author/kept', version: '1.0' },
+          'author/broken': null,
+        },
+      };
+      await writeJson(jsonPath, original);
+
+      const ledger = await Ledger.load(installationPath);
+
+      expect(await ledger.hasPackage('author/kept')).toBe(true);
+      expect(await ledger.hasPackage('author/broken')).toBe(false);
+      expect(await readJson(jsonPath)).toEqual({
+        dataVersion: '3',
+        core: { aviutl: '1.10' },
+        packages: { 'author/kept': { id: 'author/kept', version: '1.0' } },
+      });
+      const backups = await listBackups(installationPath);
+      expect(backups).toHaveLength(1);
+      expect(await readJson(path.join(installationPath, backups[0]))).toEqual(
+        original,
+      );
+    });
+
+    it('元を退避できないあいだは、外した記録を apm.json から消さない', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      try {
+        vi.setSystemTime(new Date('2026-01-02T03:04:05.678Z'));
+        const installationPath = await makeInstPath();
+        const jsonPath = Ledger.getPath(installationPath);
+        const original = {
+          dataVersion: '3',
+          core: {},
+          packages: { 'author/broken': null },
+        };
+        await writeJson(jsonPath, original);
+        // 退避先に同名のディレクトリを置き、複製を失敗させる
+        await fsPromises.mkdir(`${jsonPath}.broken-2026-01-02T03-04-05-678Z`);
+
+        const ledger = await Ledger.load(installationPath);
+        await expect(ledger.addPackage('author/new', '1.0')).rejects.toThrow();
+
+        expect(await readJson(jsonPath)).toEqual(original);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('packages が配列でも、そのあとの記録が書き込まれる', async () => {
+      const installationPath = await makeInstPath();
+      const jsonPath = Ledger.getPath(installationPath);
+      await writeJson(jsonPath, { dataVersion: '3', core: {}, packages: [] });
+
+      const ledger = await Ledger.load(installationPath);
+      await ledger.addPackage('author/plugin', '1.0');
+
+      expect((await readJson(jsonPath)).packages).toEqual({
+        'author/plugin': { id: 'author/plugin', version: '1.0' },
+      });
+    });
+
+    it('旧バージョンが書いた形はそのまま読み、退避も書き戻しもしない', async () => {
+      const installationPath = await makeInstPath();
+      const jsonPath = Ledger.getPath(installationPath);
+      const v1 = {
+        core: { aviutl: '1.00' },
+        packages: {
+          'author/pkg': { id: 'author/pkg', version: '1.0', repository: 'x' },
+        },
+        convertMod: 1650000000000,
+      };
+      await writeJson(jsonPath, v1);
+
+      const ledger = await Ledger.load(installationPath);
+
+      expect(await ledger.getDataVersion()).toBeUndefined();
+      expect(await ledger.getConvertMod()).toBe(1650000000000);
+      expect(await readJson(jsonPath)).toEqual(v1);
+      expect(await listBackups(installationPath)).toEqual([]);
+    });
+  });
+
   describe('既存の apm.json', () => {
     it('読み込んだ内容を保ったまま書き足す', async () => {
       const installationPath = await makeInstPath();

@@ -1,8 +1,12 @@
 import log from 'electron-log';
-import { readJson, rename } from 'fs-extra';
+import { copy, readJson, rename } from 'fs-extra';
 import path from 'node:path';
+import { parseLedger } from '../shared/parse/ledger';
 import { type LedgerObject } from '../types/ledger';
 import { writeJsonAtomic } from './writeJsonAtomic';
+
+const backupPathOf = (path: string) =>
+  `${path}.broken-${new Date().toISOString().replace(/[:.]/g, '-')}`;
 
 // 導入記録(ユビキタス言語の Ledger)。ディスク上の実体はインストール
 // フォルダ直下の apm.json で、ファイル名は互換のため変えない
@@ -25,6 +29,8 @@ class Ledger {
   private object!: LedgerObject;
   // 後から呼んだ save の内容がファイルに残るよう直列化する
   private saveQueue: Promise<void> = Promise.resolve();
+  // 崩れた記録を外したまま、元の apm.json をまだ退避できていないときの退避先
+  private pendingBackup: string | undefined;
 
   /**
    * Gets the path to `apm.json`.
@@ -74,17 +80,29 @@ class Ledger {
       // 次の書き込みで元の記録を消すので、退避もせず呼び出し元へ投げる
       if (!(e instanceof SyntaxError)) throw e;
     }
-    // typeof null === 'object' なので null と配列も通ってしまう。通すと
-    // 書き込みが例外になり(null)、あるいは JSON.stringify が付加プロパティを
-    // 落として(配列)、以後の書き込みが永久に捨てられる。壊れたファイルとして扱う
-    if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
-      this.object = value as LedgerObject;
-    } else {
+    let parsed: ReturnType<typeof parseLedger>;
+    try {
+      parsed = parseLedger(value);
+    } catch {
       // 手で直せるよう、上書きする前に元のファイルを残す
-      const backupPath = `${path}.broken-${new Date().toISOString().replace(/[:.]/g, '-')}`;
+      const backupPath = backupPathOf(path);
       await rename(path, backupPath);
       log.error(`Invalid apm.json was moved to ${backupPath}.`);
       this.object = { dataVersion: '3', core: {}, packages: {} };
+      return this;
+    }
+    this.object = parsed.ledger;
+    if (parsed.problems.length > 0) {
+      // 書き戻しを次の書き込みまで待つと、書き込みの無いまま起動するたびに
+      // 退避が増える。移動で退避すると、書き戻す前に落ちたとき残した記録まで
+      // apm.json から消える
+      this.pendingBackup = backupPathOf(path);
+      log.error(
+        `${parsed.problems.join(' ')} Removing them from apm.json after copying the original to ${this.pendingBackup}.`,
+      );
+      // 書き戻せなくても読み込みは失敗させない。失敗させると、書き込みの
+      // 無い一覧の表示までできなくなる。次の書き込みで退避から再び試す
+      await this.save().catch((e) => log.error(e));
     }
 
     return this;
@@ -95,9 +113,15 @@ class Ledger {
    * @returns {Promise<void>} A promise that resolves when the object is saved.
    */
   private save(): Promise<void> {
-    const queued = this.saveQueue.then(() =>
-      writeJsonAtomic(this.path, this.object, { spaces: 2 }),
-    );
+    const queued = this.saveQueue.then(async () => {
+      // 崩れた記録を外した内容で上書きする前に、元を必ず残す。退避に
+      // 失敗したら書かない
+      if (this.pendingBackup) {
+        await copy(this.path, this.pendingBackup);
+        this.pendingBackup = undefined;
+      }
+      await writeJsonAtomic(this.path, this.object, { spaces: 2 });
+    });
     // 失敗は呼び出し元へは queued で伝播させ、後続の書き込みは止めない
     this.saveQueue = queued.catch(() => {});
     return queued;
