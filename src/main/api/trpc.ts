@@ -60,8 +60,12 @@ const installationMiddleware = t.middleware(async ({ getRawInput, next }) => {
             ?.installationPath === 'string'
         ? (raw as { installationPath: string }).installationPath
         : null;
-  if (installationPath === null)
-    throw new TypeError('installationPath is expected to be a string.');
+  // '' は renderer のストアの「まだ決まっていない」。通すと path.join が
+  // 相対パスにし、main の作業フォルダへ読み書きしてしまう
+  if (!installationPath)
+    throw new TypeError(
+      'installationPath is expected to be a non-empty string.',
+    );
   return next({ ctx: { inst: openInstallation(installationPath) } });
 });
 
