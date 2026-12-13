@@ -16,10 +16,16 @@ export function parseIdDict(raw: unknown): {
   dict: PackageIdDict;
   rejected: { oldId: string; reason: string }[];
 } {
-  if (typeof raw !== 'object' || raw === null || Array.isArray(raw))
-    throw new TypeError('convert.json is expected to be an object.');
-
   const result: ReturnType<typeof parseIdDict> = { dict: {}, rejected: [] };
+  // ルートが壊れていても throw しない。getIdDict は取得先ごとの一覧の
+  // 読み込みから呼ばれるので、throw すると一覧がすべての取得先で空になる
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+    result.rejected.push({
+      oldId: '(root)',
+      reason: 'convert.json is expected to be an object.',
+    });
+    return result;
+  }
   for (const [oldId, newId] of Object.entries(raw)) {
     // 変換先はパッケージ一覧の id と同じ検証を通す。通らない ID のパッケージは
     // 一覧に出ないので、そこへ変換した導入記録はどのパッケージとも結びつかなくなる

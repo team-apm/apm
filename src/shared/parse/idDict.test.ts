@@ -25,7 +25,9 @@ describe('parseIdDict', () => {
     ['null', null],
     ['配列', ['author/new']],
     ['文字列', 'author/new'],
-  ])('ルートが%sならファイルごと拒否する', (_, raw) => {
-    expect(() => parseIdDict(raw)).toThrow(TypeError);
+  ])('ルートが%sなら空の辞書を返し、拒否として知らせる', (_, raw) => {
+    const { dict, rejected } = parseIdDict(raw);
+    expect(dict).toEqual({});
+    expect(rejected).toHaveLength(1);
   });
 });

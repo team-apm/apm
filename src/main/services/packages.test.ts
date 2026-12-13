@@ -552,20 +552,18 @@ describe('packages service', () => {
       });
     });
 
-    it('変換辞書がオブジェクトでなければ throw し、apm.json は書き換えない', async () => {
+    it('変換辞書がオブジェクトでなければ、記録は旧 ID のまま残す', async () => {
       const before = {
         dataVersion: '3',
         core: {},
-        packages: {},
+        packages: { old: { id: 'old', version: '1.0' } },
       };
       await writeJson(apmJsonPath(), before);
       const release = await holdDictDownload(['author/new']);
       release();
 
-      await expect(convertPackageIds(ctx, inst, 123)).rejects.toThrow(
-        TypeError,
-      );
-      expect(await readJson(apmJsonPath())).toEqual(before);
+      await convertPackageIds(ctx, inst, 123);
+      expect((await readJson(apmJsonPath())).packages).toEqual(before.packages);
     });
 
     it('変換辞書を取得できなければ convertMod を書かず、旧 ID もそのまま残す', async () => {
