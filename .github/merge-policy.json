@@ -34,7 +34,8 @@
     "pinned": [
       "@electron-forge/",
       "@electron-internal/extract-zip",
-      "extract-zip"
+      "extract-zip",
+      "monaco-editor"
     ]
   }
 }
