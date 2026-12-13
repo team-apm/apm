@@ -5,6 +5,7 @@ import {
   mkdtemp,
   pathExists,
   remove,
+  rename,
   symlink,
   writeFile,
 } from 'fs-extra';
@@ -76,7 +77,7 @@ describe('unzip', () => {
 
     const targetPath = await unzip(zipPath);
 
-    expect(targetPath).toBe(path.join(dir, 'fixture'));
+    expect(targetPath).toBe(path.join(dir, 'tmp_fixture'));
     expect(await pathExists(path.join(targetPath, 'hello.txt'))).toBe(true);
   }, 30000);
 
@@ -116,6 +117,23 @@ describe('unzip', () => {
     expect(await pathExists(path.join(root, 'escaped'))).toBe(false);
   }, 60000);
 
+  it('archive.zip という名前でも、ダウンロードしたアーカイブの置き場を消さない', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'apm-unzip-'));
+    tempDirs.push(root);
+    const archiveDir = path.join(root, 'Data', 'package', 'archive');
+    await ensureDir(archiveDir);
+    const zipPath = path.join(archiveDir, 'archive.zip');
+    await rename(await createZipFixture(archiveDir), zipPath);
+    const otherCache = path.join(archiveDir, 'other.zip');
+    await writeFile(otherCache, 'cached');
+
+    const targetPath = await unzip(zipPath);
+
+    expect(await pathExists(path.join(targetPath, 'hello.txt'))).toBe(true);
+    expect(await pathExists(zipPath)).toBe(true);
+    expect(await pathExists(otherCache)).toBe(true);
+  }, 30000);
+
   it('前回の展開物を残さない', async () => {
     // 同じパッケージを更新すると targetPath が再利用される。overwrite だけだと
     // 旧バージョンにしか無かったファイルが残り、install() のディレクトリコピーで
@@ -123,7 +141,7 @@ describe('unzip', () => {
     const dir = await mkdtemp(path.join(os.tmpdir(), 'apm-unzip-'));
     tempDirs.push(dir);
     const zipPath = await createZipFixture(dir);
-    const targetPath = path.join(dir, 'fixture');
+    const targetPath = path.join(dir, 'tmp_fixture');
     await ensureDir(path.join(targetPath, 'sub'));
     await writeFile(path.join(targetPath, 'stale.txt'), 'old version');
     await writeFile(path.join(targetPath, 'sub', 'nested.txt'), 'old version');

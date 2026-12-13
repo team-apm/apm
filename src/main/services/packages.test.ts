@@ -1,3 +1,4 @@
+import { path7za } from '7zip-bin';
 import type { BrowserWindow, IpcMainInvokeEvent } from 'electron';
 import {
   chmod,
@@ -11,6 +12,7 @@ import {
   writeFile,
   writeJson,
 } from 'fs-extra';
+import { execFileSync } from 'node:child_process';
 import * as os from 'node:os';
 import path from 'node:path';
 import { fromData } from 'ssri';
@@ -1205,6 +1207,37 @@ describe('packages service', () => {
       const ledger = await Ledger.load(installationPath);
       expect(await ledger.hasPackage(local.packages[0].id)).toBe(true);
     });
+
+    it('アーカイブ名がパッケージ ID と同じでも、展開したスクリプトをインストールする', async () => {
+      const srcDir = await makeTempDir('apm-zipsrc-');
+      await writeFile(path.join(srcDir, 'cool.anm'), 'script body');
+      const archiveDir = path.join(
+        mocks.userDataDir.value,
+        'Data/package/archive',
+      );
+      await ensureDir(archiveDir);
+      const id = 'script_' + getHash('cool');
+      const archivePath = path.join(archiveDir, `${id}.zip`);
+      execFileSync(path7za, ['a', archivePath, path.join(srcDir, '*')]);
+
+      const result = await installScriptArchive(
+        ctx,
+        inst,
+        archivePath,
+        'https://example.com/scripts',
+        { folder: 'cool' },
+      );
+
+      expect(result).toBe('success');
+      expect(
+        await pathExists(path.join(installationPath, 'script/cool/cool.anm')),
+      ).toBe(true);
+      expect(
+        await pathExists(
+          path.join(mocks.userDataDir.value, 'Data/package', id, 'cool.anm'),
+        ),
+      ).toBe(true);
+    }, 30000);
 
     it('スクリプトファイルが無ければ noScript', async () => {
       const archivePath = await makeScriptArchive('readme.txt');

@@ -60,7 +60,7 @@ export async function removeSymlinks(dir: string) {
 /**
  * Unzips zip archive.
  * @param {string} zipPath - A path to zip archive.
- * @param {string} [folderName] - Name of the extracted folder.
+ * @param {string} [folderName] - Name of the extracted folder. Defaults to `tmp_` + the archive name.
  * @returns {Promise<string>} A path to unzipped directory.
  */
 async function unzip(zipPath: string, folderName?: string) {
@@ -77,7 +77,7 @@ async function unzip(zipPath: string, folderName?: string) {
     );
     return resolveInside(
       base,
-      folderName ?? path.basename(zipPath, path.extname(zipPath)),
+      folderName ?? 'tmp_' + path.basename(zipPath, path.extname(zipPath)),
     );
   };
   const targetPath = getTargetPath();
@@ -114,7 +114,7 @@ async function unzip(zipPath: string, folderName?: string) {
  * Extracts the archive, or moves a non-archive file into its own folder, and
  * returns the folder to install from.
  * @param {string} archivePath - The downloaded file.
- * @param {SafeRelativePath} [folderName] - The folder name. Defaults to the archive name (extracted) or `tmp_` + the file name (moved).
+ * @param {SafeRelativePath} [folderName] - The folder name. Defaults to `tmp_` + the archive name without its extension (extracted) or `tmp_` + the file name (moved).
  * @returns {Promise<string>} The folder that contains the files.
  */
 export async function unzipOrMove(
