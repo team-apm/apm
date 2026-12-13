@@ -28,6 +28,12 @@ describe('parseScriptsFile', () => {
     expect(parseScriptsFile(s)).toEqual(s);
   });
 
+  it('空の folder は script フォルダの直下として通す', () => {
+    const s = scriptsFile();
+    s.scripts[0].folder = '';
+    expect(parseScriptsFile(s)).toEqual(s);
+  });
+
   it.each([
     [
       'scripts が配列でない',

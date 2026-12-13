@@ -44,7 +44,11 @@ function validateScript(script: unknown): void {
   }
 
   const { folder, developer, dependencies } = script;
-  if (typeof folder !== 'string' || !isSafeRelativePath(folder))
+  // 空の folder はスキーマが禁じておらず、script フォルダの直下に入る
+  if (
+    typeof folder !== 'string' ||
+    (folder !== '' && !isSafeRelativePath(folder))
+  )
     throw new TypeError(`An unsafe folder was specified in scripts. ${folder}`);
   // developer と dependencies はローカルの packages.json にそのまま書かれる。
   // 無いときは installScriptArchive が補うので、スキーマ上は必須でも通す
