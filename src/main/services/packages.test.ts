@@ -1219,18 +1219,8 @@ describe('packages service', () => {
       expect(result).toBe('noScript');
     });
 
-    it('プラグインファイルが混ざっていれば containsPlugin', async () => {
-      // 非アーカイブ経路はファイル 1 つなので、プラグイン同梱の判定には
-      // スクリプトとプラグインを含むフォルダ構造が要る。tmp フォルダを
-      // 直接作って rename 経路に相当する形を再現する
-      const dir = path.join(mocks.userDataDir.value, 'Data/package');
-      const archivePath = path.join(dir, 'bundle.anm');
-      await writeFile(archivePath, 'x');
-      // 先にスクリプトを配置してから同じフォルダにプラグインを足すことは
-      // 非アーカイブ経路ではできないため、ここでは containsPlugin の判定は
-      // プラグインファイル単体で確認する
-      const pluginArchive = path.join(dir, 'plugin.auf');
-      await writeFile(pluginArchive, 'x');
+    it('プラグインだけでスクリプトが無ければ、containsPlugin ではなく noScript', async () => {
+      const pluginArchive = await makeScriptArchive('plugin.auf');
 
       const result = await installScriptArchive(
         ctx,
