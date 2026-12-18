@@ -3788,13 +3788,14 @@ electron-debug@^4.1.0:
     electron-is-dev "^3.0.1"
     electron-localshortcut "^3.2.1"
 
-electron-dl@^4.0.0:
-  version "4.0.0"
-  resolved "https://registry.yarnpkg.com/electron-dl/-/electron-dl-4.0.0.tgz#413929460cb6bf91257378d262e904787d10e03d"
-  integrity sha512-USiB9816d2JzKv0LiSbreRfTg5lDk3lWh0vlx/gugCO92ZIJkHVH0UM18EHvKeadErP6Xn4yiTphWzYfbA2Ong==
+electron-dl@^5.0.0:
+  version "5.0.0"
+  resolved "https://registry.yarnpkg.com/electron-dl/-/electron-dl-5.0.0.tgz#cd6bcc0c139421123955e7137423ba49bda545f5"
+  integrity sha512-AA0nwwvuv92GUOvAvD705XA7EEHOLusA+A/x1XicYEVFS3s00vMdgRXkDbgKg0s4Kkd12hpnFaFY1gspYSWRag==
   dependencies:
     ext-name "^5.0.0"
-    pupa "^3.1.0"
+    is-safe-filename "^0.1.1"
+    pupa "^3.3.0"
     unused-filename "^4.0.1"
 
 electron-installer-common@^0.10.2:
@@ -5397,6 +5398,11 @@ is-regex@^1.2.1:
     has-tostringtag "^1.0.2"
     hasown "^2.0.2"
 
+is-safe-filename@^0.1.1:
+  version "0.1.1"
+  resolved "https://registry.yarnpkg.com/is-safe-filename/-/is-safe-filename-0.1.1.tgz#fb22eead097c614c47aa674de5d79a1648a53e66"
+  integrity sha512-4SrR7AdnY11LHfDKTZY1u6Ga3RuxZdl3YKWWShO5iyuG5h8QS4GD2tOb04peBJ5I7pXbR+CGBNEhTcwK+FzN3g==
+
 is-set@^2.0.3:
   version "2.0.3"
   resolved "https://registry.yarnpkg.com/is-set/-/is-set-2.0.3.tgz#8ab209ea424608141372ded6e0cb200ef1d9d01d"
@@ -6990,10 +6996,10 @@ punycode@^2.1.0:
   resolved "https://registry.yarnpkg.com/punycode/-/punycode-2.3.1.tgz#027422e2faec0b25e1549c3e1bd8309b9133b6e5"
   integrity sha512-vYt7UD1U9Wg6138shLtLOvdAu+8DsC/ilFtEVHcH+wydcSpNE20AfSOduf6MkRFahL5FY7X1oU7nKVZFtfq8Fg==
 
-pupa@^3.1.0:
-  version "3.3.0"
-  resolved "https://registry.yarnpkg.com/pupa/-/pupa-3.3.0.tgz#bc4036f9e8920c08ad472bc18fb600067cb83810"
-  integrity sha512-LjgDO2zPtoXP2wJpDjZrGdojii1uqO0cnwKoIoUzkfS98HDmbeiGmYiXo3lXeFlq2xvne1QFQhwYXSUCLKtEuA==
+pupa@^3.3.0:
+  version "3.3.1"
+  resolved "https://registry.yarnpkg.com/pupa/-/pupa-3.3.1.tgz#bf8fad62d471b2d160163475b5bdc42f920ded17"
+  integrity sha512-Ipw0WvAx3c9+Tdm263nQLdyT5hfA/XrCK0C7k6l1TrtXp7duQUKtv4hJmAIxUdU5nBs9rqxiowC8Jh/DW17gqA==
   dependencies:
     escape-goat "^4.0.0"
 
