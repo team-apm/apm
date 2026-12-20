@@ -22,11 +22,12 @@ Electron の 3 窓 + main プロセス。窓はすべて `sandbox: true`。
 src/
   shared/     electron 完全非依存の純粋モジュール(main / renderer 両方から import 可)。
               ユニットテストの主対象。fs 依存の可否は AGENTS.md 落とし穴を参照
-  lib/        renderer から使う electron 依存モジュール(ipcWrapper = preload 専用)
-  common/     preload 専用 IPC のチャンネル名定義(ipc.ts)
+    parse/    外から読んだ JSON の検証(packages.json / コア / list.json /
+              scripts / ID 変換辞書 / apm.json)
   main/       main プロセス(下記)
   renderer/   窓ごとの UI(上の表を参照)。main/ 配下はタブ単位
-              (aviutl / packages / nicommons / settings / others)
+              (aviutl / packages / nicommons / settings / others)。
+              直下の ipcWrapper.ts は preload 専用、trpc.ts は tRPC の React 文脈
   types/      型定義
 ```
 
@@ -36,6 +37,7 @@ main プロセスの内訳:
 src/main/
   index.ts        エントリ(ログ・config 初期化、app イベント、ハンドラ登録)
   windows.ts      窓生成(splash / main / about)+ tRPC ハンドラの張り付け
+  aboutWindow.ts  about 窓を開く関数の登録(生成は windows.ts)
   ipcHandlers.ts  preload 専用 IPC ハンドラの登録(エラーダイアログのみ)
   api/            tRPC ルーター(index = 集約、trpc = middleware、
                   ドメイン別ルーターの procedure から services/ を呼ぶ。
@@ -43,11 +45,16 @@ src/main/
   services/       ビジネスロジック(packageList / packageInstall /
                   packageUninstall / scriptInstall / packageShare / core /
                   download / modList / migration / appUpdate / settings /
-                  nicommons / browser)
+                  nicommons / browser / cache)と、その部品(installFlow =
+                  アーカイブの取得・整合性の検証・配置を束ねる共通の手順、scriptInstallPlan、
+                  tempFile、serviceContext = 親ウィンドウと設定の束ね)
   Config.ts       electron-store による設定
   installation.ts インストール先の集約 Installation(path / ledger() /
                   localRepoPath)。ユースケース系 services が受け取る
   Ledger.ts       導入記録 Ledger = {installationPath}/apm.json の読み書き
+  その他          fs・OS に依存する部品(install / unzip / resolvePath /
+                  safeRemove / writeJsonAtomic / integrity / apmPath /
+                  shortcut / squirrel / getHash / joinUrlOrPath)
 ```
 
 ## データフロー(パッケージ管理の中核)
