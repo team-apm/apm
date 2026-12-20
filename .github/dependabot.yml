@@ -11,8 +11,6 @@ updates:
     ignore:
       - dependency-name: 'electron'
         update-types: ['version-update:semver-major']
-      - dependency-name: 'electron-store'
-        update-types: ['version-update:semver-major']
       - dependency-name: '@electron-forge/*'
         update-types: ['version-update:semver-major']
       - dependency-name: '@trpc/*'
@@ -22,8 +20,6 @@ updates:
       - dependency-name: 'eslint'
         update-types: ['version-update:semver-major']
       - dependency-name: 'typescript-eslint'
-        update-types: ['version-update:semver-major']
-      - dependency-name: 'matcher'
         update-types: ['version-update:semver-major']
     groups:
       # 依存は条件に合う最初のグループに入る。下のグループに major だけを残すため先頭に置く
