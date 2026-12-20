@@ -84,10 +84,10 @@ export function openBrowser(
 
       item.once('done', (_event, state) => {
         history.push(...item.getURLChain(), item.getFilename());
-        // Chromium は完了時に中間ファイル(.crdownload)を savePath へ
-        // リネームして確定する。state を見ずに resolve すると、中断時に
-        // 存在しないパス(あるいは前回の取得で残った古いファイル)を
-        // 「取得成功」として先へ渡してしまう。
+        // Electron は中間ファイルを使わず savePath へ直接書くので、中断すると
+        // 書きかけ(あるいは前回の取得で残った古いファイル)が savePath に
+        // 残る。state を見ずに resolve すると、それを「取得成功」として
+        // 呼び出し側へ渡してしまう。
         resolve(
           state === 'completed'
             ? { status: 'completed', savePath: item.getSavePath(), history }
