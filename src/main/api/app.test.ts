@@ -8,6 +8,7 @@ import { appProcedures } from './app';
 import { t } from './trpc';
 
 const mocks = vi.hoisted(() => ({
+  writeText: vi.fn(),
   showItemInFolder: vi.fn(),
   openPath: vi.fn(),
   logFilePath: { value: '' },
@@ -16,7 +17,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('electron', () => ({
   app: { getVersion: () => '0.0.0', getName: () => 'apm', quit: vi.fn() },
   BrowserWindow: { getFocusedWindow: () => null },
-  clipboard: { writeText: vi.fn() },
+  clipboard: { writeText: mocks.writeText },
   dialog: { showMessageBox: vi.fn(), showOpenDialog: vi.fn() },
   shell: {
     showItemInFolder: mocks.showItemInFolder,
@@ -45,6 +46,16 @@ vi.mock('../services/appUpdate', () => ({
 const caller = t.createCallerFactory(t.router(appProcedures))({
   event: {} as IpcMainInvokeEvent,
   config: {} as Config,
+});
+
+describe('writeClipboardText', () => {
+  it('クリップボードへの書き込みが失敗したら、呼び出し側にも失敗を返す', async () => {
+    mocks.writeText.mockRejectedValueOnce(new Error('clipboard busy'));
+
+    await expect(caller.writeClipboardText({ text: 'a' })).rejects.toThrow(
+      'clipboard busy',
+    );
+  });
 });
 
 describe('openLogFolder', () => {

@@ -110,9 +110,9 @@ export const appProcedures = {
       : dialog.showOpenDialog(options));
     return dir.filePaths;
   }),
-  writeClipboardText: procedure.input(clipboardInput).mutation(({ input }) => {
-    clipboard.writeText(input.text);
-  }),
+  writeClipboardText: procedure
+    .input(clipboardInput)
+    .mutation(({ input }) => clipboard.writeText(input.text)),
   // 手動更新テーブル(React)の apm 更新ボタン。silent = false で
   // 「最新版です」のダイアログまで main 側が表示する
   checkUpdate: procedure.mutation(async () => {
