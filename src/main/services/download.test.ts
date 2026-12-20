@@ -1,8 +1,10 @@
-import type { BrowserWindow } from 'electron';
+import type { BrowserWindow, DownloadItem } from 'electron';
+import { download } from 'electron-dl';
 import {
   ensureDir,
   mkdtemp,
   pathExists,
+  readdir,
   readFile,
   remove,
   writeFile,
@@ -132,6 +134,93 @@ describe('downloadFile の関門', () => {
     expect(second).toBe(first);
     // 中身を見ずに返す(整合性の検証は呼び出し側の責務)
     expect(await readFile(first, 'utf8')).toBe('cached');
+  });
+});
+
+describe('downloadFile のネットワーク経路', () => {
+  const tempDirs: string[] = [];
+  let active = 0;
+  let maxActive = 0;
+
+  // Chromium と同じく、保存先のフォルダを作ってから中身を書く
+  const fakeDownload = (body: (url: string) => string) =>
+    vi.mocked(download).mockImplementation(async (_win, url, opt) => {
+      active++;
+      maxActive = Math.max(maxActive, active);
+      await new Promise((r) => setTimeout(r, 20));
+      await ensureDir(opt!.directory!);
+      await writeFile(path.join(opt!.directory!, opt!.filename!), body(url));
+      active--;
+      return {} as DownloadItem;
+    });
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    active = 0;
+    maxActive = 0;
+    const root = await mkdtemp(path.join(os.tmpdir(), 'apm-dl-net-'));
+    tempDirs.push(root);
+    mocks.userDataDir.value = path.join(root, 'userData');
+  });
+
+  afterEach(async () => {
+    await Promise.all(tempDirs.splice(0).map((dir) => remove(dir)));
+  });
+
+  it('落とした中身を保存先に置き、そのパスを返す', async () => {
+    fakeDownload((url) => `body of ${url}`);
+
+    const result = await downloadFile(win, 'https://example.com/list.json', {
+      subDir: 'package',
+    });
+
+    expect(result).toBe(
+      path.join(mocks.userDataDir.value, 'Data', 'package', 'list.json'),
+    );
+    expect(await readFile(result, 'utf8')).toBe(
+      'body of https://example.com/list.json',
+    );
+  });
+
+  it('同じ保存先への並行ダウンロードは、どちらも完全なファイルを返し、ほかのファイルを残さない', async () => {
+    fakeDownload(() => 'x'.repeat(1000));
+    const url = 'https://example.com/list.json';
+
+    const [a, b] = await Promise.all([
+      downloadFile(win, url, { subDir: 'package' }),
+      downloadFile(win, url, { subDir: 'package' }),
+    ]);
+
+    expect(a).toBe(b);
+    expect(await readFile(a, 'utf8')).toBe('x'.repeat(1000));
+    expect(await readdir(path.dirname(a))).toEqual(['list.json']);
+  });
+
+  it('失敗したダウンロードは保存先にファイルを残さない', async () => {
+    // Chromium は中断しても書きかけを残すので、書いてから失敗させる
+    vi.mocked(download).mockImplementation(async (_win, _url, opt) => {
+      await ensureDir(opt!.directory!);
+      await writeFile(path.join(opt!.directory!, opt!.filename!), 'partial');
+      throw new Error('interrupted');
+    });
+
+    await expect(
+      downloadFile(win, 'https://example.com/list.json', { subDir: 'package' }),
+    ).rejects.toThrow('interrupted');
+    expect(
+      await readdir(path.join(mocks.userDataDir.value, 'Data', 'package')),
+    ).toEqual([]);
+  });
+
+  it('別のファイルのダウンロードは並行して進む', async () => {
+    fakeDownload(() => 'x');
+
+    await Promise.all([
+      downloadFile(win, 'https://example.com/a.json'),
+      downloadFile(win, 'https://example.com/b.json'),
+    ]);
+
+    expect(maxActive).toBe(2);
   });
 });
 

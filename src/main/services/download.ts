@@ -1,16 +1,12 @@
 import { app, BrowserWindow, type DownloadItem } from 'electron';
 import { CancelError, download } from 'electron-dl';
-import fs, { mkdir } from 'fs-extra';
+import log from 'electron-log/main';
+import fs, { mkdir, remove, rename } from 'fs-extra';
+import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { isParent } from '../apmPath';
 import { getHash } from '../getHash';
 import { isArchive } from '../unzip';
-
-// electron-dl の download() は session 共有の will-download リスナーを呼び出しの
-// たびに登録し、リスナーは自分宛てでない DownloadItem にも savePath を設定する。
-// そのため並行実行すると保存先の取り違えや同一ファイルへの同時書き込み
-// (Windows ではロック違反で interrupted)が起きる。呼び出しを直列化して回避する
-let downloadChain: Promise<void> = Promise.resolve();
 
 // 受信バイト数がこの時間増えなかったらダウンロードを停滞と見なして中断する(#2399)
 const STALL_TIMEOUT_MS = 30_000;
@@ -110,12 +106,16 @@ export async function downloadFile(
   if (loadCache && fs.existsSync(retFilePath)) return retFilePath;
 
   if (url.startsWith('http')) {
-    const run = downloadChain.then(() => downloadWithStallGuard(win, url, opt));
-    downloadChain = run.then(
-      (): void => undefined,
-      (): void => undefined,
-    );
-    await run;
+    // 同じ保存先を並行して落としたときの Chromium の挙動に頼らないよう、
+    // 呼び出しごとに別の名前で落としてから置き換える
+    const partName = `${opt.filename}.${randomUUID()}.part`;
+    try {
+      await downloadWithStallGuard(win, url, { ...opt, filename: partName });
+      await rename(path.join(opt.directory, partName), retFilePath);
+    } catch (e) {
+      await remove(path.join(opt.directory, partName)).catch(log.error);
+      throw e;
+    }
   } else {
     await mkdir(path.dirname(retFilePath), { recursive: true });
     fs.copyFileSync(url, retFilePath);
