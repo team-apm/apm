@@ -16,9 +16,9 @@ AviUtl Package Manager (apm) — AviUtl のプラグイン・スクリプトを�
 ## コマンド
 
 ```
-yarn lint       # prettier --check + eslint(報告のみ。自動修正は yarn fix)
+yarn lint       # prettier --check + eslint + 依存の固定の照合(報告のみ。自動修正は yarn fix)
 yarn lint:ts    # tsc --noEmit
-yarn test       # vitest run (src/**/*.test.ts)
+yarn test       # vitest run (src/**/*.test.{ts,tsx})
 yarn package    # electron-forge package(ThirdPartyNotices 生成込み)
 yarn test:e2e   # Playwright E2E (e2e/)。パッケージ版を起動するため先に yarn package が必要。--user-data-dir で一時 userData を渡して起動するため実プロファイルは汚さない
 yarn start      # 開発起動
@@ -37,7 +37,7 @@ PR 前に上記 3 つ(lint / lint:ts / test)がすべて緑であること。
 - Windows メイン。明らかなクラッシュは直す。ビルドは 3 OS 継続 — mac/Linux 版に確たる実需要があるからではなく、開発環境が macOS であること(開発者自身の動作確認に必要)と、ファイル操作中心のアプリでクロスプラットフォーム維持コストが低いことが理由。維持コストが上がったら縮小を検討してよい
 - dataURL は自由入力を維持(allowlist しない)。防御は `src/main/resolvePath.ts` の同一オリジン + 親ディレクトリ脱出禁止 + 未承認オリジン追加時の一度だけの確認ダイアログ(#2377)+ README/SECURITY での注意喚起
 - i18n は後回し(まず日本語のまま。英語 UI は #1879)
-- メジャー依存更新は 1 PR = 1 major(dependabot は major を ignore — 下の「既知の固定」)
+- メジャー依存更新は 1 PR = 1 major。dependabot が major を止めるのは「既知の固定」の表にある依存だけで、ほかの依存の major は dependabot が PR を出す。`groups` にまとめた依存(`eslint*` など)は、major も 1 本の PR にまとめて出す
 - テスト: ユニットは Vitest。electron に依存しない純粋関数を優先してテストする
 - `src/shared/` = electron 完全非依存の純粋モジュール(main / renderer 両方から import 可)。electron や fs に依存するものは `src/main/` に置く(preload から使うものは `src/renderer/` 直下)
 
@@ -61,7 +61,7 @@ PR 前に上記 3 つ(lint / lint:ts / test)がすべて緑であること。
 | `@electron-forge/*`                                                    | 完全固定。dependabot は major を上げず、ncu は上げない。merge-gate は判断に回す         | plugin-vite は公式に experimental で、README に「API 安定性の保証は無い / マイナーで破壊的変更が入りうる」と明記されている。forge を上げるときは Vite プラグインの移行手順(リリースノート)を先に読む。`@electron-forge/*` はすべて同じバージョンに揃える                                                                                                                                                                                                                                                                   |
 | `monaco-editor`                                                        | 完全固定。ncu は上げない。merge-gate は判断に回す                                       | 0.x なので、minor でも破壊的変更が入りうる。`vite.plugins.config.ts` が `min/vs` を丸ごと同梱しており、`MONACO_EXCLUDED` が古くなると、ビルドは通るのに起動時に落ちる                                                                                                                                                                                                                                                                                                                                                      |
 | `@trpc/*`、`@tanstack/react-query`                                     | dependabot は major を上げない                                                          | `@trpc/tanstack-react-query` が react-query の major を peer 依存で指定しているので、react-query だけを先に上げると peer 依存を満たさなくなる。tRPC と同時に上げる                                                                                                                                                                                                                                                                                                                                                         |
-| `electron`、`electron-store`、`eslint`、`typescript-eslint`、`matcher` | dependabot は major を上げない                                                          | 確定方針の 1 PR = 1 major に従い、計画して上げる。どれも 2026-06 に、再建計画の Phase 6 で手作業で上げるために止めたもの(fa4fc6a5)。依存ごとの理由は記録されていない                                                                                                                                                                                                                                                                                                                                                       |
+| `electron`、`electron-store`、`eslint`、`typescript-eslint`、`matcher` | dependabot は major を上げない                                                          | 確定方針の 1 PR = 1 major に従い、計画して上げる。どれも 2026-06 に、再建計画の Phase 6 で手作業で上げるために止めたもの(fa4fc6a5)。依存ごとの理由は記録されていない。`eslint` の 10 は、上げると `eslint-plugin-import` の peer 依存(`^9` まで)を満たさなくなる(2026-12 時点)                                                                                                                                                                                                                                             |
 
 ## 作業スタイル
 
@@ -85,14 +85,14 @@ PR 前に上記 3 つ(lint / lint:ts / test)がすべて緑であること。
 
 ドメイン概念とコード上の名前の対応。新しい識別子はこの表に合わせる。
 
-| 概念                     | コード上の名前                                                                                                                                                                                          |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| インストール先(集約)     | `Installation` / `openInstallation`(`src/main/installation.ts`)。引数・変数の慣用略は `inst`、パス文字列は `installationPath`(Config キー・DOM id `#installation-path` と一致。`instPath` とは略さない) |
-| 導入記録                 | `Ledger`(`src/main/Ledger.ts`)。ディスク上の実体は `{installationPath}/apm.json`                                                                                                                        |
-| 状態付きパッケージ       | `PackageState`(`src/types/packageState.d.ts`)。変数も `packageState`                                                                                                                                    |
-| パッケージ ID とその変換 | `src/shared/packageId.ts` に一本化                                                                                                                                                                      |
-| ローカルリポジトリ       | `Installation.localRepoPath`(`{installationPath}/packages.json`)                                                                                                                                        |
-| データ取得先             | 概念・ドキュメント・UI 表記は **dataURL**、コード識別子は camelCase の **dataUrl** 系(`config.dataUrl` 等)                                                                                              |
+| 概念                     | コード上の名前                                                                                                                                                                                               |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| インストール先(集約)     | `Installation` / `openInstallation`(`src/main/installation.ts`)。引数・変数の慣用略は `inst`、パス文字列は `installationPath`(Config キー・DOM id `#installation-path` と一致。`instPath` とは略さない)      |
+| 導入記録                 | `Ledger`(`src/main/Ledger.ts`)。ディスク上の実体は `{installationPath}/apm.json`                                                                                                                             |
+| 状態付きパッケージ       | `PackageState`(`src/types/packageState.d.ts`)。変数も `packageState`                                                                                                                                         |
+| パッケージ ID とその変換 | `src/shared/packageId.ts` に一本化。`isPackageId` を通した ID は `PackageId` 型になる。ID は展開先のフォルダ名にも使うので、`PackageId` は `SafeRelativePath`(`src/shared/packageInfoValidation.ts`)でもある |
+| ローカルリポジトリ       | `Installation.localRepoPath`(`{installationPath}/packages.json`)                                                                                                                                             |
+| データ取得先             | 概念・ドキュメント・UI 表記は **dataURL**、コード識別子は camelCase の **dataUrl** 系(`config.dataUrl` 等)                                                                                                   |
 
 改名してはいけないもの(互換のための例外):
 
@@ -121,7 +121,8 @@ PR 前に上記 3 つ(lint / lint:ts / test)がすべて緑であること。
 - main 窓は単一 React ルートだが、複数箇所から共有する実行状態(一覧再取得の phase・installationPath・firstLaunch)は `packages/packagesListCheck.ts` のようにモジュールシングルトン(`createStore`)+ `useSyncExternalStore` で持つ(起動元と表示側が別タブにまたがるため)。main プロセスのデータを書き換えたあとは、`invalidate.ts` の `invalidatePackages` / `invalidateCore` で react-query のキャッシュを無効にし、表示側に取り直させる。コンポーネント間の通知に DOM イベントは使わない
 - `src/shared` は renderer からも import するので、fs などの副作用は呼び出し側から関数の引数で渡す(前例: `validateDataUrls` の `fileExists`、`getInstalledVersionOfPackage` の `filesExist`)。lint が止めるのは `src/shared` からの直接の import だけで、**npm パッケージの中で Node の fs などを使っているものは lint では止まらない**(renderer のビルドが落ちて初めて分かる)。`src/shared` に npm パッケージを足すときは、renderer で動くかを確かめる
 - trpc-electron(electron-trpc の tRPC 11 対応フォーク。0.7.1 までの本家は tRPC 11 非互換)は falsy なトップレベル入力(`false` / `0` / `''`)を `undefined` に変換する(main ハンドラが `input: g ? deserialize(g) : void 0` と真偽値評価しているため)。tRPC procedure の入力にプリミティブの boolean / number を直接渡さず、必ずオブジェクトで包む(`{ update: boolean }` 等)
+- 外から読んだ JSON は、読んだ直後に `src/shared/parse/` の `parse*` に通す(`parsePackagesFile` など)。返す形はファイルごとに違い、`Verified*` 型を返すのは `parsePackagesFile` と `parseCoreFile` の 2 つだけ。不正な値を throw で止めるか、`rejected` などに分けて返すかも揃っていない
 - **バンドルできない依存がある**(一覧は `vite.base.config.ts`)。自身の `__dirname` からファイルを読むもの(`7zip-bin` / `win-7zip` の実行ファイル)で、external にして `node_modules` ごと同梱する
 - 上の一覧から漏れるとパッケージ版だけが `MODULE_NOT_FOUND` で落ちるが、**Electron が main のロード例外をダイアログに出すため stderr には何も出ず「窓が開かない」としか見えない**。`assertExternals` プラグインが静的 import(`chunk.imports`)と出力コードの生 `require()` の両方を見てビルド時に落とすので、そのエラーが出たら「バンドルできるよう静的 import に直す」か「一覧に足す」かを選ぶ。外部化した依存がさらに実行時に require する依存は external にせず同梱一覧にだけ足す(external にするとバンドル内の別の import まで外部化される)
-- **UI 要素の `id` は E2E のセレクタ契約**(`#install-package` / `#uninstall-package` / `#check-packages-list` / `#clear-cache` / `#install-aviutl` / `#installation-path` / `#packages-list` / `#data-url` / `#set-data-url` ほか)。見た目のリファクタで消しても PR 前の 3 コマンド(lint / lint:ts / test)は緑のままで、気づくのは Windows の `yarn package` → `yarn test:e2e` を通したときになる。手元で確かめるには同じ 2 コマンドが要る
+- **UI 要素の `id` は E2E のセレクタ契約**(`#install-package` / `#uninstall-package` / `#check-packages-list` / `#clear-cache` / `#install-aviutl` / `#installation-path` / `#packages-list` / `#data-url` / `#set-data-url` ほか)。見た目のリファクタで消しても PR 前の 3 コマンド(lint / lint:ts / test)は緑のままで、気づくのは Windows の `yarn package` → `yarn test:e2e` を通したときになる。CI では `e2e.yml` が PR ごとに Windows で同じ 2 コマンドを走らせる。手元で確かめるには同じ 2 コマンドが要る
 - renderer のエントリは `index.html` の `<script type="module">` で、webpack plugin のような JS 自動注入は無い。窓を追加するときは forge.config.ts の `renderer[]` と `vite.renderer.config.ts` の `SOURCE_DIRS` の両方に足す(前者だけだとビルドが「Unknown renderer entry point」で落ちる)
