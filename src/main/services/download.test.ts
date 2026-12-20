@@ -7,13 +7,14 @@ import {
   readdir,
   readFile,
   remove,
+  utimes,
   writeFile,
 } from 'fs-extra';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getHash } from '../getHash';
-import { downloadFile } from './download';
+import { downloadFile, removeStalePartFiles } from './download';
 import { existsTempFile } from './tempFile';
 
 // データフォルダ外への書き込みを拒む関門の検証。install 側の同型の関門
@@ -221,6 +222,51 @@ describe('downloadFile のネットワーク経路', () => {
     ]);
 
     expect(maxActive).toBe(2);
+  });
+});
+
+describe('removeStalePartFiles', () => {
+  const tempDirs: string[] = [];
+  const uuid = '0123abcd-4567-89ef-0123-456789abcdef';
+
+  beforeEach(async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'apm-part-'));
+    tempDirs.push(root);
+    mocks.userDataDir.value = path.join(root, 'userData');
+  });
+
+  afterEach(async () => {
+    await Promise.all(tempDirs.splice(0).map((dir) => remove(dir)));
+  });
+
+  const put = async (relative: string, mtime: Date) => {
+    const file = path.join(mocks.userDataDir.value, 'Data', relative);
+    await ensureDir(path.dirname(file));
+    await writeFile(file, 'x');
+    await utimes(file, mtime, mtime);
+  };
+  const exists = (relative: string) =>
+    pathExists(path.join(mocks.userDataDir.value, 'Data', relative));
+
+  it('起動より前に作られた、ダウンロードの書きかけだけを消す', async () => {
+    const startedAt = new Date('2026-12-20T00:00:00Z');
+    const before = new Date('2026-12-19T00:00:00Z');
+    const after = new Date('2026-12-20T00:00:01Z');
+    await put(`package/archive/a.zip.${uuid}.part`, before);
+    await put(`list.json.${uuid}.part`, after);
+    await put('package/note.part', before);
+    await put('package/archive/a.zip', before);
+
+    await removeStalePartFiles(startedAt.getTime());
+
+    expect(await exists(`package/archive/a.zip.${uuid}.part`)).toBe(false);
+    expect(await exists(`list.json.${uuid}.part`)).toBe(true);
+    expect(await exists('package/note.part')).toBe(true);
+    expect(await exists('package/archive/a.zip')).toBe(true);
+  });
+
+  it('Data フォルダがまだ無くても失敗しない', async () => {
+    await expect(removeStalePartFiles(Date.now())).resolves.toBeUndefined();
   });
 });
 

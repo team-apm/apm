@@ -6,6 +6,7 @@ import 'source-map-support/register';
 import { getConfig } from './Config';
 import { registerIpcHandlers } from './ipcHandlers';
 import { ensureAutoUpdateDefault } from './services/appUpdate';
+import { removeStalePartFiles } from './services/download';
 import { handleSquirrelEvent } from './squirrel';
 import { launch } from './windows';
 
@@ -115,6 +116,7 @@ app.on(
 );
 
 void app.whenReady().then(async () => {
+  void removeStalePartFiles(Date.now()).catch(log.error);
   await launch(config);
 
   app.on('activate', async () => {
