@@ -95,7 +95,7 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@types/ssri": "^7.1.5",
-    "@vitejs/plugin-react": "^5",
+    "@vitejs/plugin-react": "^6",
     "@vitest/coverage-v8": "^5.1.2",
     "apm-schema": "team-apm/apm-schema#v3.3.0",
     "commitizen": "^6.1.0",
