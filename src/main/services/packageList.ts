@@ -349,7 +349,6 @@ export async function downloadPackagesData(
   ctx: ServiceContext,
   inst: Installation,
 ) {
-  // 'electron-dl' does not download all files when downloading them asynchronously.
   for (const packageRepository of getPackagesDataUrl(ctx.config, inst)) {
     await downloadFile(ctx.win, packageRepository, {
       subDir: 'package',
