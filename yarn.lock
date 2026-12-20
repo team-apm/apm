@@ -1784,17 +1784,17 @@
   dependencies:
     defer-to-connect "^2.0.0"
 
-"@tanstack/query-core@5.108.7":
-  version "5.108.7"
-  resolved "https://registry.yarnpkg.com/@tanstack/query-core/-/query-core-5.108.7.tgz#f9befacaf83c5f12a49032cf323ba93d9762d29b"
-  integrity sha512-xtKF9iDnfshAv9PCytGLAjt7CmZASPhDLa+7CacrrvvAo4ZEMyIlYxM0hcXHsWjoMzbLuPlqcgungQibpaDsyA==
+"@tanstack/query-core@5.108.8":
+  version "5.108.8"
+  resolved "https://registry.yarnpkg.com/@tanstack/query-core/-/query-core-5.108.8.tgz#9d1cd62c35a9ff1f63acbc3ce5c6913ce73b5ed4"
+  integrity sha512-oApytzRNEEVTo+dA+a0vWyhFyQ5ohCo/4en6mSbm6pAdfB1jt2UAlIndfQXdaIyiup9RC8c5kd7UoRzQqQWUkQ==
 
-"@tanstack/react-query@^5.108.7":
-  version "5.108.7"
-  resolved "https://registry.yarnpkg.com/@tanstack/react-query/-/react-query-5.108.7.tgz#c1beb20b40147412b8bf77b5e3109330c199768e"
-  integrity sha512-vM3UWn7Q+0GYWrYl3ijwJMr6M77tbZfxNZjnsgT2yYAbr3D5jL7JqfLS/yWCICeAc3TWLCIvshTxH0i3+vqL5A==
+"@tanstack/react-query@^5.108.8":
+  version "5.108.8"
+  resolved "https://registry.yarnpkg.com/@tanstack/react-query/-/react-query-5.108.8.tgz#f18e1b3e52869202ecee391ae81fb3ef2b3471c5"
+  integrity sha512-SR6awJE2mGumbo3n2qRa77YNYkMAczyeuDPuHPhnXGZNb5V48zEz2w2i9Lk9vXFwqNU6IAuOnkSGC8ytft5erg==
   dependencies:
-    "@tanstack/query-core" "5.108.7"
+    "@tanstack/query-core" "5.108.8"
 
 "@tootallnate/once@2":
   version "2.0.1"
@@ -1813,20 +1813,20 @@
     minimatch "^11.0.8"
     parse-imports-exports "^0.2.4"
 
-"@trpc/client@^11.36.15":
-  version "11.36.15"
-  resolved "https://registry.yarnpkg.com/@trpc/client/-/client-11.36.15.tgz#60ce92152b927a47ac2a7800f7e4959745b1834d"
-  integrity sha512-2vtexava9PsC7GM/G7QXjDeSFnOxTD+tzJ6oSPw96TKyoyatO6mkvRsvNkVWCvQwuTZt03CZUY1eDaokTga33A==
+"@trpc/client@^11.36.17":
+  version "11.36.17"
+  resolved "https://registry.yarnpkg.com/@trpc/client/-/client-11.36.17.tgz#0549a5db8d2af9fd86b89092ef1575f4f403f6db"
+  integrity sha512-lXI8nuNIqLG8xee50d/Q47XS6FNKoWN2KoU0kZsqahOyJVrFrvt7pcgOWIs22Jc7qSvUvEFRd3w5qnGRqYaJPQ==
 
-"@trpc/server@^11.36.15":
-  version "11.36.15"
-  resolved "https://registry.yarnpkg.com/@trpc/server/-/server-11.36.15.tgz#1785b15dc28d82ced6d2aaf7a7ce20942e9dbe9a"
-  integrity sha512-DVkajQXJurSAmRZvMHje2FdHR31y90S9agENaDf3LTJDvQR5l9c2wVn/66mL/VTUnmWzw8yVVi93cyPr87q9rA==
+"@trpc/server@^11.36.17":
+  version "11.36.17"
+  resolved "https://registry.yarnpkg.com/@trpc/server/-/server-11.36.17.tgz#77635cc445fdd7daa59e73f1a0762cfe791461e5"
+  integrity sha512-HRMcwacTckWCD2/OdFqPIPlmTYhLdkCt3T/+xM4f6JvrKWK2EbiKaKKlofuP4jIWB/otiaJXQAn/vsipkQyvlw==
 
-"@trpc/tanstack-react-query@^11.36.15":
-  version "11.36.15"
-  resolved "https://registry.yarnpkg.com/@trpc/tanstack-react-query/-/tanstack-react-query-11.36.15.tgz#c66b576af4c4f155db75fc93922cf1a35fd7f1f8"
-  integrity sha512-3kpXPKXdNlNy0GJYkHafkU1hdT4ddb9FqbDe4+uBOhp75z+EqzX6k2LjJKGmF6D3eTsGx1GelJNXISYFNb0JPg==
+"@trpc/tanstack-react-query@^11.36.17":
+  version "11.36.17"
+  resolved "https://registry.yarnpkg.com/@trpc/tanstack-react-query/-/tanstack-react-query-11.36.17.tgz#0d57949f026b5b991e5de8da2ccd4c17948c74d1"
+  integrity sha512-wvZLwKw9KRXloFZh46XsdECTQIvWzMR9Ztu2mVwX8DSTl4qVz6AxxI4veKLuixmYQedur4ZZSk5jAfYJxBaYVg==
 
 "@tsconfig/node10@^1.0.7":
   version "1.0.13"
