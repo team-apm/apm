@@ -191,11 +191,12 @@ export async function installPackageFlow(
   if (archivePath) {
     source = { kind: 'local', path: archivePath };
   } else if (direct) {
-    // direct 指定なのに directURL を持たないパッケージは、この先の
-    // ダウンロードで必ず失敗する
     const directURL = packageState.info.directURL;
     if (!directURL) {
-      throw new Error(`The package has no direct URL. id:${packageState.id}`);
+      // 専用の失敗値は作らない。direct を使う一括インストールでは、
+      // リンク切れと同じく失敗として数えて次へ進めばよいため
+      log.error(`The package has no direct URL. id:${packageState.id}`);
+      return 'downloadFailed';
     }
     source = { kind: 'direct', url: directURL };
   } else {

@@ -384,6 +384,15 @@ describe('core service', () => {
       );
     });
 
+    it('指定したバージョンの release が無ければ、ダウンロードせずに noVersionData', async () => {
+      await writeCachedCoreInfo(coreInfo);
+
+      expect(await installCoreProgram(ctx, inst, 'aviutl', '1.00')).toBe(
+        'noVersionData',
+      );
+      expect(mocks.downloadFile).not.toHaveBeenCalled();
+    });
+
     it('http(s) 以外の url を持つ core.json からはダウンロードしない', async () => {
       const fileUrl = structuredClone(coreInfo);
       fileUrl.aviutl.releases[0].url = 'file:///etc/passwd';

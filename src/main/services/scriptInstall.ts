@@ -243,17 +243,14 @@ export async function installScriptFlow(
   if ('redirect' in matchInfo) {
     // Determine which of the redirections can be installed and install them.
     const packages = (await getPackagesWithStatus(ctx, inst)).packages;
-    const packageId = matchInfo.redirect
+    const packageToInstall = matchInfo.redirect
       .split('|')
-      .find((candidate: string) =>
+      .map((candidate: string) =>
         packages.find((p) => p.id === candidate && p.doNotInstall !== true),
-      );
-    if (!packageId) {
-      return { route: 'flow', status: 'redirectNotFound' };
-    }
-    const packageToInstall = packages.find((p) => p.id === packageId);
+      )
+      .find((p) => p !== undefined);
     if (!packageToInstall) {
-      throw new Error(`The redirect target is not listed. id:${packageId}`);
+      return { route: 'flow', status: 'redirectNotFound' };
     }
     return {
       route: 'redirect',

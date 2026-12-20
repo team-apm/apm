@@ -748,18 +748,18 @@ describe('packages service', () => {
       });
     });
 
-    it('direct 指定なのに directURL が無ければダウンロードせずに失敗する', async () => {
-      await expect(
-        installPackageFlow(
-          ctx,
-          inst,
-          {
-            id: 'a/b',
-            info: { name: 'x', latestVersion: '1', files: [] },
-          } as unknown as Parameters<typeof installPackageFlow>[2],
-          { direct: true },
-        ),
-      ).rejects.toThrow('The package has no direct URL. id:a/b');
+    it('direct 指定なのに directURL が無ければ、ダウンロードせずに downloadFailed', async () => {
+      const result = await installPackageFlow(
+        ctx,
+        inst,
+        {
+          id: 'a/b',
+          info: { name: 'x', latestVersion: '1', files: [] },
+        } as unknown as Parameters<typeof installPackageFlow>[2],
+        { direct: true },
+      );
+
+      expect(result).toBe('downloadFailed');
       expect(mocks.downloadFile).not.toHaveBeenCalled();
     });
 

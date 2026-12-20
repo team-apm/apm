@@ -98,6 +98,31 @@ describe('installScriptFlow のリダイレクト', () => {
     );
   });
 
+  it('先頭の候補が一覧に無ければ、次の候補をインストールする', async () => {
+    scriptsFiles({
+      'https://example.com/scripts.json': {
+        webpage: [],
+        scripts: [
+          {
+            match: ['https://example.com/*'],
+            redirect: 'author/missing|author/target',
+          },
+        ],
+      },
+    });
+    listTarget({ files: [{ filename: 'plugins/target.auf' }] });
+
+    await expect(
+      installScriptFlow(ctx, inst, 'https://example.com/target'),
+    ).resolves.toEqual({ route: 'redirect', status: 'success' });
+    expect(mocks.installPackageFlow).toHaveBeenCalledWith(
+      ctx,
+      inst,
+      expect.objectContaining({ id: 'author/target' }),
+      { archivePath: '/downloads/target.zip' },
+    );
+  });
+
   it('一覧の info が親ディレクトリへ抜けるパスを持つなら、インストールしない', async () => {
     listTarget({ files: [{ filename: '../evil.auf' }] });
 
