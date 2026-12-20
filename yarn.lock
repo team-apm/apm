@@ -3901,10 +3901,10 @@ electron-winstaller@^5.3.0:
   optionalDependencies:
     "@electron/windows-sign" "^1.1.2"
 
-electron@^43.9.2:
-  version "43.9.2"
-  resolved "https://registry.yarnpkg.com/electron/-/electron-43.9.2.tgz#2e7877570714e9c87e20f779f7e55b776ddfa736"
-  integrity sha512-0s0xoFMXRjMxIxNauEzpkuViNI5OdFYXBcaEI1pEJ/nDWRIuFafs8ZNBdNcRZYhAo2CCvvVeW6JkKGWsGul2RQ==
+electron@^44.13.3:
+  version "44.13.3"
+  resolved "https://registry.yarnpkg.com/electron/-/electron-44.13.3.tgz#41179aa0a1e760a52b91a75ce03e4d3b23ae1d8d"
+  integrity sha512-VFCku/rEz2AcJHoHpN0uFPrgP73fYndX8QlDyG+EDJ/9i2Bv0sUHMmkEwgcbfjKgB6cmaKmXiP9ozX/HEHflNg==
   dependencies:
     "@electron-internal/extract-zip" "^1.0.1"
     "@electron/get" "^5.0.0"
