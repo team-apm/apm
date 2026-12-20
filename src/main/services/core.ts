@@ -194,7 +194,8 @@ export async function installCoreProgram(
   const progInfo = coreInfo[program];
   const release = progInfo.releases.find((r) => r.version === version);
   if (!release) {
-    throw new Error(`No release found. program:${program} version:${version}`);
+    log.error(`No release found. program:${program} version:${version}`);
+    return 'noVersionData';
   }
   const url = release.url;
 
