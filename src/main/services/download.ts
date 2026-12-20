@@ -1,7 +1,7 @@
 import { app, BrowserWindow, type DownloadItem } from 'electron';
 import { CancelError, download } from 'electron-dl';
 import log from 'electron-log/main';
-import fs, { mkdir, remove, rename } from 'fs-extra';
+import fs, { mkdir, readdir, remove, rename, stat } from 'fs-extra';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { isParent } from '../apmPath';
@@ -121,4 +121,32 @@ export async function downloadFile(
     fs.copyFileSync(url, retFilePath);
   }
   return retFilePath;
+}
+
+// downloadFile が付ける `.<UUID>.part` だけを対象にし、利用者が置いた .part は消さない
+const PART_FILE =
+  /\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.part$/;
+
+/**
+ * Removes partial downloads left in the data folder by an earlier run.
+ * @param {number} startedAt - Epoch ms of this run's start. Newer files are kept.
+ * @returns {Promise<void>} Resolves when the scan finishes.
+ */
+export async function removeStalePartFiles(startedAt: number): Promise<void> {
+  const dataDir = path.join(app.getPath('userData'), 'Data');
+  if (!(await fs.pathExists(dataDir))) return;
+  const entries = await readdir(dataDir, {
+    recursive: true,
+    withFileTypes: true,
+  });
+  for (const entry of entries) {
+    if (!entry.isFile() || !PART_FILE.test(entry.name)) continue;
+    const file = path.join(entry.parentPath, entry.name);
+    // 起動と並行して始まったダウンロードの書きかけまで消さないよう、更新時刻で分ける
+    await stat(file)
+      .then(({ mtimeMs }) => {
+        if (mtimeMs < startedAt) return remove(file);
+      })
+      .catch(log.error);
+  }
 }
