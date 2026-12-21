@@ -13,13 +13,7 @@ updates:
     ignore:
       - dependency-name: '@electron-forge/*'
         update-types: ['version-update:semver-major']
-      - dependency-name: '@trpc/*'
-        update-types: ['version-update:semver-major']
-      - dependency-name: '@tanstack/react-query'
-        update-types: ['version-update:semver-major']
       - dependency-name: 'eslint'
-        update-types: ['version-update:semver-major']
-      - dependency-name: 'typescript-eslint'
         update-types: ['version-update:semver-major']
     groups:
       # 依存は条件に合う最初のグループに入る。下のグループに major だけを残すため先頭に置く
@@ -45,6 +39,11 @@ updates:
       prettier:
         patterns:
           - 'prettier*'
+      # @trpc/tanstack-react-query は react-query の major を peer 依存で指定しているので、片方だけ上げると peer 依存を満たさなくなる
+      trpc:
+        patterns:
+          - '@tanstack/react-query'
+          - '@trpc/*'
       react:
         patterns:
           - '@types/react'
