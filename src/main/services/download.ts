@@ -66,6 +66,8 @@ async function downloadWithStallGuard(
   }
 }
 
+const lastRenameByDest = new Map<string, Promise<void>>();
+
 /**
  * Downloads a file (or copies a local file) into the data folder.
  * @param {BrowserWindow} win - The window that receives the download progress.
@@ -111,7 +113,16 @@ export async function downloadFile(
     const partName = `${opt.filename}.${randomUUID()}.part`;
     try {
       await downloadWithStallGuard(win, url, { ...opt, filename: partName });
-      await rename(path.join(opt.directory, partName), retFilePath);
+      // Windows では同じ置き換え先への rename が重なると EPERM になり、graceful-fs も
+      // 置き換え先が既にあると再試行しない
+      const renamed = (
+        lastRenameByDest.get(retFilePath) ?? Promise.resolve()
+      ).then(() => rename(path.join(opt.directory, partName), retFilePath));
+      lastRenameByDest.set(
+        retFilePath,
+        renamed.catch(() => {}),
+      );
+      await renamed;
     } catch (e) {
       await remove(path.join(opt.directory, partName)).catch(log.error);
       throw e;
