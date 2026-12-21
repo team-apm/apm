@@ -71,7 +71,8 @@ const lastRenameByDest = new Map<string, Promise<void>>();
 const RENAME_RETRY_MS = 50;
 const RENAME_ATTEMPTS = 20;
 
-// 7-Zip の展開のように置き換え先を開いたままにする処理は待ち切れないので、上限で諦めて失敗を返す
+// 7-Zip は展開を終えるまで閉じないので、待ち続けない。
+// 置き換え先が無いときは graceful-fs が最大 60 秒試し直しているので、重ねて試さない
 /**
  * Renames a file, retrying while Windows refuses because another process has the destination open.
  * @param {string} from - The file to rename.
@@ -85,7 +86,8 @@ async function renameRetryingWhileInUse(from: string, to: string) {
     } catch (e) {
       if (
         (e as NodeJS.ErrnoException).code !== 'EPERM' ||
-        attempt === RENAME_ATTEMPTS
+        attempt === RENAME_ATTEMPTS ||
+        !fs.existsSync(to)
       ) {
         throw e;
       }
