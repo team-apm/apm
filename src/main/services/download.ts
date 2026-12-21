@@ -58,7 +58,9 @@ async function downloadWithStallGuard(
   } catch (e) {
     // 停滞起因の CancelError はログから原因が分かるエラーに変換する
     if (stalled && e instanceof CancelError) {
-      throw new Error(`Download stalled for ${STALL_TIMEOUT_MS}ms: ${url}`);
+      throw new Error(`Download stalled for ${STALL_TIMEOUT_MS}ms: ${url}`, {
+        cause: e,
+      });
     }
     throw e;
   } finally {
