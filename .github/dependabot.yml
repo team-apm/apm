@@ -74,3 +74,6 @@ updates:
     cooldown:
       default-days: 3
     open-pull-requests-limit: 2
+    groups:
+      minor-and-patch:
+        update-types: ['minor', 'patch']
