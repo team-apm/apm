@@ -1,7 +1,7 @@
 import { app, BrowserWindow, type DownloadItem } from 'electron';
 import { CancelError, download } from 'electron-dl';
 import log from 'electron-log/main';
-import fs, { mkdir, readdir, remove, rename, stat } from 'fs-extra';
+import fs, { mkdir, pathExists, readdir, remove, rename, stat } from 'fs-extra';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { isParent } from '../apmPath';
@@ -147,7 +147,7 @@ const PART_FILE =
  */
 export async function removeStalePartFiles(startedAt: number): Promise<void> {
   const dataDir = path.join(app.getPath('userData'), 'Data');
-  if (!(await fs.pathExists(dataDir))) return;
+  if (!(await pathExists(dataDir))) return;
   const entries = await readdir(dataDir, {
     recursive: true,
     withFileTypes: true,
