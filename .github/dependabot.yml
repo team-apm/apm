@@ -13,8 +13,6 @@ updates:
     ignore:
       - dependency-name: 'electron'
         update-types: ['version-update:semver-major']
-      - dependency-name: '@electron-forge/*'
-        update-types: ['version-update:semver-major']
       - dependency-name: '@trpc/*'
         update-types: ['version-update:semver-major']
       - dependency-name: '@tanstack/react-query'
