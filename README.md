@@ -5,7 +5,7 @@
 [![GitHub license](https://img.shields.io/github/license/team-apm/apm)](https://github.com/team-apm/apm/blob/main/LICENSE)
 [![GitHub package.json version](https://img.shields.io/github/package-json/v/team-apm/apm)](https://github.com/team-apm/apm/releases/latest)
 ![GitHub all releases](https://img.shields.io/github/downloads/team-apm/apm/total)
-[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/team-apm/apm)
+[![Ask DeepWiki](https://img.shields.io/badge/DeepWiki-Ask-blue)](https://deepwiki.com/team-apm/apm)
 
 <p>
   <img src="./docs/images/tab1.png" width="160" />
