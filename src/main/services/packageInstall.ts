@@ -43,7 +43,7 @@ export async function installPackageArchive(
   archivePath: string,
   packageState: Pick<PackageState, 'id' | 'info'>,
 ): Promise<boolean> {
-  let installResult = false;
+  let installResult: boolean;
 
   try {
     const unzippedPath = await unzipOrMove(archivePath, packageState.id);
