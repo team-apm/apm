@@ -199,23 +199,46 @@ describe('downloadFile のネットワーク経路', () => {
     expect(await readdir(path.dirname(results[0]))).toEqual(['list.json']);
   });
 
-  it('保存先をほかの処理が開いていても、完全なファイルを返し、ほかのファイルを残さない', async () => {
+  it('保存先をほかの処理が少しのあいだ開いていても、新しい中身に置き換える', async () => {
     const url = 'https://example.com/list.json';
     fakeDownload(() => 'old');
     const dest = await downloadFile(win, url, { subDir: 'package' });
     fakeDownload(() => 'new');
 
     const reader = await open(dest, 'r');
+    const closed = new Promise((r) => setTimeout(r, 200)).then(() =>
+      reader.close(),
+    );
     try {
       const result = await downloadFile(win, url, { subDir: 'package' });
 
-      expect(result).toBe(dest);
-      expect(['old', 'new']).toContain(await readFile(result, 'utf8'));
+      expect(await readFile(result, 'utf8')).toBe('new');
     } finally {
-      await reader.close();
+      await closed;
     }
     expect(await readdir(path.dirname(dest))).toEqual(['list.json']);
   });
+
+  it.runIf(process.platform === 'win32')(
+    '保存先をほかの処理が開いたままなら、失敗を返し、保存先とほかのファイルを変えない',
+    async () => {
+      const url = 'https://example.com/list.json';
+      fakeDownload(() => 'old');
+      const dest = await downloadFile(win, url, { subDir: 'package' });
+      fakeDownload(() => 'new');
+
+      const reader = await open(dest, 'r');
+      try {
+        await expect(
+          downloadFile(win, url, { subDir: 'package' }),
+        ).rejects.toMatchObject({ code: 'EPERM' });
+      } finally {
+        await reader.close();
+      }
+      expect(await readFile(dest, 'utf8')).toBe('old');
+      expect(await readdir(path.dirname(dest))).toEqual(['list.json']);
+    },
+  );
 
   it('失敗したダウンロードは保存先にファイルを残さない', async () => {
     // Chromium は中断しても書きかけを残すので、書いてから失敗させる
