@@ -10,6 +10,7 @@ import {
   utimes,
   writeFile,
 } from 'fs-extra';
+import { open } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -196,6 +197,24 @@ describe('downloadFile のネットワーク経路', () => {
     expect(new Set(results).size).toBe(1);
     expect(await readFile(results[0], 'utf8')).toBe('x'.repeat(1000));
     expect(await readdir(path.dirname(results[0]))).toEqual(['list.json']);
+  });
+
+  it('保存先をほかの処理が開いていても、完全なファイルを返し、ほかのファイルを残さない', async () => {
+    const url = 'https://example.com/list.json';
+    fakeDownload(() => 'old');
+    const dest = await downloadFile(win, url, { subDir: 'package' });
+    fakeDownload(() => 'new');
+
+    const reader = await open(dest, 'r');
+    try {
+      const result = await downloadFile(win, url, { subDir: 'package' });
+
+      expect(result).toBe(dest);
+      expect(['old', 'new']).toContain(await readFile(result, 'utf8'));
+    } finally {
+      await reader.close();
+    }
+    expect(await readdir(path.dirname(dest))).toEqual(['list.json']);
   });
 
   it('失敗したダウンロードは保存先にファイルを残さない', async () => {
