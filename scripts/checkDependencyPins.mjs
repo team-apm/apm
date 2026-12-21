@@ -46,6 +46,10 @@ const matches = (pattern, name) =>
   ).test(name);
 
 const errors = [];
+if (/^\s+ignore:\s*$/m.test(npmSection) && dependabotIgnore.length === 0)
+  errors.push(
+    '.github/dependabot.yml の ignore が空になっている。止める依存が無くなったら ignore: のキーごと消す',
+  );
 for (const [where, names] of [
   ['.github/dependabot.yml の ignore', dependabotIgnore],
   ['.github/dependabot.yml の groups', dependabotGroups],
