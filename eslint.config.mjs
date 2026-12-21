@@ -1,6 +1,7 @@
 import eslint from '@eslint/js';
 import prettier from 'eslint-config-prettier';
-import importPlugin from 'eslint-plugin-import';
+import { createTypeScriptImportResolver } from 'eslint-import-resolver-typescript';
+import { importX } from 'eslint-plugin-import-x';
 import { configs as jsdocConfigs } from 'eslint-plugin-jsdoc';
 import globals from 'globals';
 import { builtinModules } from 'node:module';
@@ -25,9 +26,9 @@ export default config(
   eslint.configs.recommended,
   jsdocConfigs['flat/recommended'],
   tseslintConfigs.recommended,
-  importPlugin.flatConfigs.recommended,
-  importPlugin.flatConfigs.electron,
-  importPlugin.flatConfigs.typescript,
+  importX.flatConfigs.recommended,
+  importX.flatConfigs.electron,
+  importX.flatConfigs.typescript,
   prettier,
   {
     languageOptions: {
@@ -39,11 +40,7 @@ export default config(
       '@typescript-eslint/no-require-imports': 'off',
     },
     settings: {
-      'import/resolver': {
-        typescript: {
-          project: 'node_modules',
-        },
-      },
+      'import-x/resolver-next': [createTypeScriptImportResolver()],
     },
   },
   {
