@@ -68,6 +68,32 @@ async function downloadWithStallGuard(
 
 const lastRenameByDest = new Map<string, Promise<void>>();
 
+const RENAME_RETRY_MS = 50;
+const RENAME_ATTEMPTS = 20;
+
+// 7-Zip の展開のように置き換え先を開いたままにする処理は待ち切れないので、上限で諦めて失敗を返す
+/**
+ * Renames a file, retrying while Windows refuses because another process has the destination open.
+ * @param {string} from - The file to rename.
+ * @param {string} to - The destination it replaces.
+ * @returns {Promise<void>} Resolves when the rename succeeds.
+ */
+async function renameRetryingWhileInUse(from: string, to: string) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await rename(from, to);
+    } catch (e) {
+      if (
+        (e as NodeJS.ErrnoException).code !== 'EPERM' ||
+        attempt === RENAME_ATTEMPTS
+      ) {
+        throw e;
+      }
+      await new Promise((r) => setTimeout(r, RENAME_RETRY_MS));
+    }
+  }
+}
+
 /**
  * Downloads a file (or copies a local file) into the data folder.
  * @param {BrowserWindow} win - The window that receives the download progress.
@@ -117,7 +143,12 @@ export async function downloadFile(
       // 置き換え先が既にあると再試行しない
       const renamed = (
         lastRenameByDest.get(retFilePath) ?? Promise.resolve()
-      ).then(() => rename(path.join(opt.directory, partName), retFilePath));
+      ).then(() =>
+        renameRetryingWhileInUse(
+          path.join(opt.directory, partName),
+          retFilePath,
+        ),
+      );
       lastRenameByDest.set(
         retFilePath,
         renamed.catch(() => {}),
