@@ -111,20 +111,29 @@ export async function adoptManuallyInstalledCore(
 
 /**
  * Adds the AviUtl shortcut to the Start menu, or removes it if AviUtl is not
- * installed or apm is not the installed version (win32 only).
+ * installed. Does nothing unless apm is the installed version (win32 only).
+ * @param {ServiceContext} ctx - The service context.
  * @param {Installation} inst - The target installation.
  */
-export function updateAviUtlShortcut(inst: Installation): void {
-  if (process.platform !== 'win32') return;
+export function updateAviUtlShortcut(
+  ctx: ServiceContext,
+  inst: Installation,
+): void {
+  // zip 版はショートカットを作らないので、消しもしない。あれば利用者かインストール版の
+  // もので、リンク先が apm のインストール先でも利用者が作った可能性がある
+  if (process.platform !== 'win32' || !isExeVersion()) return;
   const appDataPath = app.getPath('appData');
   const aviutlPath = path.join(inst.path, 'aviutl.exe');
   // 失敗しても throw しない。呼び出し元はインストールやインストール先の変更で、
   // ショートカットのためにそれらを失敗扱いにしない
   try {
-    if (existsSync(aviutlPath) && isExeVersion()) {
-      addAviUtlShortcut(appDataPath, aviutlPath);
+    // inst.path ではなく config の値を渡す。インストール先の変更では config が
+    // まだ変更前のパスなので、変更前に apm が作ったショートカットを見分けられる
+    const savedPath = ctx.config.getInstallationPath();
+    if (existsSync(aviutlPath)) {
+      addAviUtlShortcut(appDataPath, aviutlPath, savedPath);
     } else {
-      removeAviUtlShortcut(appDataPath);
+      removeAviUtlShortcut(appDataPath, savedPath);
     }
   } catch (e) {
     log.error(e);
@@ -231,7 +240,7 @@ export async function installCoreProgram(
 
       const ledger = await inst.ledger();
       await ledger.setCore(program, version);
-      updateAviUtlShortcut(inst);
+      updateAviUtlShortcut(ctx, inst);
       return true;
     },
   });
@@ -321,7 +330,7 @@ export async function changeInstallationPath(
       log.error(e);
     }
   }
-  updateAviUtlShortcut(inst);
+  updateAviUtlShortcut(ctx, inst);
 
   // 確定はここまで通ってから。先頭で書くと、updateInfo や migration が
   // 失敗したときに「config は新しいパスなのに移行も再取得も済んでいない」
