@@ -59,7 +59,7 @@
     "electron-debug": "^5.0.0",
     "electron-dl": "^5.0.0",
     "electron-log": "^5.4.4",
-    "electron-store": "^8.2.0",
+    "electron-store": "^12.0.0",
     "electron-window-state": "^5.0.3",
     "fast-xml-parser": "^5.12.1",
     "fs-extra": "^11.4.1",
