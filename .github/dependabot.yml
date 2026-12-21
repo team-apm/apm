@@ -19,8 +19,6 @@ updates:
         update-types: ['version-update:semver-major']
       - dependency-name: '@tanstack/react-query'
         update-types: ['version-update:semver-major']
-      - dependency-name: 'eslint'
-        update-types: ['version-update:semver-major']
       - dependency-name: 'typescript-eslint'
         update-types: ['version-update:semver-major']
     groups:
@@ -44,6 +42,7 @@ updates:
       eslint:
         patterns:
           - 'eslint*'
+          - '@eslint/js'
       prettier:
         patterns:
           - 'prettier*'
