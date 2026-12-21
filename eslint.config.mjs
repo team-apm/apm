@@ -1,7 +1,7 @@
 import eslint from '@eslint/js';
 import prettier from 'eslint-config-prettier';
 import importPlugin from 'eslint-plugin-import';
-import jsdoc from 'eslint-plugin-jsdoc';
+import { configs as jsdocConfigs } from 'eslint-plugin-jsdoc';
 import globals from 'globals';
 import { builtinModules } from 'node:module';
 import { config, configs as tseslintConfigs } from 'typescript-eslint';
@@ -23,7 +23,7 @@ export default config(
     ignores: ['node_modules/**', 'out/**', '.vite/**', '.claude/worktrees/**'],
   },
   eslint.configs.recommended,
-  jsdoc.configs['flat/recommended'],
+  jsdocConfigs['flat/recommended'],
   tseslintConfigs.recommended,
   importPlugin.flatConfigs.recommended,
   importPlugin.flatConfigs.electron,
