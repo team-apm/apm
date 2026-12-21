@@ -117,7 +117,17 @@ export async function downloadFile(
       // 置き換え先が既にあると再試行しない
       const renamed = (
         lastRenameByDest.get(retFilePath) ?? Promise.resolve()
-      ).then(() => rename(path.join(opt.directory, partName), retFilePath));
+      ).then(() =>
+        rename(path.join(opt.directory, partName), retFilePath).catch(
+          async (e: NodeJS.ErrnoException) => {
+            if (e.code !== 'EPERM' || !fs.existsSync(retFilePath)) throw e;
+            log.warn(
+              `Kept the existing file in use by another process: ${retFilePath}`,
+            );
+            await remove(path.join(opt.directory, partName));
+          },
+        ),
+      );
       lastRenameByDest.set(
         retFilePath,
         renamed.catch(() => {}),
