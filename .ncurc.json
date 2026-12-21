@@ -1,4 +1,4 @@
 {
   "target": "minor",
-  "reject": ["@electron-forge/*", "monaco-editor"]
+  "reject": ["monaco-editor"]
 }

@@ -5,9 +5,9 @@ import { assertExternals } from './vite.plugins.config';
 /**
  * Derives a unique output name from the preload entry path.
  * main 窓と about 窓の preload はどちらも `preload.ts` で、plugin-vite の既定
- * (`entryFileNames: '[name].js'`)だと同じ `.vite/build/preload.js` に出力されて
+ * (`entryFileNames: '[name].cjs'`)だと同じ `.vite/build/preload.cjs` に出力されて
  * 後勝ちで上書きされる(outDir は build 対象で共有され emptyOutDir も false)。
- * 親ディレクトリ名を冠して `main_preload.js` / `about_preload.js` に分ける。
+ * 親ディレクトリ名を冠して `main_preload.cjs` / `about_preload.cjs` に分ける。
  * @param {string} entry - The preload entry path.
  * @returns {string} The output name without extension.
  */

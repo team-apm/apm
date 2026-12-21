@@ -9,12 +9,6 @@ updates:
     cooldown:
       default-days: 3
     open-pull-requests-limit: 5
-    # 止める理由は AGENTS.md「既知の固定と理由」に書く。名前を変えたら表も直す(yarn lint が照合する)
-    ignore:
-      - dependency-name: 'electron'
-        update-types: ['version-update:semver-major']
-      - dependency-name: '@electron-forge/*'
-        update-types: ['version-update:semver-major']
     groups:
       # 依存は条件に合う最初のグループに入る。下のグループに major だけを残すため先頭に置く
       minor-and-patch:
