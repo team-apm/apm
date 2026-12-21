@@ -183,18 +183,19 @@ describe('downloadFile のネットワーク経路', () => {
     );
   });
 
-  it('同じ保存先への並行ダウンロードは、どちらも完全なファイルを返し、ほかのファイルを残さない', async () => {
+  it('同じ保存先への並行ダウンロードは、どれも完全なファイルを返し、ほかのファイルを残さない', async () => {
     fakeDownload(() => 'x'.repeat(1000));
     const url = 'https://example.com/list.json';
 
-    const [a, b] = await Promise.all([
-      downloadFile(win, url, { subDir: 'package' }),
-      downloadFile(win, url, { subDir: 'package' }),
-    ]);
+    const results = await Promise.all(
+      Array.from({ length: 8 }, () =>
+        downloadFile(win, url, { subDir: 'package' }),
+      ),
+    );
 
-    expect(a).toBe(b);
-    expect(await readFile(a, 'utf8')).toBe('x'.repeat(1000));
-    expect(await readdir(path.dirname(a))).toEqual(['list.json']);
+    expect(new Set(results).size).toBe(1);
+    expect(await readFile(results[0], 'utf8')).toBe('x'.repeat(1000));
+    expect(await readdir(path.dirname(results[0]))).toEqual(['list.json']);
   });
 
   it('失敗したダウンロードは保存先にファイルを残さない', async () => {
