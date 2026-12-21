@@ -118,11 +118,11 @@ describe('classify', () => {
       ).verdict,
       'needs-maintainer',
     );
-    const forge = [
+    const monaco = [
       file(
         'package.json',
-        ['    "@electron-forge/cli": "7.12.0",'],
-        ['    "@electron-forge/cli": "7.11.2",'],
+        ['    "monaco-editor": "0.59.0",'],
+        ['    "monaco-editor": "0.58.0",'],
       ),
     ];
     const log = [
@@ -147,7 +147,7 @@ describe('classify', () => {
       classify(
         pr(
           'build(deps): bump the minor-and-patch group with 1 update',
-          forge,
+          monaco,
           bot,
         ),
         policy,

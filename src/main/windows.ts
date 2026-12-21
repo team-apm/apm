@@ -47,7 +47,7 @@ function loadRenderer(
  * @returns {string} The absolute path of the preload script.
  */
 function preloadPath(name: string): string {
-  return path.join(__dirname, `${name}.js`);
+  return path.join(__dirname, `${name}.cjs`);
 }
 
 /**

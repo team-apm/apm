@@ -31,6 +31,6 @@
   "dependabot": {
     "author": "dependabot[bot]",
     "autoTitle": "bump the (minor-and-patch|security) group",
-    "pinned": ["@electron-forge/", "extract-zip", "monaco-editor"]
+    "pinned": ["monaco-editor"]
   }
 }
