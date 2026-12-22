@@ -32,6 +32,7 @@ import {
 } from './packageInstall';
 import {
   convertPackageIds,
+  copyLocalPackagesData,
   getIdDict,
   getLedgerInstalledIds,
   getPackages,
@@ -269,23 +270,24 @@ describe('packages service', () => {
       expect(mocks.showMessageBox).toHaveBeenCalledTimes(2);
     });
 
-    it('インストール先を切り替えると、再取得しなくても切り替え先の packages.json と editorPackages.json が一覧に出る', async () => {
+    it('インストール先の packages.json と editorPackages.json は、書き換えても次に取り込むまで前の内容で一覧に出る', async () => {
+      mocks.downloadFile.mockImplementation(async (_win, file: string) =>
+        writeCachedRepo(file, await readJson(file)),
+      );
       const repo = (id: string) => ({
         version: 3,
         packages: [{ id, name: id, files: [] }],
       });
       await writeJson(inst.localRepoPath, repo('test/local'));
       await writeJson(inst.editorRepoPath, repo('test/editor'));
-      const other = openInstallation(await makeTempDir('apm-inst-'));
-      await writeJson(other.localRepoPath, repo('test/other'));
+      await copyLocalPackagesData(ctx, inst);
+      await writeJson(inst.localRepoPath, repo('test/edited'));
 
       expect((await getPackages(ctx, inst)).map((p) => p.id)).toEqual([
         'test/local',
         'test/editor',
       ]);
-      expect((await getPackages(ctx, other)).map((p) => p.id)).toEqual([
-        'test/other',
-      ]);
+      mocks.downloadFile.mockReset();
     });
 
     it('キャッシュが無い取得先は黙ってスキップする', async () => {
@@ -394,10 +396,7 @@ describe('packages service', () => {
           { path: 'b.json', modified },
         ],
       });
-      await writeJson(inst.localRepoPath, {
-        version: 3,
-        packages: [{ id: 'test/local', name: 'test/local', files: [] }],
-      });
+      await writeJson(path.join(installationPath, 'packages.json'), {});
     });
 
     afterEach(() => {
@@ -413,7 +412,7 @@ describe('packages service', () => {
       expect((await getPackages(ctx, inst)).map((p) => p.id)).toEqual([
         'test/b',
         'test/good',
-        'test/local',
+        'test/packages',
       ]);
     });
 
@@ -441,6 +440,7 @@ describe('packages service', () => {
       expect(mocks.downloadFile.mock.calls.map(([, url]) => url)).toEqual([
         publicUrls[0],
         sameHostUrl,
+        path.join(installationPath, 'packages.json'),
       ]);
       expect(config.modDate.hasPackages()).toBe(false);
     });
@@ -450,12 +450,9 @@ describe('packages service', () => {
 
       await expect(caller().refreshList('')).resolves.toBe(true);
 
-      expect((await getPackages(ctx, inst)).map((p) => p.id)).toEqual([
-        'test/a',
-        'test/b',
-        'test/bad',
-        'test/good',
-        'test/local',
+      expect(mocks.downloadFile.mock.calls.map(([, url]) => url)).toEqual([
+        ...publicUrls,
+        ...extraUrls,
       ]);
     });
 

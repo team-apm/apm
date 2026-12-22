@@ -44,6 +44,7 @@ const mocks = vi.hoisted(() => ({
   getScriptsDataUrl: vi.fn(),
   migrationByFolder: vi.fn(),
   convertPackageIds: vi.fn(),
+  copyLocalPackagesData: vi.fn(),
   getScriptsList: vi.fn(),
   refreshPackagesList: vi.fn(),
   adoptManuallyInstalled: vi.fn(),
@@ -88,6 +89,7 @@ vi.mock('./migration', () => ({
 vi.mock('./packageList', () => ({
   adoptManuallyInstalled: mocks.adoptManuallyInstalled,
   convertPackageIds: mocks.convertPackageIds,
+  copyLocalPackagesData: mocks.copyLocalPackagesData,
   refreshPackagesList: mocks.refreshPackagesList,
 }));
 vi.mock('./scriptInstall', () => ({
@@ -571,10 +573,11 @@ describe('core service', () => {
         'https://example.com/core.json',
         { subDir: 'core' },
       );
-      expect(mocks.refreshPackagesList).toHaveBeenCalledWith(ctx);
+      expect(mocks.refreshPackagesList).toHaveBeenCalledWith(ctx, inst);
     });
 
     it('mod 情報が古ければ何も再取得しない', async () => {
+      config.setInstallationPath(installationPath);
       mocks.getInfo.mockResolvedValue(
         modInfo({
           scripts: '2026-01-01',
@@ -591,6 +594,24 @@ describe('core service', () => {
       expect(mocks.getScriptsList).not.toHaveBeenCalled();
       expect(mocks.downloadFile).not.toHaveBeenCalled();
       expect(mocks.refreshPackagesList).not.toHaveBeenCalled();
+      expect(mocks.copyLocalPackagesData).not.toHaveBeenCalled();
+    });
+
+    it('mod 情報が古くても、別のインストール先に切り替えれば、切り替え先の packages.json を取り込む', async () => {
+      mocks.getInfo.mockResolvedValue(
+        modInfo({
+          scripts: '2026-01-01',
+          core: '2026-01-01',
+          packages: '2026-01-01',
+        }),
+      );
+      config.modDate.setPackages(new Date('2026-01-02').getTime());
+      config.setInstallationPath('/old/aviutl');
+
+      await changeInstallationPath(ctx, inst);
+
+      expect(mocks.refreshPackagesList).not.toHaveBeenCalled();
+      expect(mocks.copyLocalPackagesData).toHaveBeenCalledWith(ctx, inst);
     });
 
     it('途中で失敗したら config のインストール先を書き換えない', async () => {

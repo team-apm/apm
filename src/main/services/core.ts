@@ -24,6 +24,7 @@ import { getCoreDataUrl, getInfo, updateInfo } from './modList';
 import {
   adoptManuallyInstalled,
   convertPackageIds,
+  copyLocalPackagesData,
   refreshPackagesList,
 } from './packageList';
 import { getScriptsList } from './scriptInstall';
@@ -308,16 +309,19 @@ export async function changeInstallationPath(
       log.error(e);
     }
   }
-  if (
-    oldPackagesMod.getTime() <
-    Math.max(...currentMod.packages.map((p) => new Date(p.modified).getTime()))
-  ) {
-    // 旧 renderer の checkPackagesList も同様に失敗を throw しない
-    try {
-      await refreshPackagesList(ctx);
-    } catch (e) {
-      log.error(e);
-    }
+  // 旧 renderer の checkPackagesList も同様に失敗を throw しない
+  try {
+    if (
+      oldPackagesMod.getTime() <
+      Math.max(
+        ...currentMod.packages.map((p) => new Date(p.modified).getTime()),
+      )
+    )
+      await refreshPackagesList(ctx, inst);
+    else if (inst.path !== config.getInstallationPath())
+      await copyLocalPackagesData(ctx, inst);
+  } catch (e) {
+    log.error(e);
   }
 
   // 手で入れた core・パッケージの導入記録とショートカットは、表示用の query の

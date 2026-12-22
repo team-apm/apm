@@ -36,8 +36,7 @@ import {
 
 // 起動処理が終わるまで、renderer のインストール先は '' で、trpc-electron が
 // undefined に変換する。拒否すると、その間に設定したデータ取得先を取得できない
-const optionalPathInput = (value: unknown): string | null =>
-  value ? stringInput(value) : null;
+const optionalPathInput = (value: unknown): string => stringInput(value ?? '');
 
 // trpc-electron は falsy なトップレベル入力(false / 0 / '')を undefined に
 // 変換してしまうため、boolean はオブジェクトで包んで受け取る
@@ -177,11 +176,9 @@ export const packagesRouter = t.router({
   refreshList: winProcedure
     .input(optionalPathInput)
     .mutation(async ({ input, ctx }) => {
-      const allDownloaded = await refreshPackagesList(ctx);
-      if (input)
-        await adoptManuallyInstalled(ctx, openInstallation(input)).catch(
-          log.error,
-        );
+      const inst = openInstallation(input);
+      const allDownloaded = await refreshPackagesList(ctx, inst);
+      if (input) await adoptManuallyInstalled(ctx, inst).catch(log.error);
       return allDownloaded;
     }),
   resolveInstallationStatus: winInstProcedure
