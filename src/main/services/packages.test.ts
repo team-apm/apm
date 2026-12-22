@@ -269,6 +269,25 @@ describe('packages service', () => {
       expect(mocks.showMessageBox).toHaveBeenCalledTimes(2);
     });
 
+    it('インストール先を切り替えると、再取得しなくても切り替え先の packages.json と editorPackages.json が一覧に出る', async () => {
+      const repo = (id: string) => ({
+        version: 3,
+        packages: [{ id, name: id, files: [] }],
+      });
+      await writeJson(inst.localRepoPath, repo('test/local'));
+      await writeJson(inst.editorRepoPath, repo('test/editor'));
+      const other = openInstallation(await makeTempDir('apm-inst-'));
+      await writeJson(other.localRepoPath, repo('test/other'));
+
+      expect((await getPackages(ctx, inst)).map((p) => p.id)).toEqual([
+        'test/local',
+        'test/editor',
+      ]);
+      expect((await getPackages(ctx, other)).map((p) => p.id)).toEqual([
+        'test/other',
+      ]);
+    });
+
     it('キャッシュが無い取得先は黙ってスキップする', async () => {
       config.dataUrl.setPackages(['https://example.com/nocache.json']);
       expect(await getPackages(ctx, inst)).toEqual([]);
