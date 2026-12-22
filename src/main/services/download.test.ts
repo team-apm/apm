@@ -1,5 +1,5 @@
 import type { BrowserWindow, DownloadItem } from 'electron';
-import { download } from 'electron-dl';
+import { CancelError, download } from 'electron-dl';
 import {
   ensureDir,
   mkdtemp,
@@ -182,6 +182,27 @@ describe('downloadFile のネットワーク経路', () => {
     expect(await readFile(result, 'utf8')).toBe(
       'body of https://example.com/list.json',
     );
+  });
+
+  it('受信が 30 秒止まると中断し、ETIMEDOUT で失敗する', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      vi.mocked(download).mockImplementation(
+        (_win, _url, opt) =>
+          new Promise((_resolve, reject) => {
+            const cancel = () => reject(new CancelError());
+            void opt!.onStarted!({ cancel } as unknown as DownloadItem);
+          }),
+      );
+
+      const result = expect(
+        downloadFile(win, 'https://example.com/list.json'),
+      ).rejects.toMatchObject({ code: 'ETIMEDOUT' });
+      await vi.advanceTimersByTimeAsync(30_000);
+      await result;
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('同じ保存先への並行ダウンロードは、どれも完全なファイルを返し、ほかのファイルを残さない', async () => {
