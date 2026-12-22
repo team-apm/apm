@@ -428,14 +428,16 @@ describe('packages service', () => {
       );
     });
 
-    it('接続できないホストは残りのファイルを試さず、別のホストの取得先は取得する', async () => {
+    it('公開データに接続できなければ残りの公開データは試さず、同じホストの追加データ取得先は取得する', async () => {
+      const sameHostUrl = 'https://example.com/extra.json';
+      config.dataUrl.setPackages([...publicUrls, sameHostUrl]);
       failDownloads([publicUrls[0]], 'ETIMEDOUT');
 
       await caller().refreshList(installationPath);
 
       expect(mocks.downloadFile.mock.calls.map(([, url]) => url)).toEqual([
         publicUrls[0],
-        ...extraUrls,
+        sameHostUrl,
         path.join(installationPath, 'packages.json'),
       ]);
       expect(config.modDate.hasPackages()).toBe(false);

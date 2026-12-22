@@ -344,32 +344,33 @@ export async function getPackagesWithStatus(
  * Downloads the package data files.
  * @param {ServiceContext} ctx - The service context.
  * @param {Installation} inst - The target installation.
- * @returns {Promise<string[]>} The URLs that failed or were skipped.
+ * @param {string[]} publicUrls - The URLs of the files listed in list.json.
+ * @returns {Promise<Set<string>>} The data sources that failed. A failure of
+ *   any public file is reported as the main data URL.
  */
 export async function downloadPackagesData(
   ctx: ServiceContext,
   inst: Installation,
-): Promise<string[]> {
-  const failedUrls: string[] = [];
-  // 接続できないホストのダウンロードは 1 件ごとに 30 秒以上かかる。公開データは
-  // 数十のファイルに分かれているので、同じホストの残りも試すと数十分待たせる
-  const stalledHosts = new Set<string | undefined>();
+  publicUrls: string[],
+): Promise<Set<string>> {
+  const mainUrl = ctx.config.dataUrl.getMain();
+  const failedSources = new Set<string>();
+  let publicTimedOut = false;
   for (const url of getPackagesDataUrl(ctx.config, inst)) {
-    const host = URL.parse(url)?.host;
-    if (stalledHosts.has(host)) {
-      failedUrls.push(url);
-      continue;
-    }
+    const isPublic = publicUrls.includes(url);
+    // 接続できないと 1 件ごとに 30 秒以上かかる。公開データは数十のファイルに
+    // 分かれているので、残りも試すと数十分待たせる
+    if (isPublic && publicTimedOut) continue;
     try {
       await downloadFile(ctx.win, url, { subDir: 'package', keyText: url });
     } catch (e) {
       log.error(`Failed to download the packages data: ${url}`, e);
-      failedUrls.push(url);
-      if ((e as NodeJS.ErrnoException).code === 'ETIMEDOUT')
-        stalledHosts.add(host);
+      failedSources.add(isPublic ? mainUrl : url);
+      if (isPublic && (e as NodeJS.ErrnoException).code === 'ETIMEDOUT')
+        publicTimedOut = true;
     }
   }
-  return failedUrls;
+  return failedSources;
 }
 
 /**
@@ -386,12 +387,12 @@ export async function refreshPackagesList(
 ): Promise<boolean> {
   const { win, config } = ctx;
   await updateInfo(win, config);
-  const failedUrls = await downloadPackagesData(ctx, inst);
   const modInfo = await getInfo(win, config);
   const mainUrl = config.dataUrl.getMain();
-  const publicUrls = modInfo.packages.map((p) => resolvePath(mainUrl, p.path));
-  const failedSources = new Set(
-    failedUrls.map((url) => (publicUrls.includes(url) ? mainUrl : url)),
+  const failedSources = await downloadPackagesData(
+    ctx,
+    inst,
+    modInfo.packages.map((p) => resolvePath(mainUrl, p.path)),
   );
   // 追加データ取得先の失敗でも記録をやめると、消えた取得先が 1 つ残っているだけで、
   // 起動のたびに全件を取り直すことになる
