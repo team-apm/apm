@@ -90,13 +90,13 @@ async function unzip(zipPath: string, folderName?: string) {
   const zipStream = extractFull(zipPath, targetPath, {
     $bin: pathTo7zip,
     overwrite: 'a',
-    ...(path.extname(zipPath) === '.7z'
+    ...(['.7z', '.rar'].includes(path.extname(zipPath))
       ? {}
       : {
           method: ['cp=932'],
         }),
     // AviUtl script is encoded in Shift_JIS, so we need to specify the code page as Shift_JIS(932) when unzipping.
-    // But you must not specify when unzipping .7z.
+    // But you must not specify when unzipping .7z or .rar, because 7-Zip rejects it as an unknown property.
 
     // 既定のままだと、Windows の 7z.exe は symlink を作ろうとし、作れないとエラーを
     // 出して展開全体が失敗する。symlink は removeSymlinks で消すので、はじめから作らせない
