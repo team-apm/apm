@@ -3,7 +3,7 @@ import debug from 'electron-debug';
 import log from 'electron-log/main';
 import path from 'node:path';
 import 'source-map-support/register';
-import { getConfig } from './Config';
+import { getConfig, moveBrokenConfigAside } from './Config';
 import { registerIpcHandlers } from './ipcHandlers';
 import { ensureAutoUpdateDefault } from './services/appUpdate';
 import { removeStalePartFiles } from './services/download';
@@ -74,10 +74,6 @@ if (!app.requestSingleInstanceLock()) {
   });
 }
 
-const config = getConfig();
-
-ensureAutoUpdateDefault(config);
-
 registerIpcHandlers();
 
 const allowedHosts: string[] = [];
@@ -117,6 +113,23 @@ app.on(
 
 void app.whenReady().then(async () => {
   void removeStalePartFiles(Date.now()).catch(log.error);
+
+  // whenReady の外に出さない。Squirrel のイベントや多重起動で始まってすぐ終了する
+  // プロセスがファイルを動かすと、利用者に知らせないまま初期設定になる
+  const brokenConfigPath = moveBrokenConfigAside(app.getPath('userData'));
+  if (brokenConfigPath) {
+    log.error(`Invalid config.json was moved to ${brokenConfigPath}.`);
+    await dialog.showMessageBox({
+      title: '設定ファイルの破損',
+      message:
+        '設定ファイルが壊れていて読み込めないため、初期設定で起動します。',
+      detail: `壊れたファイルは次の場所に残してあります。\n${brokenConfigPath}\n\nインストール先やデータ取得先を変更していた場合は、もう一度設定してください。`,
+      type: 'warning',
+    });
+  }
+
+  const config = getConfig();
+  ensureAutoUpdateDefault(config);
   await launch(config);
 
   app.on('activate', async () => {
