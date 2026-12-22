@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { type JSX, useSyncExternalStore } from 'react';
+import { useSyncExternalStore, type JSX } from 'react';
 import { ListGroup } from 'react-bootstrap';
 import { installationStatusLabels } from '../../../shared/packageDisplay';
 import type { PackageState } from '../../../types/packageState';

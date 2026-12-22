@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { Scripts } from 'apm-schema';
 import log from 'electron-log/renderer';
-import { type JSX, useEffect } from 'react';
+import { useEffect, type JSX } from 'react';
 import { Button, Spinner } from 'react-bootstrap';
 import { states } from '../../../shared/packageDisplay';
 import type { PackageState } from '../../../types/packageState';
@@ -9,7 +9,7 @@ import { useTRPC } from '../../trpc';
 import { createStore } from '../createStore';
 import { installFailureMessage } from '../installResultMessages';
 import { invalidatePackages } from '../invalidate';
-import { type ActionPhase, usePhase } from '../usePhase';
+import { usePhase, type ActionPhase } from '../usePhase';
 import { runPackagesListCheck } from './packagesListCheck';
 
 type WebpageItem = Scripts['webpage'][number];

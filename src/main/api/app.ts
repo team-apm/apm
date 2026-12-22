@@ -1,14 +1,14 @@
+import { existsSync } from 'node:fs';
+import path from 'node:path';
 import {
   app,
   BrowserWindow,
   clipboard,
   dialog,
-  type OpenDialogOptions,
   shell,
+  type OpenDialogOptions,
 } from 'electron';
 import log from 'electron-log/main';
-import { existsSync } from 'node:fs';
-import path from 'node:path';
 import { openAboutWindow } from '../aboutWindow';
 import {
   checkUpdate as checkAppUpdate,

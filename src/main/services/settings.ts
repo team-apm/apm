@@ -1,10 +1,10 @@
-import { existsSync } from 'fs-extra';
 import * as os from 'node:os';
+import { existsSync } from 'fs-extra';
 import {
   collectDataUrlCautions,
-  type DataUrlValidationResult,
   DEFAULT_DATA_URL,
   validateDataUrls,
+  type DataUrlValidationResult,
 } from '../../shared/dataUrl';
 import type Config from '../Config';
 

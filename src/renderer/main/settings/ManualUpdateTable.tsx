@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { type JSX, useSyncExternalStore } from 'react';
+import { useSyncExternalStore, type JSX } from 'react';
 import { Button, Spinner } from 'react-bootstrap';
 import { useTRPC } from '../../trpc';
 import { getInstallationPath } from '../installationPath';
@@ -9,7 +9,7 @@ import {
   runPackagesListCheck,
   subscribePhase,
 } from '../packages/packagesListCheck';
-import { type ActionPhase, usePhase } from '../usePhase';
+import { usePhase, type ActionPhase } from '../usePhase';
 
 /**
  * Renders one 更新 button of the manual-update table.

@@ -9,8 +9,8 @@ import { compareVersionOp } from './compareVersion';
 import { extname } from './extname';
 import {
   DEPENDENCY_ID,
-  type InstallationStatus,
   states,
+  type InstallationStatus,
 } from './packageDisplay';
 
 // 旧 src/renderer/main/packageUtil.ts から electron 非依存の計算部分を移設

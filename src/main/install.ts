@@ -1,5 +1,5 @@
-import { copy, existsSync } from 'fs-extra';
 import path from 'node:path';
+import { copy, existsSync } from 'fs-extra';
 import type { SafeRelativePath } from '../shared/packageInfoValidation';
 import { resolveInside } from './apmPath';
 import { safeRemove } from './safeRemove';

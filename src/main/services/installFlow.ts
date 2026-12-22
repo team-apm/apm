@@ -1,6 +1,6 @@
-import { app, type BrowserWindow, dialog } from 'electron';
-import log from 'electron-log/main';
 import path from 'node:path';
+import { app, dialog, type BrowserWindow } from 'electron';
+import log from 'electron-log/main';
 import { verifyFile } from '../integrity';
 import { safeRemove } from '../safeRemove';
 

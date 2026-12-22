@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { MakerDeb } from '@electron-forge/maker-deb';
 import { MakerRpm } from '@electron-forge/maker-rpm';
 import { MakerSquirrel } from '@electron-forge/maker-squirrel';
@@ -6,7 +7,6 @@ import { AutoUnpackNativesPlugin } from '@electron-forge/plugin-auto-unpack-nati
 import { VitePlugin } from '@electron-forge/plugin-vite';
 import { PublisherGitHub } from '@electron-forge/publisher-github';
 import type { ForgeConfig } from '@electron-forge/shared-types';
-import path from 'node:path';
 import { packagedDependencies } from './vite.base.config';
 
 // パッケージに入れるトップレベルのパス。plugin-vite の既定は `.vite` 以外を

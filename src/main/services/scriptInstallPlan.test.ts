@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { getHash } from '../getHash';
 import {
+  planScriptInstall,
   type FileTree,
   type FileTreeEntry,
-  planScriptInstall,
   type ScriptMatchInfo,
 } from './scriptInstallPlan';
 

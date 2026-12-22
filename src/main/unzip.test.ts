@@ -1,3 +1,5 @@
+import os from 'node:os';
+import path from 'node:path';
 import { path7za } from '7zip-bin';
 import {
   chmod,
@@ -10,8 +12,6 @@ import {
   writeFile,
 } from 'fs-extra';
 import { add } from 'node-7z';
-import os from 'node:os';
-import path from 'node:path';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { SafeRelativePath } from '../shared/packageInfoValidation';
 import unzip, { isArchive, removeSymlinks, unzipOrMove } from './unzip';

@@ -1,7 +1,7 @@
-import type { IpcMainInvokeEvent } from 'electron';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import type { IpcMainInvokeEvent } from 'electron';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type Config from '../Config';
 import { appProcedures } from './app';

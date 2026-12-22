@@ -1,3 +1,4 @@
+import path from 'node:path';
 import type { Packages, Scripts } from 'apm-schema';
 import log from 'electron-log/main';
 import {
@@ -10,7 +11,6 @@ import {
   rename,
   rm,
 } from 'fs-extra';
-import path from 'node:path';
 import { convertV1PackageIds } from '../../shared/packageId';
 import { parseScriptsFile } from '../../shared/parse/scriptsFile';
 import { resolveInside } from '../apmPath';
@@ -27,10 +27,10 @@ import {
 } from './packageInstall';
 import { getIdDict, getPackagesWithStatus } from './packageList';
 import {
-  type FileTree,
-  type FileTreeEntry,
   isMatch,
   planScriptInstall,
+  type FileTree,
+  type FileTreeEntry,
   type ScriptMatchInfo,
 } from './scriptInstallPlan';
 import type { ServiceContext } from './serviceContext';

@@ -1,5 +1,5 @@
-import { remove, rename, writeJson } from 'fs-extra';
 import { randomUUID } from 'node:crypto';
+import { remove, rename, writeJson } from 'fs-extra';
 
 /**
  * Writes JSON to a temporary file and renames it over the target.

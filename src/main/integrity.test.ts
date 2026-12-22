@@ -1,6 +1,6 @@
-import { mkdtemp, remove, writeFile } from 'fs-extra';
 import os from 'node:os';
 import path from 'node:path';
+import { mkdtemp, remove, writeFile } from 'fs-extra';
 import { fromData } from 'ssri';
 import { afterEach, describe, expect, it } from 'vitest';
 import { checkIntegrity, verifyFile } from './integrity';
