@@ -340,6 +340,108 @@ describe('packages service', () => {
     });
   });
 
+  describe('一覧の再取得', () => {
+    const main = 'https://example.com/data/';
+    const publicUrls = [`${main}a.json`, `${main}b.json`];
+    const extraUrls = [
+      'https://extra.example/bad.json',
+      'https://extra.example/good.json',
+    ];
+    const modified = '2026-01-02T00:00:00.000Z';
+    const caller = () =>
+      t.createCallerFactory(packagesRouter)({
+        event: { sender: {} } as IpcMainInvokeEvent,
+        config,
+      });
+
+    /**
+     * Makes the downloads of the given URLs fail. The others are cached with
+     * one package named after the file.
+     * @param {string[]} failing - The URLs to fail.
+     */
+    const failDownloads = (failing: string[]) => {
+      mocks.downloadFile.mockImplementation(async (_win, url: string) => {
+        if (failing.includes(url)) throw new Error(`Failed: ${url}`);
+        const id = `test/${path.basename(url, '.json')}`;
+        return await writeCachedRepo(url, {
+          version: 3,
+          packages: [{ id, name: id, files: [] }],
+        });
+      });
+    };
+
+    beforeEach(async () => {
+      config.dataUrl.setMain(main);
+      config.dataUrl.setPackages([...publicUrls, ...extraUrls]);
+      mocks.getInfo.mockResolvedValue({
+        packages: [
+          { path: 'a.json', modified },
+          { path: 'b.json', modified },
+        ],
+      });
+      await writeJson(path.join(installationPath, 'packages.json'), {});
+    });
+
+    afterEach(() => {
+      mocks.downloadFile.mockReset();
+      mocks.getInfo.mockReset();
+    });
+
+    it('途中の取得先を取得できなくても、残りの取得先とインストール先の packages.json を一覧に出す', async () => {
+      failDownloads([publicUrls[0], extraUrls[0]]);
+
+      await caller().refreshList(installationPath);
+
+      expect((await getPackages(ctx, inst)).map((p) => p.id)).toEqual([
+        'test/b',
+        'test/good',
+        'test/packages',
+      ]);
+    });
+
+    it('取得できなかった取得先をダイアログに出す(公開データはファイルごとではなくデータ取得先を 1 回だけ出す)', async () => {
+      failDownloads([...publicUrls, extraUrls[0]]);
+
+      await caller().refreshList(installationPath);
+
+      expect(mocks.showMessageBox).toHaveBeenCalledOnce();
+      expect(mocks.showMessageBox).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          message: `次の取得先からデータを取得できませんでした。\n・${main}\n・${extraUrls[0]}`,
+        }),
+      );
+    });
+
+    it('すべて取得できれば更新日時を記録し、ダイアログを出さない', async () => {
+      failDownloads([]);
+
+      await caller().refreshList(installationPath);
+
+      expect(config.modDate.getPackages()).toBe(Date.parse(modified));
+      expect(config.checkDate.hasPackages()).toBe(true);
+      expect(mocks.showMessageBox).not.toHaveBeenCalled();
+    });
+
+    it('公開データを取得できなければ、次の起動で取り直すように更新日時を記録しない', async () => {
+      failDownloads([publicUrls[1]]);
+
+      await caller().refreshList(installationPath);
+
+      expect(config.modDate.hasPackages()).toBe(false);
+      expect(config.checkDate.hasPackages()).toBe(false);
+    });
+
+    it('取得できないのが追加データ取得先だけなら、起動のたびに全件を取り直さないように更新日時を記録する', async () => {
+      failDownloads([extraUrls[0]]);
+
+      await caller().refreshList(installationPath);
+
+      expect(config.modDate.getPackages()).toBe(Date.parse(modified));
+      expect(config.checkDate.hasPackages()).toBe(true);
+    });
+  });
+
   describe('手動インストールの採認', () => {
     const repo = 'https://example.com/packages.json';
     const caller = () =>

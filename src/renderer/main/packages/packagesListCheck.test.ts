@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { invalidatePackages } from '../invalidate';
 import { getPhase, runPackagesListCheck } from './packagesListCheck';
 
 vi.mock('../invalidate', () => ({ invalidatePackages: vi.fn() }));
@@ -29,6 +30,16 @@ describe('runPackagesListCheck', () => {
     });
     vi.advanceTimersByTime(3000);
     expect(getPhase()).toEqual({ kind: 'idle' });
+  });
+
+  it('取得できない取得先があれば「エラーが発生しました。」を出し、取得できた分は一覧に反映する', async () => {
+    await runPackagesListCheck(() => Promise.resolve(false));
+    expect(getPhase()).toEqual({
+      kind: 'message',
+      message: 'エラーが発生しました。',
+      color: 'danger',
+    });
+    expect(invalidatePackages).toHaveBeenCalledOnce();
   });
 
   it('再取得に失敗すると「エラーが発生しました。」を出す', async () => {
