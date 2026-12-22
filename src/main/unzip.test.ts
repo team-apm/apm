@@ -4,6 +4,7 @@ import {
   ensureDir,
   mkdtemp,
   pathExists,
+  readdir,
   remove,
   rename,
   symlink,
@@ -152,6 +153,56 @@ describe('unzip', () => {
     expect(await pathExists(path.join(targetPath, 'stale.txt'))).toBe(false);
     expect(await pathExists(path.join(targetPath, 'sub'))).toBe(false);
   }, 30000);
+
+  /**
+   * Extracts a base64-encoded archive and lists the result.
+   * @param {string} fileName - The archive name.
+   * @param {string} base64 - The archive contents.
+   * @returns {Promise<import('node:fs').Dirent[]>} The top-level entries of the extracted folder.
+   */
+  async function unzipBase64(fileName: string, base64: string) {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'apm-unzip-'));
+    tempDirs.push(dir);
+    const archivePath = path.join(dir, fileName);
+    await writeFile(archivePath, base64, 'base64');
+    return await readdir(await unzip(archivePath), { withFileTypes: true });
+  }
+
+  it('展開先の外を指す symlink が入った zip も展開でき、symlink は残らない', async () => {
+    // hello.txt と、../outside.txt を指す symlink の link.txt
+    const entries = await unzipBase64(
+      'symlink.zip',
+      'UEsDBBQAAAAAAAAAIVyGphA2BQAAAAUAAAAJAAAAaGVsbG8udHh0aGVsbG9QSwMEFAAAAAAAAAAhXMadp9cOAAAADgAAAAgAAABsaW5rLnR4dC4uL291dHNpZGUudHh0UEsBAhQDFAAAAAAAAAAhXIamEDYFAAAABQAAAAkAAAAAAAAAAAAAAIABAAAAAGhlbGxvLnR4dFBLAQIUAxQAAAAAAAAAIVzGnafXDgAAAA4AAAAIAAAAAAAAAAAAAAD/oSwAAABsaW5rLnR4dFBLBQYAAAAAAgACAG0AAABgAAAAAAA=',
+    );
+
+    expect(entries.map((entry) => entry.name)).toContain('hello.txt');
+    expect(entries.filter((entry) => entry.isSymbolicLink())).toEqual([]);
+  }, 30000);
+
+  // Windows 以外で使う 7za は CP932 のファイル名を復号できず、LZH も読めない
+  describe.runIf(process.platform === 'win32')('Windows の 7z.exe', () => {
+    it('zip のファイル名を CP932 と UTF-8 のどちらでも復号する', async () => {
+      // 表示.txt は CP932(「表」の 2 バイト目が \ と同じ 0x5C)、設定.txt は UTF-8 フラグ付き
+      const entries = await unzipBase64(
+        'names.zip',
+        'UEsDBBQAAAAAAAAAIVyzsIlkBQAAAAUAAAAIAAAAlVyOpi50eHRjcDkzMlBLAwQUAAAIAAAAACFcgTv4NQQAAAAEAAAACgAAAOioreWumi50eHR1dGY4UEsBAhQAFAAAAAAAAAAhXLOwiWQFAAAABQAAAAgAAAAAAAAAAAAAAIABAAAAAJVcjqYudHh0UEsBAhQDFAAACAAAAAAhXIE7+DUEAAAABAAAAAoAAAAAAAAAAAAAAIABKwAAAOioreWumi50eHRQSwUGAAAAAAIAAgBuAAAAVwAAAAAA',
+      );
+
+      expect(entries.map((entry) => entry.name).sort()).toEqual(
+        ['表示.txt', '設定.txt'].sort(),
+      );
+    }, 30000);
+
+    it('LZH を展開する', async () => {
+      // 無圧縮の hello.txt
+      const entries = await unzipBase64(
+        'hello.lzh',
+        'H7YtbGgwLQUAAAAFAAAAAAAhXCAACWhlbGxvLnR4dNI0aGVsbG8A',
+      );
+
+      expect(entries.map((entry) => entry.name)).toEqual(['hello.txt']);
+    }, 30000);
+  });
 });
 
 describe('removeSymlinks', () => {
