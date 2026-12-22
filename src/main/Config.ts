@@ -1,4 +1,7 @@
 import Store from 'electron-store';
+import { moveSync } from 'fs-extra';
+import path from 'node:path';
+import { backupPathOf } from './Ledger';
 
 // キー名はディスク上の config.json の形式そのもの。dataURL を識別子規約
 // (dataUrl)に合わせて改名すると既存ユーザーの設定を読めなくなるため、
@@ -36,6 +39,27 @@ let instance: Config | undefined;
 export function getConfig(): Config {
   instance ??= new Config();
   return instance;
+}
+
+/**
+ * Moves config.json aside if it is not valid JSON, so that apm can start with the defaults.
+ * conf の clearInvalidConfig は元のファイルを残さずに上書きするので使わない。
+ * @param {string} userDataPath - The folder that contains config.json.
+ * @returns {string | undefined} The new path of the broken file, or undefined if there was nothing to move.
+ */
+export function moveBrokenConfigAside(
+  userDataPath: string,
+): string | undefined {
+  try {
+    new Config({ cwd: userDataPath });
+    return undefined;
+  } catch (e) {
+    if (!(e instanceof SyntaxError)) throw e;
+  }
+  const configPath = path.join(userDataPath, 'config.json');
+  const backupPath = backupPathOf(configPath);
+  moveSync(configPath, backupPath);
+  return backupPath;
 }
 
 export default class Config extends Store<StoreType> {

@@ -1,8 +1,16 @@
-import { mkdtemp, readJson, remove } from 'fs-extra';
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  readJson,
+  remove,
+  writeFile,
+} from 'fs-extra';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
-import Config from './Config';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import Config, { moveBrokenConfigAside } from './Config';
 
 /**
  * Config(electron-store ラッパー)の特性化テスト。
@@ -127,6 +135,75 @@ describe('Config', () => {
       // シングルトン化はこの「複数インスタンスでも同期する」挙動を壊さないこと
       expect(second.hasInstallationPath()).toBe(true);
       expect(second.getInstallationPath()).toBe('C:\\aviutl');
+    });
+  });
+
+  describe('壊れた config.json', () => {
+    it.each([
+      ['途中で切れた', '{\n\t"installationPath": "C:\\\\avi'],
+      ['空の', ''],
+    ])(
+      '%s config.json は中身を変えずに別名で残し、初期設定で読み書きできるようにする',
+      async (_, broken) => {
+        const cwd = await makeCwd();
+        await writeFile(path.join(cwd, 'config.json'), broken);
+
+        const movedTo = moveBrokenConfigAside(cwd);
+
+        expect(await readFile(movedTo!, 'utf8')).toBe(broken);
+        const config = new Config({ cwd });
+        expect(config.hasInstallationPath()).toBe(false);
+        config.setInstallationPath('C:\\aviutl');
+        expect(await readJson(path.join(cwd, 'config.json'))).toEqual({
+          installationPath: 'C:\\aviutl',
+        });
+      },
+    );
+
+    it('もう一度壊れても、前に残したファイルを上書きしない', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      try {
+        const cwd = await makeCwd();
+        const breakConfig = async (content: string, time: string) => {
+          vi.setSystemTime(new Date(time));
+          await writeFile(path.join(cwd, 'config.json'), content);
+          return moveBrokenConfigAside(cwd);
+        };
+
+        const first = await breakConfig('{"a', '2026-01-02T03:04:05.678Z');
+        const second = await breakConfig('{"b', '2026-01-02T03:04:05.679Z');
+
+        await expect(
+          breakConfig('{"c', '2026-01-02T03:04:05.679Z'),
+        ).rejects.toThrow('already exists');
+
+        expect(await readFile(first!, 'utf8')).toBe('{"a');
+        expect(await readFile(second!, 'utf8')).toBe('{"b');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('JSON として読める config.json と、まだ無い config.json には何もしない', async () => {
+      const cwd = await makeCwd();
+      expect(moveBrokenConfigAside(cwd)).toBeUndefined();
+      expect(await readdir(cwd)).toEqual([]);
+
+      const content = '{"installationPath":"C:\\\\aviutl"}';
+      await writeFile(path.join(cwd, 'config.json'), content);
+      expect(moveBrokenConfigAside(cwd)).toBeUndefined();
+      expect(await readdir(cwd)).toEqual(['config.json']);
+      expect(await readFile(path.join(cwd, 'config.json'), 'utf8')).toBe(
+        content,
+      );
+    });
+
+    it('構文エラー以外の理由で読めないときは、動かさずに例外を投げる', async () => {
+      const cwd = await makeCwd();
+      await mkdir(path.join(cwd, 'config.json'));
+
+      expect(() => moveBrokenConfigAside(cwd)).toThrow(/^E[A-Z]+:/);
+      expect(await readdir(cwd)).toEqual(['config.json']);
     });
   });
 });

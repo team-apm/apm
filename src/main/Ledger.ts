@@ -7,7 +7,7 @@ import { parseLedger } from '../shared/parse/ledger';
 import { type LedgerObject } from '../types/ledger';
 import { writeJsonAtomic } from './writeJsonAtomic';
 
-const backupPathOf = (path: string) =>
+export const backupPathOf = (path: string) =>
   `${path}.broken-${new Date().toISOString().replace(/[:.]/g, '-')}`;
 
 // 導入記録(ユビキタス言語の Ledger)。ディスク上の実体はインストール
