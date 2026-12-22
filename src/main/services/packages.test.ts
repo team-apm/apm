@@ -354,14 +354,10 @@ describe('packages service', () => {
         config,
       });
 
-    /**
-     * Makes the downloads of the given URLs fail. The others are cached with
-     * one package named after the file.
-     * @param {string[]} failing - The URLs to fail.
-     */
-    const failDownloads = (failing: string[]) => {
+    const failDownloads = (failing: string[], code?: string) => {
       mocks.downloadFile.mockImplementation(async (_win, url: string) => {
-        if (failing.includes(url)) throw new Error(`Failed: ${url}`);
+        if (failing.includes(url))
+          throw Object.assign(new Error(`Failed: ${url}`), { code });
         const id = `test/${path.basename(url, '.json')}`;
         return await writeCachedRepo(url, {
           version: 3,
@@ -411,6 +407,19 @@ describe('packages service', () => {
           message: `次の取得先からデータを取得できませんでした。\n・${main}\n・${extraUrls[0]}`,
         }),
       );
+    });
+
+    it('接続できないホストは残りのファイルを試さず、別のホストの取得先は取得する', async () => {
+      failDownloads([publicUrls[0]], 'ETIMEDOUT');
+
+      await caller().refreshList(installationPath);
+
+      expect(mocks.downloadFile.mock.calls.map(([, url]) => url)).toEqual([
+        publicUrls[0],
+        ...extraUrls,
+        path.join(installationPath, 'packages.json'),
+      ]);
+      expect(config.modDate.hasPackages()).toBe(false);
     });
 
     it('すべて取得できれば更新日時を記録し、ダイアログを出さない', async () => {
@@ -510,9 +519,7 @@ describe('packages service', () => {
       // apm.json の位置にディレクトリを置き、保存の rename を失敗させる
       await ensureDir(apmJsonPath());
 
-      await expect(
-        caller().refreshList(installationPath),
-      ).resolves.toBeUndefined();
+      await expect(caller().refreshList(installationPath)).resolves.toBe(true);
     });
 
     it('apm.json に packages キーが無ければ、記録が空のときと同じ結果を返す', async () => {

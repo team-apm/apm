@@ -16,12 +16,12 @@ describe('runPackagesListCheck', () => {
   });
 
   it('再取得の間は実行中、終われば「更新完了」を 3 秒出して待機へ戻る', async () => {
-    let resolve = () => {};
+    let resolve: (allDownloaded: boolean) => void = () => {};
     const running = runPackagesListCheck(
-      () => new Promise<void>((r) => (resolve = r)),
+      () => new Promise((r) => (resolve = r)),
     );
     expect(getPhase()).toEqual({ kind: 'loading' });
-    resolve();
+    resolve(true);
     await running;
     expect(getPhase()).toEqual({
       kind: 'message',

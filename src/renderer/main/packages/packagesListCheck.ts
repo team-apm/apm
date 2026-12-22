@@ -18,22 +18,24 @@ export const { get: getPhase, subscribe: subscribePhase } = phase;
  * 旧 checkPackagesList と同じ順序(ボタン loading → 再取得 → 一覧更新 →
  * 結果メッセージ → 3 秒後復帰)。一覧のオーバーレイは PackagesTab が
  * この phase(loading)から導出して表示する。
- * @param {() => Promise<unknown>} refreshList - Calls packages.refreshList.
+ * @param {() => Promise<boolean>} refreshList - Calls packages.refreshList.
+ *   Resolves to false if some data could not be downloaded.
  */
 export async function runPackagesListCheck(
-  refreshList: () => Promise<unknown>,
+  refreshList: () => Promise<boolean>,
 ) {
   phase.start();
 
   try {
     // 再取得と日付の記録は main プロセス側(services/packageList.ts の
     // refreshPackagesList)へ移設済み
-    await refreshList();
+    const allDownloaded = await refreshList();
     // 一覧(PackagesTab / BatchInstallList)と日付表示(ManualUpdateTable)を
     // 取り直させる
     invalidatePackages();
 
-    phase.finish('更新完了', 'success');
+    if (allDownloaded) phase.finish('更新完了', 'success');
+    else phase.finish('エラーが発生しました。', 'danger');
   } catch (e) {
     console.error(e);
     phase.finish('エラーが発生しました。', 'danger');

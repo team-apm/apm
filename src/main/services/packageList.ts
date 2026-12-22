@@ -32,6 +32,7 @@ import type Config from '../Config';
 import { verifyFilesByCount } from '../install';
 import type { Installation } from '../installation';
 import { checkIntegrity } from '../integrity';
+import { resolvePath } from '../resolvePath';
 import { downloadFile } from './download';
 import { getConvertDataUrl, getInfo, updateInfo } from './modList';
 import type { ServiceContext } from './serviceContext';
@@ -341,42 +342,81 @@ export async function getPackagesWithStatus(
 
 /**
  * Downloads the package data files.
- * 旧 src/renderer/main/packageUtil.ts の downloadRepository と同一の挙動。
  * @param {ServiceContext} ctx - The service context.
  * @param {Installation} inst - The target installation.
+ * @returns {Promise<string[]>} The URLs that failed or were skipped.
  */
 export async function downloadPackagesData(
   ctx: ServiceContext,
   inst: Installation,
-) {
-  for (const packageRepository of getPackagesDataUrl(ctx.config, inst)) {
-    await downloadFile(ctx.win, packageRepository, {
-      subDir: 'package',
-      keyText: packageRepository,
-    });
+): Promise<string[]> {
+  const failedUrls: string[] = [];
+  // 接続できないホストのダウンロードは 1 件ごとに 30 秒以上かかる。公開データは
+  // 数十のファイルに分かれているので、同じホストの残りも試すと数十分待たせる
+  const stalledHosts = new Set<string | undefined>();
+  for (const url of getPackagesDataUrl(ctx.config, inst)) {
+    const host = URL.parse(url)?.host;
+    if (stalledHosts.has(host)) {
+      failedUrls.push(url);
+      continue;
+    }
+    try {
+      await downloadFile(ctx.win, url, { subDir: 'package', keyText: url });
+    } catch (e) {
+      log.error(`Failed to download the packages data: ${url}`, e);
+      failedUrls.push(url);
+      if ((e as NodeJS.ErrnoException).code === 'ETIMEDOUT')
+        stalledHosts.add(host);
+    }
   }
+  return failedUrls;
 }
 
 /**
  * Refreshes the packages data: re-downloads list.json and the package
- * repositories, and records the check/mod dates.
- * 旧 src/renderer/main/package.ts の checkPackagesList のデータ取得部分と
- * 同一の挙動。ボタン・オーバーレイなどの UI は renderer 側に残る。
+ * repositories. Records the check/mod dates unless a public data file failed.
+ * Shows a dialog with the data sources that could not be downloaded.
  * @param {ServiceContext} ctx - The service context.
  * @param {Installation} inst - The target installation.
+ * @returns {Promise<boolean>} Whether every package data file was downloaded.
  */
 export async function refreshPackagesList(
   ctx: ServiceContext,
   inst: Installation,
-) {
+): Promise<boolean> {
   const { win, config } = ctx;
   await updateInfo(win, config);
-  await downloadPackagesData(ctx, inst);
-  config.checkDate.setPackages(Date.now());
+  const failedUrls = await downloadPackagesData(ctx, inst);
   const modInfo = await getInfo(win, config);
-  config.modDate.setPackages(
-    Math.max(...modInfo.packages.map((p) => new Date(p.modified).getTime())),
+  const mainUrl = config.dataUrl.getMain();
+  const publicUrls = modInfo.packages.map((p) => resolvePath(mainUrl, p.path));
+  const failedSources = new Set(
+    failedUrls.map((url) => (publicUrls.includes(url) ? mainUrl : url)),
   );
+  // 追加データ取得先の失敗でも記録をやめると、消えた取得先が 1 つ残っているだけで、
+  // 起動のたびに全件を取り直すことになる
+  if (!failedSources.has(mainUrl)) {
+    config.checkDate.setPackages(Date.now());
+    config.modDate.setPackages(
+      Math.max(...modInfo.packages.map((p) => new Date(p.modified).getTime())),
+    );
+  }
+  if (failedSources.size === 0) return true;
+
+  // 閉じるのを待たない。待つと、取得できた分の一覧への反映と起動処理が止まる
+  dialog
+    .showMessageBox(win, {
+      title: 'データ取得エラー',
+      message: [
+        '次の取得先からデータを取得できませんでした。',
+        ...[...failedSources].map((source) => `・${source}`),
+      ].join('\n'),
+      detail:
+        '以前に取得したデータがあれば、それを表示します。設定タブの「手動更新」で、パッケージデータを取得し直せます。',
+      type: 'error',
+    })
+    .catch(log.error);
+  return false;
 }
 
 /**

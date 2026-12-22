@@ -56,11 +56,15 @@ async function downloadWithStallGuard(
       },
     });
   } catch (e) {
-    // 停滞起因の CancelError はログから原因が分かるエラーに変換する
+    // 停滞起因の CancelError は、ログから原因が分かり、呼び出し側が code で
+    // ほかの失敗と見分けられるエラーに変換する
     if (stalled && e instanceof CancelError) {
-      throw new Error(`Download stalled for ${STALL_TIMEOUT_MS}ms: ${url}`, {
-        cause: e,
-      });
+      throw Object.assign(
+        new Error(`Download stalled for ${STALL_TIMEOUT_MS}ms: ${url}`, {
+          cause: e,
+        }),
+        { code: 'ETIMEDOUT' },
+      );
     }
     throw e;
   } finally {
