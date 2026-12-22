@@ -318,8 +318,12 @@ export async function changeInstallationPath(
       )
     )
       await refreshPackagesList(ctx, inst);
-    else if (inst.path !== config.getInstallationPath())
-      await copyLocalPackagesData(ctx, inst);
+    // インストール先が同じでも省かない。起動処理の途中でデータ取得先を変えると、
+    // インストール先が空のまま再取得が済み、写しがないまま日時だけが記録される
+    else
+      await copyLocalPackagesData(ctx, inst, {
+        loadCache: inst.path === config.getInstallationPath(),
+      });
   } catch (e) {
     log.error(e);
   }

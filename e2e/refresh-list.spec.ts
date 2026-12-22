@@ -1,10 +1,10 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { serveFixtures, writeDataSet } from './fixtures';
+import { MODIFIED, serveFixtures, writeDataSet } from './fixtures';
 import { expect, getMainWindow, test } from './helpers';
 
-test('インストール先の切り替えとデータ取得先の追加のあと、更新ボタンを押さなくても新しい対象のパッケージが一覧に出る', async ({
+test('公開データが更新されていなくても、起動、インストール先の切り替え、データ取得先の追加のあとに、対象のパッケージが一覧に出る', async ({
   cleanup,
   launchApp,
 }) => {
@@ -33,18 +33,27 @@ test('インストール先の切り替えとデータ取得先の追加のあ�
   writeDataSet(path.join(fixturesDir, 'extra'), {
     packages: [packageInfo('e2e/extra', 'E2E 追加データのプラグイン')],
   });
-  writeFileSync(
-    path.join(installationPath, 'packages.json'),
-    JSON.stringify({
-      version: 3,
-      packages: [packageInfo('e2e/local', 'E2E インストール先のプラグイン')],
-    }),
+  const writeLocalRepo = (instPath: string, id: string, name: string) =>
+    writeFileSync(
+      path.join(instPath, 'packages.json'),
+      JSON.stringify({ version: 3, packages: [packageInfo(id, name)] }),
+    );
+  writeLocalRepo(
+    initialInstPath,
+    'e2e/initial',
+    'E2E 切り替える前のプラグイン',
+  );
+  writeLocalRepo(
+    installationPath,
+    'e2e/local',
+    'E2E インストール先のプラグイン',
   );
 
   const app = await launchApp({
     config: {
       dataVersion: '3',
       installationPath: initialInstPath,
+      modDate: { packages: Date.parse(MODIFIED) },
       dataURL: { main: `${baseUrl}/`, extra: '' },
     },
   });
@@ -53,6 +62,15 @@ test('インストール先の切り替えとデータ取得先の追加のあ�
     initialInstPath,
     { timeout: 120_000 },
   );
+  await window.getByRole('tab', { name: 'プラグイン&スクリプト' }).click();
+  await expect
+    .soft(
+      window.locator('#packages-list li', {
+        hasText: 'E2E 切り替える前のプラグイン',
+      }),
+    )
+    .toBeVisible();
+  await window.getByRole('tab', { name: 'AviUtl' }).click();
 
   await app.evaluate(({ dialog }, filePath) => {
     dialog.showOpenDialog = () =>

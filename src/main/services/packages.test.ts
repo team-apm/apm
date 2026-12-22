@@ -280,7 +280,7 @@ describe('packages service', () => {
       });
       await writeJson(inst.localRepoPath, repo('test/local'));
       await writeJson(inst.editorRepoPath, repo('test/editor'));
-      await copyLocalPackagesData(ctx, inst);
+      await copyLocalPackagesData(ctx, inst, { loadCache: false });
       await writeJson(inst.localRepoPath, repo('test/edited'));
 
       expect((await getPackages(ctx, inst)).map((p) => p.id)).toEqual([

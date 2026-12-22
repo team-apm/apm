@@ -380,14 +380,21 @@ export async function downloadPackagesData(
  * data folder, where getPackages reads them.
  * @param {ServiceContext} ctx - The service context.
  * @param {Installation} inst - The target installation.
+ * @param {object} options - Options.
+ * @param {boolean} options.loadCache - Whether to keep the existing copies.
  */
 export async function copyLocalPackagesData(
   ctx: ServiceContext,
   inst: Installation,
+  { loadCache }: { loadCache: boolean },
 ): Promise<void> {
   for (const file of [inst.localRepoPath, inst.editorRepoPath]) {
     if (existsSync(file))
-      await downloadFile(ctx.win, file, { subDir: 'package', keyText: file });
+      await downloadFile(ctx.win, file, {
+        loadCache,
+        subDir: 'package',
+        keyText: file,
+      });
   }
 }
 
