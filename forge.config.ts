@@ -17,6 +17,11 @@ const packagedPaths = [
   ...packagedDependencies.map((name) => `/node_modules/${name}`),
 ];
 
+// 7zip-bin-full は全 OS・全 CPU 分で 70 MB を超える。実行するのは Windows 版だけで、
+// Windows 版は x64 しか配布しない。7zc は公式の配布物ではない独自ビルドなので入れない
+const unusedBinaries =
+  /^\/node_modules\/7zip-bin-full\/(?:linux|mac|win\/(?:arm|arm64|ia32|x64\/7zc))(?:\/|$)/;
+
 const config: ForgeConfig = {
   packagerConfig: {
     executableName: 'apm',
@@ -24,7 +29,7 @@ const config: ForgeConfig = {
     asar: {
       // 7za は spawn する実行ファイルなので asar の外に出す
       // (src/main/unzip.ts が app.asar → app.asar.unpacked に読み替える)
-      unpack: '**/node_modules/{7zip-bin,win-7zip}/**/*',
+      unpack: '**/node_modules/{7zip-bin,7zip-bin-full}/**/*',
     },
     // Squirrel がスタートメニューのフォルダ名に使う。指定しないと package.json の
     // author の名前になる
@@ -32,6 +37,7 @@ const config: ForgeConfig = {
     extraResource: 'ThirdPartyNotices.txt',
     ignore: (file) => {
       if (!file) return false;
+      if (unusedBinaries.test(file)) return true;
       return !packagedPaths.some(
         (kept) =>
           file === kept ||

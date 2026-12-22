@@ -1,9 +1,9 @@
 import { path7za } from '7zip-bin';
+import { path7z } from '7zip-bin-full';
 import { mkdir, readdir, remove, rename } from 'fs-extra';
 import { extractFull } from 'node-7z';
 import { chmodSync } from 'node:fs';
 import path from 'node:path';
-import win7zip from 'win-7zip';
 import type { SafeRelativePath } from '../shared/packageInfoValidation';
 import { resolveInside } from './apmPath';
 
@@ -20,7 +20,7 @@ export function isArchive(filePath: string) {
   return ARCHIVE_EXTENSIONS.has(path.extname(filePath));
 }
 
-let pathTo7zip = process.platform === 'win32' ? win7zip['7z'] : path7za;
+let pathTo7zip = process.platform === 'win32' ? path7z : path7za;
 
 // https://github.com/puppeteer/puppeteer/issues/2134#issuecomment-408221446
 if (!isDevEnv) {
