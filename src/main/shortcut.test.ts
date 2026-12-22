@@ -1,4 +1,5 @@
 import {
+  ensureDir,
   mkdtemp,
   outputFile,
   outputJson,
@@ -11,7 +12,11 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import * as os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { addAviUtlShortcut, removeAviUtlShortcut } from './shortcut';
+import {
+  addAviUtlShortcut,
+  removeAviUtlShortcut,
+  removeFormerApmShortcut,
+} from './shortcut';
 
 // .lnk は Windows でしか読み書きできないため、中身を JSON で代用する
 vi.mock('electron', () => ({
@@ -108,5 +113,50 @@ describe('AviUtl のショートカット', () => {
       addAviUtlShortcut(appData, apmTarget, installationPath);
       expect(await readTarget()).toBe(userTarget);
     });
+  });
+});
+
+describe('v3.16.0 までの apm のショートカット', () => {
+  let appData: string;
+  let folder: string;
+  let link: string;
+
+  beforeEach(async () => {
+    appData = await mkdtemp(path.join(os.tmpdir(), 'apm-shortcut-'));
+    folder = path.join(
+      appData,
+      'Microsoft/Windows/Start Menu/Programs/ato lash',
+    );
+    link = path.join(folder, 'AviUtl Package Manager.lnk');
+  });
+
+  afterEach(async () => {
+    await remove(appData);
+  });
+
+  it('ショートカットをフォルダごと消す', async () => {
+    await outputFile(link, '');
+    removeFormerApmShortcut(appData);
+    expect(await pathExists(folder)).toBe(false);
+    expect(await pathExists(path.dirname(folder))).toBe(true);
+  });
+
+  it('ショートカットがなく空のフォルダだけが残っていれば、フォルダを消す', async () => {
+    await ensureDir(folder);
+    removeFormerApmShortcut(appData);
+    expect(await pathExists(folder)).toBe(false);
+  });
+
+  it('フォルダにほかのファイルがあれば、ショートカットだけを消す', async () => {
+    const other = path.join(folder, 'other.lnk');
+    await outputFile(link, '');
+    await outputFile(other, '');
+    removeFormerApmShortcut(appData);
+    expect(await pathExists(link)).toBe(false);
+    expect(await pathExists(other)).toBe(true);
+  });
+
+  it('フォルダがなければ何もしない', () => {
+    expect(() => removeFormerApmShortcut(appData)).not.toThrow();
   });
 });
