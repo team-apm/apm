@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
     on: vi.fn(),
   })),
   removeAviUtlShortcut: vi.fn(),
+  removeFormerApmShortcut: vi.fn(),
   getInstallationPath: vi.fn(() => 'C:\\aviutl'),
 }));
 
@@ -18,6 +19,7 @@ vi.mock('./Config', () => ({
 }));
 vi.mock('./shortcut', () => ({
   removeAviUtlShortcut: mocks.removeAviUtlShortcut,
+  removeFormerApmShortcut: mocks.removeFormerApmShortcut,
 }));
 
 const APP_DATA = 'C:\\Users\\x\\AppData\\Roaming';
@@ -50,6 +52,7 @@ describe('handleSquirrelEvent', () => {
   it('Squirrel のイベントでなければ何もしない', () => {
     setUp('--some-other-flag');
     expect(handleSquirrelEvent(APP_DATA)).toBe(false);
+    expect(mocks.removeFormerApmShortcut).not.toHaveBeenCalled();
     expect(mocks.spawn).not.toHaveBeenCalled();
   });
 
@@ -92,6 +95,27 @@ describe('handleSquirrelEvent', () => {
       expect.stringContaining('--removeShortcut='),
     ]);
   });
+
+  it.each([
+    ['--squirrel-install', '--createShortcut='],
+    ['--squirrel-updated', '--createShortcut='],
+    ['--squirrel-uninstall', '--removeShortcut='],
+  ])(
+    '%s では古いフォルダのショートカットを消し、失敗しても Update.exe を呼ぶ',
+    (command, updateExeArg) => {
+      mocks.removeFormerApmShortcut.mockImplementationOnce(() => {
+        throw new Error('EPERM');
+      });
+      setUp(command);
+
+      expect(handleSquirrelEvent(APP_DATA)).toBe(true);
+
+      expect(mocks.removeFormerApmShortcut).toHaveBeenCalledWith(APP_DATA);
+      expect(mocks.spawn.mock.calls[0][1]).toEqual([
+        expect.stringContaining(updateExeArg),
+      ]);
+    },
+  );
 
   it('Update.exe が終わったらアプリを終了する', () => {
     const on = vi.fn();

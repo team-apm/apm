@@ -3,7 +3,7 @@ import log from 'electron-log/main';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { getConfig } from './Config';
-import { removeAviUtlShortcut } from './shortcut';
+import { removeAviUtlShortcut, removeFormerApmShortcut } from './shortcut';
 
 /**
  * Runs Squirrel's `Update.exe` with the given arguments.
@@ -19,6 +19,18 @@ function runUpdateExe(args: string[]) {
 }
 
 /**
+ * Runs a cleanup without letting its failure stop Update.exe from running.
+ * @param {() => void} cleanUp - The cleanup to run.
+ */
+function tryCleanUp(cleanUp: () => void) {
+  try {
+    cleanUp();
+  } catch (e) {
+    log.error(e);
+  }
+}
+
+/**
  * Handles the Squirrel.Windows startup events.
  * @param {string} appDataPath - The path to AppData.
  * @returns {boolean} Whether a Squirrel event was handled (the app should quit).
@@ -30,16 +42,16 @@ export function handleSquirrelEvent(appDataPath: string): boolean {
   switch (process.argv[1]) {
     case '--squirrel-install':
     case '--squirrel-updated':
+      tryCleanUp(() => removeFormerApmShortcut(appDataPath));
       runUpdateExe([`--createShortcut=${target}`]);
       return true;
     case '--squirrel-uninstall':
       // config.json や AviUtl.lnk が壊れていて読めなくても、apm 自身の
       // ショートカットの削除は止めない
-      try {
-        removeAviUtlShortcut(appDataPath, getConfig().getInstallationPath());
-      } catch (e) {
-        log.error(e);
-      }
+      tryCleanUp(() =>
+        removeAviUtlShortcut(appDataPath, getConfig().getInstallationPath()),
+      );
+      tryCleanUp(() => removeFormerApmShortcut(appDataPath));
       runUpdateExe([`--removeShortcut=${target}`]);
       return true;
     case '--squirrel-obsolete':

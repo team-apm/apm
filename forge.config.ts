@@ -26,6 +26,9 @@ const config: ForgeConfig = {
       // (src/main/unzip.ts が app.asar → app.asar.unpacked に読み替える)
       unpack: '**/node_modules/{7zip-bin,win-7zip}/**/*',
     },
+    // Squirrel がスタートメニューのフォルダ名に使う。指定しないと package.json の
+    // author の名前になる
+    win32metadata: { CompanyName: 'team-apm' },
     extraResource: 'ThirdPartyNotices.txt',
     ignore: (file) => {
       if (!file) return false;
