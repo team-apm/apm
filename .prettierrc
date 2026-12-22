@@ -2,10 +2,6 @@
   "singleQuote": true,
   "plugins": [
     "prettier-plugin-packagejson",
-    "@trivago/prettier-plugin-sort-imports"
-  ],
-  "importOrder": ["<THIRD_PARTY_MODULES>", "^[./]"],
-  "importOrderSortSpecifiers": true,
-  "importOrderCaseInsensitive": true,
-  "importOrderSideEffects": false
+    "@ianvs/prettier-plugin-sort-imports"
+  ]
 }
