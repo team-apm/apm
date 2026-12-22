@@ -137,8 +137,6 @@ const reportedBrokenLists = new Set<string>();
 
 /**
  * Returns an object parsed from packages.json
- * 旧 src/renderer/main/packageUtil.ts の getPackages
- * (+ src/lib/parseJson.ts の getPackages の ID 変換)と同一の挙動。
  * @param {ServiceContext} ctx - The service context.
  * @param {Installation} inst - The target installation.
  * @returns {Promise<PackageDefinition[]>} - A list of object parsed from packages.json
@@ -148,12 +146,17 @@ export async function getPackages(
   inst: Installation,
 ): Promise<PackageDefinition[]> {
   const jsonList: VerifiedPackageInfo[][] = [];
+  const localRepoPaths = [inst.localRepoPath, inst.editorRepoPath];
 
   for (const packageRepository of getPackagesDataUrl(ctx.config, inst)) {
-    const packagesListFile = existsTempFile(
-      `package/${path.basename(packageRepository)}`,
-      packageRepository,
-    );
+    // インストール先の一覧は、データフォルダに写してから読む形にはしない。
+    // 一覧を再取得するまで写しができず、切り替えた先のパッケージが出ない
+    const packagesListFile = localRepoPaths.includes(packageRepository)
+      ? { path: packageRepository, exists: existsSync(packageRepository) }
+      : existsTempFile(
+          `package/${path.basename(packageRepository)}`,
+          packageRepository,
+        );
     if (packagesListFile.exists) {
       try {
         const raw = await readJson(packagesListFile.path);
@@ -343,20 +346,18 @@ export async function getPackagesWithStatus(
 /**
  * Downloads the package data files.
  * @param {ServiceContext} ctx - The service context.
- * @param {Installation} inst - The target installation.
  * @param {string[]} publicUrls - The URLs of the files listed in list.json.
  * @returns {Promise<Set<string>>} The data sources that failed. A failure of
  *   any public file is reported as the main data URL.
  */
 export async function downloadPackagesData(
   ctx: ServiceContext,
-  inst: Installation,
   publicUrls: string[],
 ): Promise<Set<string>> {
   const mainUrl = ctx.config.dataUrl.getMain();
   const failedSources = new Set<string>();
   let publicTimedOut = false;
-  for (const url of getPackagesDataUrl(ctx.config, inst)) {
+  for (const url of ctx.config.dataUrl.getPackages()) {
     const isPublic = publicUrls.includes(url);
     // 接続できないと 1 件ごとに 30 秒以上かかる。公開データは数十のファイルに
     // 分かれているので、残りも試すと数十分待たせる
@@ -378,12 +379,10 @@ export async function downloadPackagesData(
  * repositories. Records the check/mod dates unless a public data file failed.
  * Shows a dialog with the data sources that could not be downloaded.
  * @param {ServiceContext} ctx - The service context.
- * @param {Installation} inst - The target installation.
  * @returns {Promise<boolean>} Whether every package data file was downloaded.
  */
 export async function refreshPackagesList(
   ctx: ServiceContext,
-  inst: Installation,
 ): Promise<boolean> {
   const { win, config } = ctx;
   await updateInfo(win, config);
@@ -391,7 +390,6 @@ export async function refreshPackagesList(
   const mainUrl = config.dataUrl.getMain();
   const failedSources = await downloadPackagesData(
     ctx,
-    inst,
     modInfo.packages.map((p) => resolvePath(mainUrl, p.path)),
   );
   // 追加データ取得先の失敗でも記録をやめると、消えた取得先が 1 つ残っているだけで、

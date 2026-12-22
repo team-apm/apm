@@ -571,7 +571,7 @@ describe('core service', () => {
         'https://example.com/core.json',
         { subDir: 'core' },
       );
-      expect(mocks.refreshPackagesList).toHaveBeenCalledWith(ctx, inst);
+      expect(mocks.refreshPackagesList).toHaveBeenCalledWith(ctx);
     });
 
     it('mod 情報が古ければ何も再取得しない', async () => {

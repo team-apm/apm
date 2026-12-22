@@ -2,7 +2,7 @@ import log from 'electron-log/main';
 import { isPackageId, type PackageId } from '../../shared/packageId';
 import { isHttpUrl } from '../../shared/packageInfoValidation';
 import type { PackageDefinition } from '../../types/packageState';
-import type { Installation } from '../installation';
+import { type Installation, openInstallation } from '../installation';
 import {
   installPackageFlow,
   openPackageFolder,
@@ -33,6 +33,11 @@ import {
   winInstProcedure,
   winProcedure,
 } from './trpc';
+
+// 起動処理が終わるまで、renderer のインストール先は '' で、trpc-electron が
+// undefined に変換する。拒否すると、その間に設定したデータ取得先を取得できない
+const optionalPathInput = (value: unknown): string | null =>
+  value ? stringInput(value) : null;
 
 // trpc-electron は falsy なトップレベル入力(false / 0 / '')を undefined に
 // 変換してしまうため、boolean はオブジェクトで包んで受け取る
@@ -169,11 +174,16 @@ export const packagesRouter = t.router({
   getPackages: winInstProcedure
     .input(stringInput)
     .query(async ({ ctx }) => await getPackages(ctx, ctx.inst)),
-  refreshList: winInstProcedure.input(stringInput).mutation(async ({ ctx }) => {
-    const allDownloaded = await refreshPackagesList(ctx, ctx.inst);
-    await adoptManuallyInstalled(ctx, ctx.inst).catch(log.error);
-    return allDownloaded;
-  }),
+  refreshList: winProcedure
+    .input(optionalPathInput)
+    .mutation(async ({ input, ctx }) => {
+      const allDownloaded = await refreshPackagesList(ctx);
+      if (input)
+        await adoptManuallyInstalled(ctx, openInstallation(input)).catch(
+          log.error,
+        );
+      return allDownloaded;
+    }),
   resolveInstallationStatus: winInstProcedure
     .input(stringInput)
     .query(async ({ ctx }) => await resolveInstallationStatus(ctx, ctx.inst)),

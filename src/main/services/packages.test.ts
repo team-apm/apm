@@ -394,7 +394,10 @@ describe('packages service', () => {
           { path: 'b.json', modified },
         ],
       });
-      await writeJson(path.join(installationPath, 'packages.json'), {});
+      await writeJson(inst.localRepoPath, {
+        version: 3,
+        packages: [{ id: 'test/local', name: 'test/local', files: [] }],
+      });
     });
 
     afterEach(() => {
@@ -410,7 +413,7 @@ describe('packages service', () => {
       expect((await getPackages(ctx, inst)).map((p) => p.id)).toEqual([
         'test/b',
         'test/good',
-        'test/packages',
+        'test/local',
       ]);
     });
 
@@ -438,9 +441,22 @@ describe('packages service', () => {
       expect(mocks.downloadFile.mock.calls.map(([, url]) => url)).toEqual([
         publicUrls[0],
         sameHostUrl,
-        path.join(installationPath, 'packages.json'),
       ]);
       expect(config.modDate.hasPackages()).toBe(false);
+    });
+
+    it('起動処理が終わる前でインストール先が空でも、データを取得する', async () => {
+      failDownloads([]);
+
+      await expect(caller().refreshList('')).resolves.toBe(true);
+
+      expect((await getPackages(ctx, inst)).map((p) => p.id)).toEqual([
+        'test/a',
+        'test/b',
+        'test/bad',
+        'test/good',
+        'test/local',
+      ]);
     });
 
     it('すべて取得できれば更新日時を記録し、ダイアログを出さない', async () => {

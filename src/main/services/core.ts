@@ -314,7 +314,7 @@ export async function changeInstallationPath(
   ) {
     // 旧 renderer の checkPackagesList も同様に失敗を throw しない
     try {
-      await refreshPackagesList(ctx, inst);
+      await refreshPackagesList(ctx);
     } catch (e) {
       log.error(e);
     }

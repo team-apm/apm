@@ -3,12 +3,12 @@ import log from 'electron-log/renderer';
 import { type JSX, useState } from 'react';
 import { Button, Col, Form, Row, Spinner } from 'react-bootstrap';
 import { useTRPC } from '../../trpc';
+import { getInstallationPath } from '../installationPath';
+import { runPackagesListCheck } from '../packages/packagesListCheck';
 import { usePhase } from '../usePhase';
 
 /**
  * The data files URL settings form (データ取得先・追加データ取得先).
- * 旧 setting.ts の setDataUrl と同じ流れ: 検証+保存(tRPC)→ エラーは
- * ダイアログ表示、成功時は modList.updateInfo とボタンの完了表示。
  * @returns {JSX.Element} The rendered component.
  */
 function DataUrlSettings() {
@@ -19,7 +19,7 @@ function DataUrlSettings() {
   const { phase, start, finish, reset } = usePhase();
 
   const setDataUrls = useMutation(trpc.settings.setDataUrls.mutationOptions());
-  const updateInfo = useMutation(trpc.modList.updateInfo.mutationOptions());
+  const refreshList = useMutation(trpc.packages.refreshList.mutationOptions());
   const openDialog = useMutation(trpc.openDialog.mutationOptions());
   const queryClient = useQueryClient();
 
@@ -48,11 +48,14 @@ function DataUrlSettings() {
         });
       }
       if (result.errors.length === 0) {
-        await updateInfo.mutateAsync();
         await queryClient.invalidateQueries(
           trpc.settings.getDataUrls.pathFilter(),
         );
-        finish('設定完了', 'success');
+        const allDownloaded = await runPackagesListCheck(() =>
+          refreshList.mutateAsync(getInstallationPath()),
+        );
+        if (allDownloaded) finish('設定完了', 'success');
+        else finish('エラーが発生しました。', 'danger');
       } else {
         finish('エラーが発生しました。', 'danger');
       }
