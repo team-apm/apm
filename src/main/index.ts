@@ -41,7 +41,8 @@ log.errorHandler.startCatching({
   },
 });
 
-if (handleSquirrelEvent(app.getPath('appData'))) app.quit();
+const isSquirrelEvent = handleSquirrelEvent(app.getPath('appData'));
+if (isSquirrelEvent) app.quit();
 log.debug(process.versions);
 
 const isDevEnv = process.env.NODE_ENV === 'development';
@@ -61,9 +62,10 @@ debug({ showDevTools: false }); // Press F12 to open DevTools
 // ロックは userData 単位なので、setPath('userData') より後で取得すること
 // (--user-data-dir 隔離の E2E や _Dev プロファイルの開発起動と干渉させない)。
 // ロック失敗時に即 return せず後続のトップレベル初期化を素通しするのは
-// すぐ上の handleSquirrelEvent と同じ流儀 — quit 済みなら ready が発火せず
-// 窓生成(launch)には到達しない
-if (!app.requestSingleInstanceLock()) {
+// すぐ上の handleSquirrelEvent と同じ流儀 — ready のあとの処理(窓生成など)は
+// whenReady の先頭で止める
+const hasSingleInstanceLock = app.requestSingleInstanceLock();
+if (!hasSingleInstanceLock) {
   app.quit();
 } else {
   app.on('second-instance', () => {
@@ -112,10 +114,11 @@ app.on(
 );
 
 void app.whenReady().then(async () => {
+  // Windows と Linux では、app.quit() を呼んだあとでも ready になる
+  if (isSquirrelEvent || !hasSingleInstanceLock) return;
+
   void removeStalePartFiles(Date.now()).catch(log.error);
 
-  // whenReady の外に出さない。Squirrel のイベントや多重起動で始まってすぐ終了する
-  // プロセスがファイルを動かすと、利用者に知らせないまま初期設定になる
   const brokenConfigPath = moveBrokenConfigAside(app.getPath('userData'));
   if (brokenConfigPath) {
     log.error(`Invalid config.json was moved to ${brokenConfigPath}.`);
@@ -123,7 +126,7 @@ void app.whenReady().then(async () => {
       title: '設定ファイルの破損',
       message:
         '設定ファイルが壊れていて読み込めないため、初期設定で起動します。',
-      detail: `壊れたファイルは次の場所に残してあります。\n${brokenConfigPath}\n\nインストール先やデータ取得先を変更していた場合は、もう一度設定してください。`,
+      detail: `壊れたファイルは次の場所に残してあります。\n${brokenConfigPath}\n\nインストール先、データ取得先、apmの自動更新などの設定を変更していた場合は、もう一度設定してください。`,
       type: 'warning',
     });
   }
