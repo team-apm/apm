@@ -1,9 +1,9 @@
 import { path7za } from '7zip-bin';
+import { path7z } from '7zip-bin-full';
 import { mkdir, readdir, remove, rename } from 'fs-extra';
 import { extractFull } from 'node-7z';
 import { chmodSync } from 'node:fs';
 import path from 'node:path';
-import win7zip from 'win-7zip';
 import type { SafeRelativePath } from '../shared/packageInfoValidation';
 import { resolveInside } from './apmPath';
 
@@ -20,7 +20,7 @@ export function isArchive(filePath: string) {
   return ARCHIVE_EXTENSIONS.has(path.extname(filePath));
 }
 
-let pathTo7zip = process.platform === 'win32' ? win7zip['7z'] : path7za;
+let pathTo7zip = process.platform === 'win32' ? path7z : path7za;
 
 // https://github.com/puppeteer/puppeteer/issues/2134#issuecomment-408221446
 if (!isDevEnv) {
@@ -90,13 +90,17 @@ async function unzip(zipPath: string, folderName?: string) {
   const zipStream = extractFull(zipPath, targetPath, {
     $bin: pathTo7zip,
     overwrite: 'a',
-    ...(path.extname(zipPath) === '.7z'
+    ...(['.7z', '.rar'].includes(path.extname(zipPath))
       ? {}
       : {
           method: ['cp=932'],
         }),
     // AviUtl script is encoded in Shift_JIS, so we need to specify the code page as Shift_JIS(932) when unzipping.
-    // But you must not specify when unzipping .7z.
+    // But you must not specify when unzipping .7z or .rar, because 7-Zip rejects it as an unknown property.
+
+    // 既定のままだと、Windows の 7z.exe は symlink を作ろうとし、作れないとエラーを
+    // 出して展開全体が失敗する。symlink は removeSymlinks で消すので、はじめから作らせない
+    $raw: ['-snl-'],
   });
   return new Promise<string>((resolve, reject) => {
     zipStream.once('end', () => {

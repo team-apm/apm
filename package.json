@@ -45,6 +45,7 @@
   },
   "dependencies": {
     "7zip-bin": "^5.2.0",
+    "7zip-bin-full": "^26.6.0",
     "@monaco-editor/react": "^4.7.0",
     "@tanstack/react-query": "^5.108.9",
     "@trpc/client": "^11.37.2",
@@ -68,8 +69,7 @@
     "source-map-support": "^0.5.21",
     "ssri": "^14.0.0",
     "trpc-electron": "^0.1.2",
-    "update-electron-app": "^3.3.0",
-    "win-7zip": "^0.1.1"
+    "update-electron-app": "^3.3.0"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",

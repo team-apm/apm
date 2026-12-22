@@ -135,8 +135,8 @@ export default config(
             'electron',
             'electron-log',
             '7zip-bin',
+            '7zip-bin-full',
             'node-7z',
-            'win-7zip',
             'ssri',
           ].map((name) => ({
             name,
