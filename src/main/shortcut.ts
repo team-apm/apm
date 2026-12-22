@@ -1,9 +1,18 @@
 import { shell } from 'electron';
-import { existsSync, unlinkSync } from 'fs-extra';
+import {
+  existsSync,
+  readdirSync,
+  rmdirSync,
+  rmSync,
+  unlinkSync,
+} from 'fs-extra';
 import path from 'node:path';
 
+const getProgramsPath = (appDataPath: string) =>
+  path.join(appDataPath, 'Microsoft/Windows/Start Menu/Programs');
+
 const getShortcutPath = (appDataPath: string) =>
-  path.join(appDataPath, 'Microsoft/Windows/Start Menu/Programs', 'AviUtl.lnk');
+  path.join(getProgramsPath(appDataPath), 'AviUtl.lnk');
 
 /**
  * Returns whether the shortcut points to the given executable.
@@ -73,4 +82,17 @@ export function removeAviUtlShortcut(
     isCreatedByApm(shortcutPath, installationPath)
   )
     unlinkSync(shortcutPath);
+}
+
+/**
+ * Remove apm's own shortcut that v3.16.0 and earlier put in the "ato lash"
+ * folder of the Start menu.
+ * Update.exe に任せないのは、今の exe の CompanyName のフォルダしか見ないため
+ * @param {string} appDataPath - The path to AppData
+ */
+export function removeFormerApmShortcut(appDataPath: string) {
+  const folder = path.join(getProgramsPath(appDataPath), 'ato lash');
+  if (!existsSync(folder)) return;
+  rmSync(path.join(folder, 'AviUtl Package Manager.lnk'), { force: true });
+  if (readdirSync(folder).length === 0) rmdirSync(folder);
 }
