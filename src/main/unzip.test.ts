@@ -168,15 +168,14 @@ describe('unzip', () => {
     return await readdir(await unzip(archivePath), { withFileTypes: true });
   }
 
-  it('展開先の外を指す symlink が入った zip も展開でき、symlink は残らない', async () => {
+  it('symlink の入った zip は、symlink を除いて展開する', async () => {
     // hello.txt と、../outside.txt を指す symlink の link.txt
     const entries = await unzipBase64(
       'symlink.zip',
       'UEsDBBQAAAAAAAAAIVyGphA2BQAAAAUAAAAJAAAAaGVsbG8udHh0aGVsbG9QSwMEFAAAAAAAAAAhXMadp9cOAAAADgAAAAgAAABsaW5rLnR4dC4uL291dHNpZGUudHh0UEsBAhQDFAAAAAAAAAAhXIamEDYFAAAABQAAAAkAAAAAAAAAAAAAAIABAAAAAGhlbGxvLnR4dFBLAQIUAxQAAAAAAAAAIVzGnafXDgAAAA4AAAAIAAAAAAAAAAAAAAD/oSwAAABsaW5rLnR4dFBLBQYAAAAAAgACAG0AAABgAAAAAAA=',
     );
 
-    expect(entries.map((entry) => entry.name)).toContain('hello.txt');
-    expect(entries.filter((entry) => entry.isSymbolicLink())).toEqual([]);
+    expect(entries.map((entry) => entry.name)).toEqual(['hello.txt']);
   }, 30000);
 
   // Windows 以外で使う 7za は CP932 のファイル名を復号できず、LZH と RAR も読めない

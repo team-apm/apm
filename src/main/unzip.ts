@@ -97,6 +97,10 @@ async function unzip(zipPath: string, folderName?: string) {
         }),
     // AviUtl script is encoded in Shift_JIS, so we need to specify the code page as Shift_JIS(932) when unzipping.
     // But you must not specify when unzipping .7z.
+
+    // 既定のままだと、Windows の 7z.exe は symlink を作ろうとし、作れないとエラーを
+    // 出して展開全体が失敗する。symlink は removeSymlinks で消すので、はじめから作らせない
+    $raw: ['-snl-'],
   });
   return new Promise<string>((resolve, reject) => {
     zipStream.once('end', () => {
