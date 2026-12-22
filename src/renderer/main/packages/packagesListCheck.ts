@@ -2,11 +2,9 @@ import { invalidatePackages } from '../invalidate';
 import { createPhaseStore } from '../usePhase';
 
 // 旧 package.ts の checkPackagesList(パッケージ一覧の再取得ボタンフロー)の
-// React 側実装。設定タブの更新ボタン(ManualUpdateTable)・スクリプト
-// インストール後(PackageActions)・データエディタ保存後(monacoEditorRenderer)
-// の 3 経路から起動され、どこから呼んでもボタン表示と
-// オーバーレイが連動する。実行状態は起動元と表示側(別タブ)にまたがるため、
-// Context ではなくモジュールシングルトン + useSyncExternalStore で共有する
+// React 側実装。どこから呼んでもボタン表示とオーバーレイが連動する。
+// 実行状態は起動元と表示側(別タブ)にまたがるため、Context ではなく
+// モジュールシングルトン + useSyncExternalStore で共有する
 // (installationPath / startup の firstLaunch も同じパターン)。
 
 const phase = createPhaseStore();
@@ -20,10 +18,11 @@ export const { get: getPhase, subscribe: subscribePhase } = phase;
  * この phase(loading)から導出して表示する。
  * @param {() => Promise<boolean>} refreshList - Calls packages.refreshList.
  *   Resolves to false if some data could not be downloaded.
+ * @returns {Promise<boolean>} Whether all the data was downloaded.
  */
 export async function runPackagesListCheck(
   refreshList: () => Promise<boolean>,
-) {
+): Promise<boolean> {
   phase.start();
 
   try {
@@ -36,8 +35,10 @@ export async function runPackagesListCheck(
 
     if (allDownloaded) phase.finish('更新完了', 'success');
     else phase.finish('エラーが発生しました。', 'danger');
+    return allDownloaded;
   } catch (e) {
     console.error(e);
     phase.finish('エラーが発生しました。', 'danger');
+    return false;
   }
 }
