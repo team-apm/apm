@@ -7,10 +7,15 @@ const mocks = vi.hoisted(() => ({
     on: vi.fn(),
   })),
   removeAviUtlShortcut: vi.fn(),
+  getInstallationPath: vi.fn(() => 'C:\\aviutl'),
 }));
 
 vi.mock('electron', () => ({ app: { quit: mocks.quit } }));
 vi.mock('node:child_process', () => ({ spawn: mocks.spawn }));
+vi.mock('electron-log/main', () => ({ default: { error: vi.fn() } }));
+vi.mock('./Config', () => ({
+  getConfig: () => ({ getInstallationPath: mocks.getInstallationPath }),
+}));
 vi.mock('./shortcut', () => ({
   removeAviUtlShortcut: mocks.removeAviUtlShortcut,
 }));
@@ -65,7 +70,24 @@ describe('handleSquirrelEvent', () => {
 
     expect(handleSquirrelEvent(APP_DATA)).toBe(true);
 
-    expect(mocks.removeAviUtlShortcut).toHaveBeenCalledWith(APP_DATA);
+    expect(mocks.removeAviUtlShortcut).toHaveBeenCalledWith(
+      APP_DATA,
+      'C:\\aviutl',
+    );
+    expect(mocks.spawn.mock.calls[0][1]).toEqual([
+      expect.stringContaining('--removeShortcut='),
+    ]);
+  });
+
+  it('config を読めなくても、アンインストールでは Update.exe でショートカットを消す', () => {
+    mocks.getInstallationPath.mockImplementationOnce(() => {
+      throw new SyntaxError('broken config.json');
+    });
+    setUp('--squirrel-uninstall');
+
+    expect(handleSquirrelEvent(APP_DATA)).toBe(true);
+
+    expect(mocks.removeAviUtlShortcut).not.toHaveBeenCalled();
     expect(mocks.spawn.mock.calls[0][1]).toEqual([
       expect.stringContaining('--removeShortcut='),
     ]);

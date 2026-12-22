@@ -1,6 +1,8 @@
 import { app } from 'electron';
+import log from 'electron-log/main';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
+import { getConfig } from './Config';
 import { removeAviUtlShortcut } from './shortcut';
 
 /**
@@ -31,7 +33,13 @@ export function handleSquirrelEvent(appDataPath: string): boolean {
       runUpdateExe([`--createShortcut=${target}`]);
       return true;
     case '--squirrel-uninstall':
-      removeAviUtlShortcut(appDataPath);
+      // config.json や AviUtl.lnk が壊れていて読めなくても、apm 自身の
+      // ショートカットの削除は止めない
+      try {
+        removeAviUtlShortcut(appDataPath, getConfig().getInstallationPath());
+      } catch (e) {
+        log.error(e);
+      }
       runUpdateExe([`--removeShortcut=${target}`]);
       return true;
     case '--squirrel-obsolete':

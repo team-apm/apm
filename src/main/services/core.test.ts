@@ -290,6 +290,7 @@ describe('core service', () => {
     });
 
     it('インストール先の変更で core とパッケージを採認し、ショートカットを作る', async () => {
+      config.setInstallationPath('/old/aviutl');
       await changeInstallationPath(ctx, inst);
 
       expect((await readJson(ledgerPath())).core).toEqual({ aviutl: '1.10' });
@@ -297,7 +298,25 @@ describe('core service', () => {
       expect(mocks.addAviUtlShortcut).toHaveBeenCalledWith(
         '/appdata',
         path.join(installationPath, 'aviutl.exe'),
+        '/old/aviutl',
       );
+    });
+
+    it('AviUtl が無いインストール先に変更すると、ショートカットを消す', async () => {
+      await remove(path.join(installationPath, 'aviutl.exe'));
+      config.setInstallationPath('/old/aviutl');
+      await changeInstallationPath(ctx, inst);
+      expect(mocks.removeAviUtlShortcut).toHaveBeenCalledWith(
+        '/appdata',
+        '/old/aviutl',
+      );
+    });
+
+    it('zip 版ではショートカットを作りも消しもしない', async () => {
+      mocks.isExeVersion.mockReturnValue(false);
+      await changeInstallationPath(ctx, inst);
+      expect(mocks.addAviUtlShortcut).not.toHaveBeenCalled();
+      expect(mocks.removeAviUtlShortcut).not.toHaveBeenCalled();
     });
 
     it('記録済みの版は上書きしない', async () => {
@@ -440,6 +459,7 @@ describe('core service', () => {
     });
 
     it('win32 ではインストールに成功するとショートカットを作る', async () => {
+      config.setInstallationPath(installationPath);
       setPlatform('win32');
       mocks.isExeVersion.mockReturnValueOnce(true);
       await writeCachedCoreInfo(coreInfo);
@@ -450,6 +470,7 @@ describe('core service', () => {
       expect(mocks.addAviUtlShortcut).toHaveBeenCalledWith(
         '/appdata',
         path.join(installationPath, 'aviutl.exe'),
+        installationPath,
       );
     });
 
