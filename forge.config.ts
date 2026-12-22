@@ -17,10 +17,11 @@ const packagedPaths = [
   ...packagedDependencies.map((name) => `/node_modules/${name}`),
 ];
 
-// 7zip-bin-full は全 OS・全 CPU 分で 70 MB を超える。実行するのは Windows 版だけで、
-// Windows 版は x64 しか配布しない。7zc は公式の配布物ではない独自ビルドなので入れない
+// 7zip-bin-full は全 OS・全 CPU 分で 70 MB を超える。実行するのは Windows 版だけなので、
+// 配布する x64 と、手元で yarn package したときの arm64 の分に絞る。7zc は公式の
+// 配布物ではない独自ビルドなので入れない
 const unusedBinaries =
-  /^\/node_modules\/7zip-bin-full\/(?:linux|mac|win\/(?:arm|arm64|ia32|x64\/7zc))(?:\/|$)/;
+  /^\/node_modules\/7zip-bin-full\/(?:linux|mac|win\/(?:arm|ia32|[^/]+\/7zc))(?:\/|$)/;
 
 const config: ForgeConfig = {
   packagerConfig: {
