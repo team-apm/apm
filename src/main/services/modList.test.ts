@@ -66,6 +66,30 @@ describe('updateInfo', () => {
     ]);
   });
 
+  it('取得の間にデータ取得先が変わっても、変更後の list.json で取得先を更新する', async () => {
+    const listPath = path.join(mocks.userDataDir.value, 'Data', 'list.json');
+    await ensureDir(path.dirname(listPath));
+    mocks.downloadFile.mockImplementation(async (_win, url: string) => {
+      const isOld = url === 'https://example.com/data/list.json';
+      if (isOld) config.dataUrl.setMain('https://example.com/new/');
+      await writeJson(listPath, {
+        core: { path: 'core.json', modified: MODIFIED },
+        convert: { path: 'convert.json', modified: MODIFIED },
+        packages: [
+          { path: isOld ? 'old.json' : 'new.json', modified: MODIFIED },
+        ],
+        scripts: [],
+      });
+    });
+
+    await updateInfo(win, config);
+
+    expect(config.dataUrl.getPackages()).toEqual([
+      'https://example.com/new/new.json',
+    ]);
+    mocks.downloadFile.mockReset();
+  });
+
   it('形が壊れた list.json は、読む時点でパースの失敗として扱う', async () => {
     const listPath = path.join(mocks.userDataDir.value, 'Data', 'list.json');
     await ensureDir(path.dirname(listPath));
