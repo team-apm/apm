@@ -2,6 +2,7 @@ import { app, BrowserWindow, type DownloadItem, type Event } from 'electron';
 import path from 'node:path';
 import { resolveInside } from '../apmPath';
 import { isArchive } from '../unzip';
+import { STALL_TIMEOUT_MS } from './download';
 
 const icon =
   process.platform === 'linux'
@@ -11,7 +12,7 @@ const icon =
 /**
  * ブラウザ窓での取得結果。
  * completed = ダウンロードが完了した / closed = 取得せず窓を閉じた
- * failed = ダウンロードが始まったが完了しなかった(中断・キャンセル)
+ * failed = ダウンロードが始まったが完了しなかった(中断・キャンセル・停滞)
  */
 export type OpenBrowserResult =
   | { status: 'completed'; savePath: string; history: string[] }
@@ -82,7 +83,29 @@ export function openBrowser(
       const subDirs = isArchive(filename) ? [type, 'archive'] : [type];
       item.setSavePath(resolveInside(dir, ...subDirs, filename));
 
+      let cancelTimer: ReturnType<typeof setTimeout> | undefined;
+      const cancelAfter = (ms: number) => {
+        clearTimeout(cancelTimer);
+        cancelTimer = setTimeout(() => item.cancel(), ms);
+      };
+      cancelAfter(STALL_TIMEOUT_MS);
+      let receivedBytes = item.getReceivedBytes();
+      item.on('updated', (_event, state) => {
+        if (state === 'interrupted') {
+          // ここで item.cancel() を直接呼ばない。更新の通知中に同じダウンロードを
+          // 操作することを Chromium が禁じている
+          cancelAfter(0);
+          return;
+        }
+        // 増えたときに限ると、Chromium が先頭から受信しなおして進んでいる
+        // ダウンロードまで中断する
+        if (item.getReceivedBytes() === receivedBytes) return;
+        receivedBytes = item.getReceivedBytes();
+        cancelAfter(STALL_TIMEOUT_MS);
+      });
+
       item.once('done', (_event, state) => {
+        clearTimeout(cancelTimer);
         history.push(...item.getURLChain(), item.getFilename());
         // Electron は中間ファイルを使わず savePath へ直接書くので、中断すると
         // 書きかけ(あるいは前回の取得で残った古いファイル)が savePath に
