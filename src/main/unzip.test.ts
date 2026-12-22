@@ -179,7 +179,7 @@ describe('unzip', () => {
     expect(entries.filter((entry) => entry.isSymbolicLink())).toEqual([]);
   }, 30000);
 
-  // Windows 以外で使う 7za は CP932 のファイル名を復号できず、LZH も読めない
+  // Windows 以外で使う 7za は CP932 のファイル名を復号できず、LZH と RAR も読めない
   describe.runIf(process.platform === 'win32')('Windows の 7z.exe', () => {
     it('zip のファイル名を CP932 と UTF-8 のどちらでも復号する', async () => {
       // 表示.txt は CP932(「表」の 2 バイト目が \ と同じ 0x5C)、設定.txt は UTF-8 フラグ付き
@@ -193,15 +193,27 @@ describe('unzip', () => {
       );
     }, 30000);
 
-    it('LZH を展開する', async () => {
-      // 無圧縮の hello.txt
-      const entries = await unzipBase64(
+    // どちらも無圧縮の hello.txt
+    it.each([
+      [
+        'LZH',
         'hello.lzh',
         'H7YtbGgwLQUAAAAFAAAAAAAhXCAACWhlbGxvLnR4dNI0aGVsbG8A',
-      );
+      ],
+      [
+        'RAR5',
+        'hello.rar',
+        'UmFyIRoHAQDFGjMyAwEAAOn3sX4WAgIFBAUghqYQNgAACWhlbGxvLnR4dGhlbGxvGbI6NQMFAAA=',
+      ],
+    ])(
+      '%s を展開する',
+      async (_format, fileName, base64) => {
+        const entries = await unzipBase64(fileName, base64);
 
-      expect(entries.map((entry) => entry.name)).toEqual(['hello.txt']);
-    }, 30000);
+        expect(entries.map((entry) => entry.name)).toEqual(['hello.txt']);
+      },
+      30000,
+    );
   });
 });
 
