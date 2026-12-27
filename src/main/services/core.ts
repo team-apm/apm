@@ -1,8 +1,8 @@
+import path from 'node:path';
 import { app } from 'electron';
 import log from 'electron-log/main';
 // eslint-disable-next-line no-restricted-imports -- 読んだ値はそのまま parseCoreFile に通す
 import { existsSync, readJson } from 'fs-extra';
-import path from 'node:path';
 import { installedVersionText } from '../../shared/coreVersionText';
 import {
   parseCoreFile,

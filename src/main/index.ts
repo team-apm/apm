@@ -1,7 +1,7 @@
+import path from 'node:path';
 import { app, BrowserWindow, dialog, MessageBoxOptions } from 'electron';
 import debug from 'electron-debug';
 import log from 'electron-log/main';
-import path from 'node:path';
 import 'source-map-support/register';
 import { getConfig } from './Config';
 import { registerIpcHandlers } from './ipcHandlers';

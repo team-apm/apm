@@ -1,10 +1,10 @@
-import { path7za } from '7zip-bin';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
+import { path7za } from '7zip-bin';
 
 export const MODIFIED = '2026-01-01T00:00:00+09:00';
 

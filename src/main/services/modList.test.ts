@@ -1,7 +1,7 @@
-import type { BrowserWindow } from 'electron';
-import { ensureDir, mkdtemp, remove, writeJson } from 'fs-extra';
 import * as os from 'node:os';
 import path from 'node:path';
+import type { BrowserWindow } from 'electron';
+import { ensureDir, mkdtemp, remove, writeJson } from 'fs-extra';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Config from '../Config';
 import { getInfo, updateInfo } from './modList';

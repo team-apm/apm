@@ -1,6 +1,6 @@
+import path from 'node:path';
 import { app, dialog, net, shell } from 'electron';
 import log from 'electron-log/main';
-import path from 'node:path';
 import { updateElectronApp } from 'update-electron-app';
 import type Config from '../Config';
 

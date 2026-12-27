@@ -1,3 +1,6 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import * as os from 'node:os';
+import path from 'node:path';
 import {
   ensureDir,
   mkdtemp,
@@ -8,9 +11,6 @@ import {
   readJson,
   remove,
 } from 'fs-extra';
-import { readFileSync, writeFileSync } from 'node:fs';
-import * as os from 'node:os';
-import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   addAviUtlShortcut,

@@ -1,9 +1,9 @@
-import { app, type BrowserWindow, shell } from 'electron';
-import log from 'electron-log/main';
-import { existsSync, readdir as fsReaddir } from 'fs-extra';
 import { execFile } from 'node:child_process';
 import path from 'node:path';
 import { promisify } from 'node:util';
+import { app, shell, type BrowserWindow } from 'electron';
+import log from 'electron-log/main';
+import { existsSync, readdir as fsReaddir } from 'fs-extra';
 import { buildInstallerArgs } from '../../shared/installerArgs';
 import { PackageState } from '../../types/packageState';
 import { isParent } from '../apmPath';
@@ -12,7 +12,7 @@ import type { Installation } from '../installation';
 import { unzipOrMove } from '../unzip';
 import { openBrowser } from './browser';
 import { downloadFile } from './download';
-import { type ArchiveResolution, runInstallFlow } from './installFlow';
+import { runInstallFlow, type ArchiveResolution } from './installFlow';
 import type { ServiceContext } from './serviceContext';
 
 /**

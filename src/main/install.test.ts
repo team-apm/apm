@@ -1,3 +1,5 @@
+import os from 'node:os';
+import path from 'node:path';
 import {
   mkdir,
   mkdtemp,
@@ -6,8 +8,6 @@ import {
   remove,
   writeFile,
 } from 'fs-extra';
-import os from 'node:os';
-import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { SafeRelativePath } from '../shared/packageInfoValidation';
 import { install, verifyFilesByCount } from './install';

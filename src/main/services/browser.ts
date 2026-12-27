@@ -1,5 +1,5 @@
-import { app, BrowserWindow, type DownloadItem, type Event } from 'electron';
 import path from 'node:path';
+import { app, BrowserWindow, type DownloadItem, type Event } from 'electron';
 import { resolveInside } from '../apmPath';
 import { isArchive } from '../unzip';
 

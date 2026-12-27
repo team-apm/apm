@@ -1,6 +1,6 @@
+import path from 'node:path';
 import type { Packages } from 'apm-schema';
 import * as matcher from 'matcher';
-import path from 'node:path';
 import type { PackageId } from '../../shared/packageId';
 import { getHash } from '../getHash';
 
