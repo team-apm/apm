@@ -1,3 +1,6 @@
+import { execFileSync } from 'node:child_process';
+import * as os from 'node:os';
+import path from 'node:path';
 import { path7za } from '7zip-bin';
 import type { BrowserWindow, IpcMainInvokeEvent } from 'electron';
 import log from 'electron-log/main';
@@ -11,15 +14,12 @@ import {
   writeFile,
   writeJson,
 } from 'fs-extra';
-import { execFileSync } from 'node:child_process';
-import * as os from 'node:os';
-import path from 'node:path';
 import { fromData } from 'ssri';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { coreRouter } from '../api/core';
 import { t } from '../api/trpc';
 import Config from '../Config';
-import { type Installation, openInstallation } from '../installation';
+import { openInstallation, type Installation } from '../installation';
 import Ledger from '../Ledger';
 import {
   changeInstallationPath,

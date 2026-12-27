@@ -1,9 +1,9 @@
+import { randomUUID } from 'node:crypto';
+import path from 'node:path';
 import { app, BrowserWindow, type DownloadItem } from 'electron';
 import { CancelError, download } from 'electron-dl';
 import log from 'electron-log/main';
 import fs, { mkdir, pathExists, readdir, remove, rename, stat } from 'fs-extra';
-import { randomUUID } from 'node:crypto';
-import path from 'node:path';
 import { isParent } from '../apmPath';
 import { getHash } from '../getHash';
 import { isArchive } from '../unzip';

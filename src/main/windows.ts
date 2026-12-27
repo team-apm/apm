@@ -1,3 +1,4 @@
+import path from 'node:path';
 import {
   BrowserWindow,
   Menu,
@@ -6,7 +7,6 @@ import {
   type WebContents,
 } from 'electron';
 import windowStateKeeper from 'electron-window-state';
-import path from 'node:path';
 import { createIPCHandler } from 'trpc-electron/main';
 import { setAboutWindowOpener } from './aboutWindow';
 import { createContext, router } from './api';

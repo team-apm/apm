@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { shell } from 'electron';
 import {
   existsSync,
@@ -6,7 +7,6 @@ import {
   rmSync,
   unlinkSync,
 } from 'fs-extra';
-import path from 'node:path';
 
 const getProgramsPath = (appDataPath: string) =>
   path.join(appDataPath, 'Microsoft/Windows/Start Menu/Programs');

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  type InstallationStatus,
   states,
+  type InstallationStatus,
 } from '../../../shared/packageDisplay';
 import type { PackageState } from '../../../types/packageState';
 import { computeVisibleRows, type Row, type SortState } from './visibleRows';
