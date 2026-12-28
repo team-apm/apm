@@ -1,6 +1,6 @@
 import { expect, ledger, test } from './contract';
 
-test('削除すると、設定も含めたファイルと記録が消え、空になったフォルダは残る', ({
+test('[約束違反] 削除すると、利用者が編集した設定も含めたファイルと記録が消え、空になったフォルダは残る', ({
   contract,
 }) =>
   contract({
