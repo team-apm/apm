@@ -12,7 +12,8 @@ const backupPathOf = (path: string) =>
 
 const stampOf = (path: string) => {
   const stat = statSync(path, { throwIfNoEntry: false });
-  return stat && `${stat.mtimeMs}-${stat.size}`;
+  // 更新日時とサイズだけにしないのは、日時を保って書き戻すと見分けられないため
+  return stat && `${stat.ino}-${stat.ctimeMs}-${stat.mtimeMs}-${stat.size}`;
 };
 
 // 導入記録(ユビキタス言語の Ledger)。ディスク上の実体はインストール
@@ -38,7 +39,7 @@ class Ledger {
   private saveQueue: Promise<void> = Promise.resolve();
   // 崩れた記録を外したまま、元の apm.json をまだ退避できていないときの退避先
   private pendingBackup: string | undefined;
-  // 最後に自分が読み書きした apm.json の更新日時とサイズ。無ければ undefined
+  // 最後に自分が読み書きした apm.json を見分ける値。無ければ undefined
   private stamp: string | undefined;
   private pendingSaves = 0;
 
@@ -99,8 +100,15 @@ class Ledger {
     this.pendingBackup = undefined;
     try {
       const { ledger, problems } = parseLedger(value);
+      const loaded = this.object;
       this.object = ledger;
       if (problems.length > 0) {
+        // 壊れた欄は ledger から除かれている。置き換えると、持っている記録まで失う
+        this.object = {
+          ...ledger,
+          core: { ...loaded.core, ...ledger.core },
+          packages: { ...loaded.packages, ...ledger.packages },
+        };
         this.pendingBackup = backupPathOf(this.path);
         log.error(problems.join(' '));
       }
