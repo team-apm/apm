@@ -16,6 +16,27 @@ const stampOf = (path: string) => {
   return stat && `${stat.ino}-${stat.ctimeMs}-${stat.mtimeMs}-${stat.size}`;
 };
 
+// 壊れていて parsed から外された分だけを、loaded の値に戻す。全体を合わせると、
+// 正しく読めた欄に無い記録まで復活する
+const restoreRemoved = (
+  raw: Partial<Record<string, unknown>>,
+  parsed: LedgerObject,
+  loaded: LedgerObject,
+) => {
+  for (const field of ['core', 'packages'] as const) {
+    if (raw[field] === undefined || loaded[field] === undefined) continue;
+    const held: Record<string, unknown> = loaded[field];
+    const kept: Record<string, unknown> | undefined = parsed[field];
+    if (kept === undefined) {
+      Object.assign(parsed, { [field]: held });
+      continue;
+    }
+    for (const key of Object.keys(raw[field] as object))
+      if (!Object.hasOwn(kept, key) && Object.hasOwn(held, key))
+        kept[key] = held[key];
+  }
+};
+
 // 導入記録(ユビキタス言語の Ledger)。ディスク上の実体はインストール
 // フォルダ直下の apm.json で、ファイル名は互換のため変えない
 class Ledger {
@@ -100,18 +121,12 @@ class Ledger {
     this.pendingBackup = undefined;
     try {
       const { ledger, problems } = parseLedger(value);
-      const loaded = this.object;
-      this.object = ledger;
       if (problems.length > 0) {
-        // 壊れた欄は ledger から除かれている。置き換えると、持っている記録まで失う
-        this.object = {
-          ...ledger,
-          core: { ...loaded.core, ...ledger.core },
-          packages: { ...loaded.packages, ...ledger.packages },
-        };
+        restoreRemoved(value as Record<string, unknown>, ledger, this.object);
         this.pendingBackup = backupPathOf(this.path);
         log.error(problems.join(' '));
       }
+      this.object = ledger;
     } catch (e) {
       // 起動したときと違って空の記録にしないのは、持っている記録まで失うため
       log.error('Replaced apm.json is invalid. Keeping the loaded records.', e);
