@@ -34,7 +34,10 @@ export async function uninstallPackageFiles(
   // 未導入とみなされ、アンインストールできなくなる。途中で失敗してもやり直せるよう、
   // 最後に移す
   const isDetectable = (filename: string) =>
-    Number(installedFileRegex.test(path.basename(filename)));
+    Number(
+      installedFileRegex.test(path.posix.basename(filename)) &&
+        /^(\.|plugins|script(\/[^/]+)?)$/.test(path.posix.dirname(filename)),
+    );
   const filenames = packageState.info.files
     .filter((file) => !file.isInstallOnly)
     .map((file) => file.filename)

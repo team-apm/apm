@@ -1115,18 +1115,18 @@ describe('packages service', () => {
       );
     });
 
-    it('途中で失敗しても、導入記録に無いパッケージが未導入とみなされないよう、プラグインを最後に移す', async () => {
-      for (const file of ['a.auf', 'a.ini'])
-        await writeFile(path.join(installationPath, file), file);
-      mocks.trashItem.mockRejectedValue(new Error('in use'));
+    it('途中で失敗しても、導入記録に無いパッケージが未導入とみなされないよう、導入の判定に使うファイルを最後に移す', async () => {
+      const files = ['a.auf', 'a.ini', 'script/dev/lib/a.lua'];
+      for (const file of files)
+        await outputFile(path.join(installationPath, file), file);
 
-      expect(
-        await uninstall([{ filename: 'a.auf' }, { filename: 'a.ini' }]),
-      ).toBe('removeFailed');
-
-      expect(mocks.trashItem).toHaveBeenCalledExactlyOnceWith(
-        path.join(installationPath, 'a.ini'),
+      expect(await uninstall(files.map((filename) => ({ filename })))).toBe(
+        'success',
       );
+
+      expect(mocks.trashItem.mock.lastCall).toEqual([
+        path.join(installationPath, 'a.auf'),
+      ]);
     });
 
     it('ごみ箱に移せないファイルがあれば、残りと記録を残して止まり、もう一度実行すると続きから消す', async () => {
