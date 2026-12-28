@@ -156,6 +156,23 @@ describe('classify', () => {
     );
   });
 
+  it('dependabot の実際の件名で、minor と patch のグループだけを auto-ok にする', () => {
+    const verdict = (title) =>
+      classify(pr(title, [file('yarn.lock')], 'dependabot[bot]'), policy)
+        .verdict;
+    for (const title of [
+      'build(deps): Bump the minor-and-patch group across 1 directory with 7 updates',
+      'build(deps): Bump es-toolkit from 1.51.0 to 1.54.0 in the security group across 1 directory',
+      'build(deps): bump the security group across 1 directory with 2 updates',
+    ])
+      assert.equal(verdict(title), 'auto-ok', title);
+    for (const title of [
+      'build(deps): Bump matcher from 5.0.0 to 7.0.0',
+      'build(deps-dev): bump vitest from 3.2.4 to 4.0.0 in the vitest group',
+    ])
+      assert.equal(verdict(title), 'needs-maintainer', title);
+  });
+
   it('JSX のテキストや複数行の文字列でも日本語の文言の変化を拾う', () => {
     const jsx = file(
       'src/renderer/a.tsx',

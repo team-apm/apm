@@ -1,7 +1,7 @@
+import path from 'node:path';
 import { app, dialog } from 'electron';
 import log from 'electron-log/main';
 import fs, { readdir } from 'fs-extra';
-import path from 'node:path';
 import { convertPackagesV2toV3 } from '../../shared/convertPackagesV2toV3';
 import { parsePackagesXml } from '../../shared/parsePackagesXml';
 import type { Installation } from '../installation';

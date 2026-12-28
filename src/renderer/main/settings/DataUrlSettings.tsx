@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import log from 'electron-log/renderer';
-import { type JSX, useState } from 'react';
+import { useState, type JSX } from 'react';
 import { Button, Col, Form, Row, Spinner } from 'react-bootstrap';
 import { useTRPC } from '../../trpc';
 import { usePhase } from '../usePhase';

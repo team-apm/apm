@@ -17,8 +17,8 @@ import React, { useRef } from 'react';
 import { Button, Col, Spinner } from 'react-bootstrap';
 import { useTRPC, useTRPCClient } from '../trpc';
 import {
-  type EditorBinding,
   shouldLoadEditorPackages,
+  type EditorBinding,
 } from './editorPackagesBinding';
 import {
   getInstallationPath,
