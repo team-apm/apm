@@ -68,7 +68,7 @@ const inst = { path: '/inst' } as unknown as Installation;
 const listTarget = (info: Record<string, unknown>) =>
   mocks.getPackagesWithStatus.mockResolvedValue({
     packages: parsePackagesFile({
-      packages: [{ id: 'author/target', ...info }],
+      packages: [{ id: 'author/target', name: '対象', ...info }],
     }).packages.map((p) => ({ id: p.id, info: p })),
   });
 
