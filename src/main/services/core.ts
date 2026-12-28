@@ -4,7 +4,7 @@ import log from 'electron-log/main';
 import { existsSync, readJson } from 'fs-extra';
 import path from 'node:path';
 import { installedVersionText } from '../../shared/coreVersionText';
-import { needsDownload } from '../../shared/dataFreshness';
+import { mayBeStale } from '../../shared/dataFreshness';
 import {
   parseCoreFile,
   type VerifiedCore,
@@ -272,7 +272,7 @@ export async function changeInstallationPath(
   const { win, config } = ctx;
 
   // update 1
-  await updateInfo(win, config);
+  const listDownloaded = await updateInfo(win, config);
   const currentMod = await getInfo(win, config);
 
   if (existsSync(inst.path)) {
@@ -298,6 +298,15 @@ export async function changeInstallationPath(
   ) {
     await getScriptsList(ctx, true);
   }
+  // 公開日時が同じでも、取得が早すぎて古いかもしれなければ取り直す。オフラインでは
+  // 取り直さない。必ず失敗し、起動のたびにエラーのダイアログが出るため
+  const needsDownload = (
+    modified: number,
+    downloadedModified: number,
+    downloadedAt: number,
+  ) =>
+    downloadedModified < modified ||
+    (listDownloaded && mayBeStale(modified, downloadedAt));
   if (
     needsDownload(
       new Date(currentMod.core.modified).getTime(),

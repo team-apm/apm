@@ -16,8 +16,12 @@ import { existsTempFile } from './tempFile';
  * 旧 src/lib/modList.ts の updateInfo(+ setPackagesDataUrl)と同一の挙動。
  * @param {BrowserWindow} win - A browser window used for the download session.
  * @param {Config} config - The config instance.
+ * @returns {Promise<boolean>} Whether list.json was downloaded. If false, the previous one is in use.
  */
-export async function updateInfo(win: BrowserWindow, config: Config) {
+export async function updateInfo(
+  win: BrowserWindow,
+  config: Config,
+): Promise<boolean> {
   // 初回起動では dataURL.main の設定(initSettings)より先に renderer の
   // クエリがここへ到達しうる。空のまま進めると 'list.json' がローカルパス
   // 扱いになり紛らわしい ENOENT で落ちるため、明示的に失敗させて
@@ -25,6 +29,7 @@ export async function updateInfo(win: BrowserWindow, config: Config) {
   if (config.dataUrl.getMain() === '') {
     throw new Error('The main data URL is not set yet.');
   }
+  let downloaded = true;
   try {
     await downloadFile(
       win,
@@ -33,6 +38,7 @@ export async function updateInfo(win: BrowserWindow, config: Config) {
   } catch (e) {
     // オフラインでも起動できるよう、取得済みの list.json で続ける
     log.error(e);
+    downloaded = false;
   }
 
   const modFile = existsTempFile('list.json');
@@ -48,6 +54,7 @@ export async function updateInfo(win: BrowserWindow, config: Config) {
     URLs,
   );
   config.dataUrl.setPackages(packages);
+  return downloaded;
 }
 
 /**

@@ -3,19 +3,14 @@
 const SETTLE_MS = 24 * 60 * 60 * 1000;
 
 /**
- * Returns whether a file has to be downloaded again, either because a newer one
- * was published or because it was downloaded too soon after being published.
+ * Returns whether a file was downloaded so soon after being published that an
+ * older one may have been returned.
  * @param {number} modified - When the file was published (epoch ms).
- * @param {number} downloadedModified - The published time recorded at the last download.
  * @param {number} downloadedAt - When the file was last downloaded.
- * @returns {boolean} Whether to download the file.
+ * @returns {boolean} Whether the file may be stale.
  */
-export function needsDownload(
-  modified: number,
-  downloadedModified: number,
-  downloadedAt: number,
-): boolean {
-  return downloadedModified < modified || downloadedAt < modified + SETTLE_MS;
+export function mayBeStale(modified: number, downloadedAt: number): boolean {
+  return downloadedAt < modified + SETTLE_MS;
 }
 
 /**
