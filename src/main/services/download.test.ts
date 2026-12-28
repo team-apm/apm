@@ -1,3 +1,6 @@
+import { open } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import type { BrowserWindow, DownloadItem } from 'electron';
 import { download } from 'electron-dl';
 import {
@@ -10,9 +13,6 @@ import {
   utimes,
   writeFile,
 } from 'fs-extra';
-import { open } from 'node:fs/promises';
-import os from 'node:os';
-import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getHash } from '../getHash';
 import { downloadFile, removeStalePartFiles } from './download';

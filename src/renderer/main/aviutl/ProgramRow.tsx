@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Core } from 'apm-schema';
 import log from 'electron-log/renderer';
-import { type JSX, useSyncExternalStore } from 'react';
+import { useSyncExternalStore, type JSX } from 'react';
 import { Dropdown, Spinner } from 'react-bootstrap';
 import { releaseLabel } from '../../../shared/coreVersionText';
 import { useTRPC } from '../../trpc';

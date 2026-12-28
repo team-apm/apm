@@ -30,7 +30,7 @@
   ],
   "dependabot": {
     "author": "dependabot[bot]",
-    "autoTitle": "bump the (minor-and-patch|security) group",
+    "autoTitle": "[Bb]ump (the|\\S+ from \\S+ to \\S+ in the) (minor-and-patch|security) group",
     "pinned": ["monaco-editor"]
   }
 }

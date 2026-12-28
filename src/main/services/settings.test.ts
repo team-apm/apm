@@ -1,6 +1,6 @@
-import { mkdtemp, remove } from 'fs-extra';
 import * as os from 'node:os';
 import path from 'node:path';
+import { mkdtemp, remove } from 'fs-extra';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_DATA_URL } from '../../shared/dataUrl';
 import Config from '../Config';

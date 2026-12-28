@@ -1,6 +1,6 @@
+import path from 'node:path';
 import Store from 'electron-store';
 import { moveSync } from 'fs-extra';
-import path from 'node:path';
 import { backupPathOf } from './Ledger';
 
 // キー名はディスク上の config.json の形式そのもの。dataURL を識別子規約

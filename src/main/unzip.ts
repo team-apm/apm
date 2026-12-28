@@ -1,8 +1,8 @@
+import { chmodSync } from 'node:fs';
+import path from 'node:path';
 import { path7za } from '7zip-bin';
 import { mkdir, readdir, remove, rename } from 'fs-extra';
 import { extractFull } from 'node-7z';
-import { chmodSync } from 'node:fs';
-import path from 'node:path';
 import win7zip from 'win-7zip';
 import type { SafeRelativePath } from '../shared/packageInfoValidation';
 import { resolveInside } from './apmPath';

@@ -1,3 +1,5 @@
+import os from 'node:os';
+import path from 'node:path';
 import {
   mkdir,
   mkdtemp,
@@ -7,8 +9,6 @@ import {
   remove,
   writeFile,
 } from 'fs-extra';
-import os from 'node:os';
-import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import Config, { moveBrokenConfigAside } from './Config';
 
