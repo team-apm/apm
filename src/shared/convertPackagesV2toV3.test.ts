@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { convertPackagesV2toV3 } from './convertPackagesV2toV3';
+import { parsePackagesFile } from './parse/packagesFile';
 import { parsePackagesXml } from './parsePackagesXml';
 
 // 「packages.xml → packages.json」変換のテスト。
@@ -108,6 +109,17 @@ describe('convertPackagesV2toV3', () => {
         },
       ],
     });
+  });
+
+  it('変換したパッケージが、packages.json の検証で落ちない', () => {
+    const converted = convertPackagesV2toV3(
+      Object.values(parsePackagesXml(fixtureXml)),
+    );
+
+    const { packages, rejected } = parsePackagesFile(converted);
+
+    expect(rejected).toEqual([]);
+    expect(packages.map((p) => p.id)).toEqual(['demo/plugin', 'demo/script']);
   });
 
   it('isOptional の改名はファイル要素のキーだけに効き、説明文は書き換えない', () => {
