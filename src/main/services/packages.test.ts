@@ -7,8 +7,11 @@ import {
   chmod,
   ensureDir,
   mkdtemp,
+  move,
+  outputFile,
   pathExists,
   readdir,
+  readFile,
   readJson,
   remove,
   utimes,
@@ -48,6 +51,7 @@ const mocks = vi.hoisted(() => ({
   userDataDir: { value: '' },
   showMessageBox: vi.fn(async () => ({ response: 0 })),
   openPath: vi.fn(),
+  trashItem: vi.fn(),
   downloadFile: vi.fn(),
   openBrowser: vi.fn(),
   getConvertDataUrl: vi.fn(async () => 'https://example.com/convert.json'),
@@ -66,7 +70,7 @@ vi.mock('electron', () => ({
     getVersion: () => '9.9.9',
   },
   dialog: { showMessageBox: mocks.showMessageBox },
-  shell: { openPath: mocks.openPath },
+  shell: { openPath: mocks.openPath, trashItem: mocks.trashItem },
   BrowserWindow: class {
     static fromWebContents = () => ({});
   },
@@ -1081,6 +1085,89 @@ describe('packages service', () => {
   });
 
   describe('uninstallPackageFiles', () => {
+    let trash: string;
+
+    const uninstall = (files: object[]) =>
+      uninstallPackageFiles(ctx, inst, {
+        id: 'a/b',
+        info: { name: 'x', latestVersion: '1.0', files },
+      } as unknown as Parameters<typeof uninstallPackageFiles>[2]);
+
+    beforeEach(async () => {
+      trash = await makeTempDir('apm-trash-');
+      // 実物と同じく、無いパスは失敗する
+      mocks.trashItem.mockImplementation((file: string) =>
+        move(file, path.join(trash, path.basename(file))),
+      );
+    });
+
+    it('フォルダに利用者が足したファイルも、フォルダごとごみ箱へ移す', async () => {
+      await outputFile(path.join(installationPath, 'dev/a.anm'), 'a');
+      await outputFile(path.join(installationPath, 'dev/mine.anm'), 'mine');
+
+      expect(await uninstall([{ filename: 'dev', isDirectory: true }])).toBe(
+        'success',
+      );
+
+      expect(await pathExists(path.join(installationPath, 'dev'))).toBe(false);
+      expect(await readFile(path.join(trash, 'dev/mine.anm'), 'utf8')).toBe(
+        'mine',
+      );
+    });
+
+    it('途中で失敗しても、導入記録に無いパッケージが未導入とみなされないよう、プラグインを最後に移す', async () => {
+      for (const file of ['a.auf', 'a.ini'])
+        await writeFile(path.join(installationPath, file), file);
+      mocks.trashItem.mockRejectedValue(new Error('in use'));
+
+      expect(
+        await uninstall([{ filename: 'a.auf' }, { filename: 'a.ini' }]),
+      ).toBe('removeFailed');
+
+      expect(mocks.trashItem).toHaveBeenCalledExactlyOnceWith(
+        path.join(installationPath, 'a.ini'),
+      );
+    });
+
+    it('ごみ箱に移せないファイルがあれば、残りと記録を残して止まり、もう一度実行すると続きから消す', async () => {
+      const files = ['a.auf', 'b.auf', 'c.auf'];
+      for (const file of files)
+        await writeFile(path.join(installationPath, file), file);
+      const ledger = await Ledger.load(installationPath);
+      await ledger.addPackage('a/b' as PackageId, '1.0');
+      const trashItem = mocks.trashItem.getMockImplementation()!;
+      mocks.trashItem.mockImplementation((file: string) =>
+        file.endsWith('b.auf')
+          ? Promise.reject(new Error('in use'))
+          : trashItem(file),
+      );
+
+      expect(await uninstall(files.map((filename) => ({ filename })))).toBe(
+        'removeFailed',
+      );
+
+      expect(await readdir(trash)).toEqual(['a.auf']);
+      expect(await pathExists(path.join(installationPath, 'b.auf'))).toBe(true);
+      expect(await pathExists(path.join(installationPath, 'c.auf'))).toBe(true);
+      expect(await ledger.hasPackage('a/b')).toBe(true);
+      expect(mocks.showMessageBox).toHaveBeenCalledExactlyOnceWith(
+        win,
+        expect.objectContaining({
+          message: expect.stringContaining('「b.auf」'),
+          detail: expect.stringMatching(
+            /残っているファイル:\n・b\.auf\n・c\.auf$/,
+          ),
+        }),
+      );
+
+      mocks.trashItem.mockImplementation(trashItem);
+      expect(await uninstall(files.map((filename) => ({ filename })))).toBe(
+        'success',
+      );
+      expect((await readdir(trash)).sort()).toEqual(files);
+      expect(await ledger.hasPackage('a/b')).toBe(false);
+    });
+
     it('ファイルを削除して apm.json からも取り除く', async () => {
       await ensureDir(path.join(installationPath, 'plugins'));
       await writeFile(path.join(installationPath, 'plugins/target.auf'), 'x');
@@ -1124,7 +1211,8 @@ describe('packages service', () => {
       );
     });
 
-    it('インストール先の外を指す filename は削除に失敗し removeFailed', async () => {
+    it('インストール先の外を指す filename は削除に失敗し removeFailed。手動で削除するファイルとしても出さない', async () => {
+      const outside = `../${path.basename(await makeTempDir('apm-outside-'))}`;
       const ledger = await Ledger.load(installationPath);
       await ledger.addPackage('a/evil' as PackageId, '1.0');
 
@@ -1133,11 +1221,18 @@ describe('packages service', () => {
         info: {
           name: 'x',
           latestVersion: '1.0',
-          files: [{ filename: '../outside.txt' }],
+          files: [{ filename: outside }],
         },
       } as unknown as Parameters<typeof uninstallPackageFiles>[2]);
 
       expect(result).toBe('removeFailed');
+      expect(mocks.trashItem).not.toHaveBeenCalled();
+      expect(mocks.showMessageBox).toHaveBeenCalledExactlyOnceWith(
+        win,
+        expect.objectContaining({
+          detail: expect.not.stringContaining(outside),
+        }),
+      );
       // 失敗時は apm.json に残る(削除処理まで到達しない)
       const ledger2 = await Ledger.load(installationPath);
       expect(await ledger2.hasPackage('a/evil')).toBe(true);

@@ -285,6 +285,8 @@ function PackageActions({
       }
       uninstall.finish('アンインストール完了', 'success');
     } else {
+      // 途中まで移したファイルがあると、導入の状態が変わっている
+      invalidatePackages();
       uninstall.finish('エラーが発生しました。', 'danger');
     }
   };
