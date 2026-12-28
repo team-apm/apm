@@ -1,5 +1,3 @@
-import type { ElectronApplication, Locator, Page } from '@playwright/test';
-import type { MessageBoxOptions } from 'electron';
 import {
   mkdirSync,
   mkdtempSync,
@@ -10,6 +8,8 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import type { ElectronApplication, Locator, Page } from '@playwright/test';
+import type { MessageBoxOptions } from 'electron';
 import {
   createZip,
   MODIFIED,

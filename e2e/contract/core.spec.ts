@@ -1,4 +1,4 @@
-import { type Apm, expect, type Folder, ledger, test } from './contract';
+import { expect, ledger, test, type Apm, type Folder } from './contract';
 
 const program = (
   latestVersion: string,
