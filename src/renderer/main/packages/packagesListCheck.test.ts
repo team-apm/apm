@@ -32,11 +32,11 @@ describe('runPackagesListCheck', () => {
     expect(getPhase()).toEqual({ kind: 'idle' });
   });
 
-  it('取得できない取得先があれば「エラーが発生しました。」を出し、取得できた分は一覧に反映する', async () => {
+  it('取得できない取得先があれば「取得できないデータがあります」を出し、取得できた分は一覧に反映する', async () => {
     await runPackagesListCheck(() => Promise.resolve(false));
     expect(getPhase()).toEqual({
       kind: 'message',
-      message: 'エラーが発生しました。',
+      message: '取得できないデータがあります',
       color: 'danger',
     });
     expect(invalidatePackages).toHaveBeenCalledOnce();

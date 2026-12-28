@@ -35,7 +35,7 @@ export async function runPackagesListCheck(
     invalidatePackages();
 
     if (allDownloaded) phase.finish('更新完了', 'success');
-    else phase.finish('エラーが発生しました。', 'danger');
+    else phase.finish('取得できないデータがあります', 'danger');
   } catch (e) {
     console.error(e);
     phase.finish('エラーが発生しました。', 'danger');
