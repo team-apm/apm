@@ -1,7 +1,7 @@
 import path from 'node:path';
 import log from 'electron-log';
 // eslint-disable-next-line no-restricted-imports -- 読めない理由(ENOENT・構文エラー・それ以外)で扱いを分けるため、readJson と parseLedger を分けて呼ぶ
-import { copy, readJson, rename } from 'fs-extra';
+import { copy, readJson, readJsonSync, rename, statSync } from 'fs-extra';
 import type { PackageId } from '../shared/packageId';
 import { parseLedger } from '../shared/parse/ledger';
 import { type LedgerObject } from '../types/ledger';
@@ -9,6 +9,11 @@ import { writeJsonAtomic } from './writeJsonAtomic';
 
 const backupPathOf = (path: string) =>
   `${path}.broken-${new Date().toISOString().replace(/[:.]/g, '-')}`;
+
+const stampOf = (path: string) => {
+  const stat = statSync(path, { throwIfNoEntry: false });
+  return stat && `${stat.mtimeMs}-${stat.size}`;
+};
 
 // 導入記録(ユビキタス言語の Ledger)。ディスク上の実体はインストール
 // フォルダ直下の apm.json で、ファイル名は互換のため変えない
@@ -33,6 +38,9 @@ class Ledger {
   private saveQueue: Promise<void> = Promise.resolve();
   // 崩れた記録を外したまま、元の apm.json をまだ退避できていないときの退避先
   private pendingBackup: string | undefined;
+  // 最後に自分が読み書きした apm.json の更新日時とサイズ。無ければ undefined
+  private stamp: string | undefined;
+  private pendingSaves = 0;
 
   /**
    * Gets the path to `apm.json`.
@@ -59,7 +67,49 @@ class Ledger {
       // 動き、次の書き込みで apm.json を上書きしてしまう
       instance.catch(() => this.instances.delete(jsonPath));
     }
-    return await instance;
+    const ledger = await instance;
+    ledger.reloadIfReplaced();
+    return ledger;
+  }
+
+  /**
+   * Reloads `apm.json` if something other than this instance has written it.
+   * 起動したあとで外付けドライブをつないだり、バックアップを書き戻したりすると、
+   * 持っている記録で上書きして元の記録を消してしまうため。
+   * 読み込みを非同期にしないのは、読んでいる間に足された記録を消さないため。
+   */
+  private reloadIfReplaced() {
+    // 自分の書き込みの途中で読むと、まだ書いていない記録を失う
+    if (this.pendingSaves > 0) return;
+    const stamp = stampOf(this.path);
+    if (stamp === this.stamp) return;
+    if (stamp === undefined) {
+      // 退避を残したままにすると、元のファイルが無いので保存が失敗し続ける
+      this.pendingBackup = undefined;
+      this.stamp = undefined;
+      return;
+    }
+
+    let value: unknown;
+    try {
+      value = readJsonSync(this.path);
+    } catch (e) {
+      if (!(e instanceof SyntaxError)) throw e;
+    }
+    this.pendingBackup = undefined;
+    try {
+      const { ledger, problems } = parseLedger(value);
+      this.object = ledger;
+      if (problems.length > 0) {
+        this.pendingBackup = backupPathOf(this.path);
+        log.error(problems.join(' '));
+      }
+    } catch (e) {
+      // 起動したときと違って空の記録にしないのは、持っている記録まで失うため
+      log.error('Replaced apm.json is invalid. Keeping the loaded records.', e);
+      this.pendingBackup = backupPathOf(this.path);
+    }
+    this.stamp = stamp;
   }
 
   /**
@@ -70,6 +120,7 @@ class Ledger {
   private async load(path: string): Promise<Ledger> {
     this.path = path;
 
+    this.stamp = stampOf(path);
     let value: unknown;
     try {
       value = await readJson(path);
@@ -90,6 +141,7 @@ class Ledger {
       const backupPath = backupPathOf(path);
       await rename(path, backupPath);
       log.error(`Invalid apm.json was moved to ${backupPath}.`);
+      this.stamp = undefined;
       this.object = { dataVersion: '3', core: {}, packages: {} };
       return this;
     }
@@ -115,6 +167,7 @@ class Ledger {
    * @returns {Promise<void>} A promise that resolves when the object is saved.
    */
   private save(): Promise<void> {
+    this.pendingSaves++;
     const queued = this.saveQueue.then(async () => {
       // 崩れた記録を外した内容で上書きする前に、元を必ず残す。退避に
       // 失敗したら書かない
@@ -123,10 +176,17 @@ class Ledger {
         this.pendingBackup = undefined;
       }
       await writeJsonAtomic(this.path, this.object, { spaces: 2 });
+      try {
+        this.stamp = stampOf(this.path);
+      } catch {
+        // 書き込みは済んでいるので失敗にしない。次の load が読み直すだけで済む
+        this.stamp = undefined;
+      }
     });
-    // 失敗は呼び出し元へは queued で伝播させ、後続の書き込みは止めない
-    this.saveQueue = queued.catch(() => {});
-    return queued;
+    const settled = queued.finally(() => this.pendingSaves--);
+    // 失敗は呼び出し元へは settled で伝播させ、後続の書き込みは止めない
+    this.saveQueue = settled.catch(() => {});
+    return settled;
   }
 
   /**
