@@ -4,7 +4,7 @@ import path from 'node:path';
 import { MODIFIED, serveFixtures, writeDataSet } from './fixtures';
 import { expect, getMainWindow, test } from './helpers';
 
-test('公開データが更新されていなくても、起動、インストール先の切り替え、データ取得先の追加のあとに、対象のパッケージが一覧に出る', async ({
+test('公開データが更新されていなくても、起動、インストール先の切り替え、データ取得先の追加のあとに、対象のパッケージが一覧に出る。追加した取得先から取得できなければ、保存はできたことと合わせて知らせる', async ({
   cleanup,
   launchApp,
 }) => {
@@ -106,4 +106,18 @@ test('公開データが更新されていなくても、起動、インスト�
       hasText: 'E2E 追加データのプラグイン',
     }),
   ).toBeVisible();
+
+  await app.evaluate(({ dialog }) => {
+    dialog.showMessageBox = () =>
+      Promise.resolve({ response: 0, checkboxChecked: false });
+  });
+  await window.getByRole('tab', { name: '設定' }).click();
+  await window
+    .locator('#extra-data-url')
+    .fill(`${baseUrl}/missing/packages.json`);
+  await window.locator('#set-data-url').click();
+  await expect(window.locator('#set-data-url')).toHaveText(
+    '保存しました。取得できないデータがあります',
+    { timeout: 60_000 },
+  );
 });
