@@ -182,35 +182,64 @@ describe('Ledger', () => {
         ).toBe('not a json {{{');
       });
 
-      it('一部だけ壊れた内容なら、読めた記録と持っている記録の両方を残す', async () => {
+      it.each([
+        {
+          name: 'packages が欄ごと壊れていれば、packages だけを持っている記録に戻す',
+          restored: { core: { exedit: '0.92' }, packages: null },
+          expected: {
+            core: { exedit: '0.92' },
+            packages: {
+              ...recorded.packages,
+              'author/a': { id: 'author/a', version: '1.0' },
+              'author/b': { id: 'author/b', version: '1.0' },
+            },
+          },
+        },
+        {
+          name: 'core だけが壊れていれば、空の packages に記録を復活させない',
+          restored: { core: [], packages: {} },
+          expected: { core: recorded.core, packages: {} },
+        },
+        {
+          name: '壊れた ID だけを持っている記録に戻し、無い ID は復活させない',
+          restored: {
+            core: { aviutl: 1 },
+            packages: { 'author/a': 'broken' },
+          },
+          expected: {
+            core: { aviutl: '1.10' },
+            packages: { 'author/a': { id: 'author/a', version: '1.0' } },
+          },
+        },
+      ])('$name', async ({ restored, expected }) => {
         const installationPath = await makeInstPath();
         const jsonPath = Ledger.getPath(installationPath);
         await writeJson(jsonPath, recorded);
-        await Ledger.load(installationPath);
-        const broken = {
-          dataVersion: '3',
-          core: { exedit: '0.92' },
-          packages: null,
-        };
-        await writeJson(jsonPath, broken);
+        const started = await Ledger.load(installationPath);
+        await started.addPackages([
+          { id: 'author/a' as PackageId, version: '1.0' },
+          { id: 'author/b' as PackageId, version: '1.0' },
+        ]);
+        await writeJson(jsonPath, { dataVersion: '3', ...restored });
 
         const ledger = await Ledger.load(installationPath);
         await ledger.addPackage('author/new' as PackageId, '1.0');
 
         expect(await readJson(jsonPath)).toEqual({
-          ...recorded,
-          core: { aviutl: '1.10', exedit: '0.92' },
+          dataVersion: '3',
+          core: expected.core,
           packages: {
-            ...recorded.packages,
+            ...expected.packages,
             'author/new': { id: 'author/new', version: '1.0' },
           },
         });
         const [backup] = (await fsPromises.readdir(installationPath)).filter(
           (name) => name.includes('.broken-'),
         );
-        expect(await readJson(path.join(installationPath, backup))).toEqual(
-          broken,
-        );
+        expect(await readJson(path.join(installationPath, backup))).toEqual({
+          dataVersion: '3',
+          ...restored,
+        });
       });
 
       it('更新日時とサイズが同じでも、書き戻された記録を消さない', async () => {
