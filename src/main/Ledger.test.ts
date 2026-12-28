@@ -182,6 +182,52 @@ describe('Ledger', () => {
         ).toBe('not a json {{{');
       });
 
+      it('一部だけ壊れた内容なら、読めた記録と持っている記録の両方を残す', async () => {
+        const installationPath = await makeInstPath();
+        const jsonPath = Ledger.getPath(installationPath);
+        await writeJson(jsonPath, recorded);
+        await Ledger.load(installationPath);
+        const broken = {
+          dataVersion: '3',
+          core: { exedit: '0.92' },
+          packages: null,
+        };
+        await writeJson(jsonPath, broken);
+
+        const ledger = await Ledger.load(installationPath);
+        await ledger.addPackage('author/new' as PackageId, '1.0');
+
+        expect(await readJson(jsonPath)).toEqual({
+          ...recorded,
+          core: { aviutl: '1.10', exedit: '0.92' },
+          packages: {
+            ...recorded.packages,
+            'author/new': { id: 'author/new', version: '1.0' },
+          },
+        });
+        const [backup] = (await fsPromises.readdir(installationPath)).filter(
+          (name) => name.includes('.broken-'),
+        );
+        expect(await readJson(path.join(installationPath, backup))).toEqual(
+          broken,
+        );
+      });
+
+      it('更新日時とサイズが同じでも、書き戻された記録を消さない', async () => {
+        const installationPath = await makeInstPath();
+        const jsonPath = Ledger.getPath(installationPath);
+        await writeJson(jsonPath, { ...recorded, core: { aviutl: '1.00' } });
+        const time = new Date('2026-01-01T00:00:00Z');
+        await fsPromises.utimes(jsonPath, time, time);
+        await Ledger.load(installationPath);
+        await writeJson(jsonPath, recorded);
+        await fsPromises.utimes(jsonPath, time, time);
+
+        const ledger = await Ledger.load(installationPath);
+
+        expect(await ledger.getCore('aviutl')).toBe('1.10');
+      });
+
       it('壊れた内容を読んだあとで消されても、持っている記録を書き込める', async () => {
         const installationPath = await makeInstPath();
         const jsonPath = Ledger.getPath(installationPath);
