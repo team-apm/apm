@@ -1,6 +1,6 @@
-import { mkdtemp, outputFile, readdir, readJson, writeFile } from 'fs-extra';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { mkdtemp, outputFile, readdir, readJson, writeFile } from 'fs-extra';
 import { describe, expect, it } from 'vitest';
 import { writeJsonAtomic } from './writeJsonAtomic';
 

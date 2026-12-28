@@ -1,6 +1,6 @@
+import path from 'node:path';
 import { app } from 'electron';
 import { readdir, remove, stat } from 'fs-extra';
-import path from 'node:path';
 
 /**
  * Returns the directories holding downloaded archives.

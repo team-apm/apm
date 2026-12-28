@@ -1,3 +1,5 @@
+import * as os from 'node:os';
+import path from 'node:path';
 import type { BrowserWindow } from 'electron';
 import {
   ensureDir,
@@ -8,11 +10,9 @@ import {
   writeFile,
   writeJson,
 } from 'fs-extra';
-import * as os from 'node:os';
-import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Config from '../Config';
-import { type Installation, openInstallation } from '../installation';
+import { openInstallation, type Installation } from '../installation';
 import { migrationByFolder, migrationGlobal } from './migration';
 
 const OLD_DEFAULT_DATA_URL =

@@ -1,6 +1,6 @@
+import path from 'node:path';
 import { app } from 'electron';
 import fs from 'fs-extra';
-import path from 'node:path';
 import { isParent } from '../apmPath';
 import { getHash } from '../getHash';
 
