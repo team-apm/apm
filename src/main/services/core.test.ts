@@ -585,12 +585,35 @@ describe('core service', () => {
       config.modDate.setScripts(new Date('2026-01-02').getTime());
       config.modDate.setCore(new Date('2026-01-02').getTime());
       config.modDate.setPackages(new Date('2026-01-02').getTime());
+      config.checkDate.setCore(new Date('2026-01-02').getTime());
+      config.checkDate.setPackages(new Date('2026-01-02').getTime());
 
       await changeInstallationPath(ctx, inst);
 
       expect(mocks.getScriptsList).not.toHaveBeenCalled();
       expect(mocks.downloadFile).not.toHaveBeenCalled();
       expect(mocks.refreshPackagesList).not.toHaveBeenCalled();
+    });
+
+    it('公開から 24 時間たつ前に取得した core・packages は、公開日時が同じでも再取得する', async () => {
+      const modified = '2026-01-01';
+      mocks.getInfo.mockResolvedValue(
+        modInfo({ scripts: modified, core: modified, packages: modified }),
+      );
+      config.modDate.setCore(new Date(modified).getTime());
+      config.modDate.setPackages(new Date(modified).getTime());
+      const anHourLater = new Date('2026-01-01T01:00:00Z').getTime();
+      config.checkDate.setCore(anHourLater);
+      config.checkDate.setPackages(anHourLater);
+
+      await changeInstallationPath(ctx, inst);
+
+      expect(mocks.downloadFile).toHaveBeenCalledWith(
+        win,
+        'https://example.com/core.json',
+        { subDir: 'core' },
+      );
+      expect(mocks.refreshPackagesList).toHaveBeenCalledWith(ctx, inst);
     });
 
     it('途中で失敗したら config のインストール先を書き換えない', async () => {
@@ -617,6 +640,8 @@ describe('core service', () => {
       config.modDate.setScripts(new Date('2026-01-02').getTime());
       config.modDate.setCore(new Date('2026-01-02').getTime());
       config.modDate.setPackages(new Date('2026-01-02').getTime());
+      config.checkDate.setCore(new Date('2026-01-02').getTime());
+      config.checkDate.setPackages(new Date('2026-01-02').getTime());
 
       await changeInstallationPath(
         ctx,
@@ -639,6 +664,8 @@ describe('core service', () => {
       config.modDate.setScripts(new Date('2026-01-02').getTime());
       config.modDate.setCore(new Date('2026-01-02').getTime());
       config.modDate.setPackages(new Date('2026-01-02').getTime());
+      config.checkDate.setCore(new Date('2026-01-02').getTime());
+      config.checkDate.setPackages(new Date('2026-01-02').getTime());
       // apm.json が存在し convertMod が古い
       await writeJson(path.join(installationPath, 'apm.json'), {
         dataVersion: '3',

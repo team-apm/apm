@@ -5,6 +5,7 @@ import log from 'electron-log/main';
 import { existsSync, readdir as fsReaddir, readJson, statSync } from 'fs-extra';
 import path from 'node:path';
 import { asyncFlatMap } from '../../shared/asyncFlatMap';
+import { settledModified } from '../../shared/dataFreshness';
 import { states } from '../../shared/packageDisplay';
 import {
   convertV1LedgerPackages,
@@ -128,7 +129,9 @@ export async function convertPackageIds(
   const ledger = await inst.ledger();
   const packages = await ledger.getPackages();
   convertV1LedgerPackages(packages, convDict);
-  await ledger.replacePackages(packages, { convertMod: modTime });
+  await ledger.replacePackages(packages, {
+    convertMod: settledModified(modTime),
+  });
 }
 
 // 壊れた一覧のダイアログを出したファイル(パスと更新時刻)。一覧は表示の

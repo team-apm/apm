@@ -4,6 +4,7 @@ import log from 'electron-log/main';
 import { existsSync, readJson } from 'fs-extra';
 import path from 'node:path';
 import { installedVersionText } from '../../shared/coreVersionText';
+import { needsDownload } from '../../shared/dataFreshness';
 import {
   parseCoreFile,
   type VerifiedCore,
@@ -290,8 +291,6 @@ export async function changeInstallationPath(
 
   // update 2
   const oldScriptsMod = new Date(config.modDate.getScripts());
-  const oldCoreMod = new Date(config.modDate.getCore());
-  const oldPackagesMod = new Date(config.modDate.getPackages());
 
   if (
     oldScriptsMod.getTime() <
@@ -299,7 +298,13 @@ export async function changeInstallationPath(
   ) {
     await getScriptsList(ctx, true);
   }
-  if (oldCoreMod.getTime() < new Date(currentMod.core.modified).getTime()) {
+  if (
+    needsDownload(
+      new Date(currentMod.core.modified).getTime(),
+      config.modDate.getCore(),
+      config.checkDate.getCore(),
+    )
+  ) {
     // 旧 renderer の checkLatestVersion は失敗をボタン表示に丸めて
     // 後続処理を続けていたため、ここでも throw せずログのみ残す
     try {
@@ -309,8 +314,13 @@ export async function changeInstallationPath(
     }
   }
   if (
-    oldPackagesMod.getTime() <
-    Math.max(...currentMod.packages.map((p) => new Date(p.modified).getTime()))
+    needsDownload(
+      Math.max(
+        ...currentMod.packages.map((p) => new Date(p.modified).getTime()),
+      ),
+      config.modDate.getPackages(),
+      config.checkDate.getPackages(),
+    )
   ) {
     // 旧 renderer の checkPackagesList も同様に失敗を throw しない
     try {
