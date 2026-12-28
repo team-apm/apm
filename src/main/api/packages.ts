@@ -2,7 +2,7 @@ import log from 'electron-log/main';
 import { isPackageId, type PackageId } from '../../shared/packageId';
 import { isHttpUrl } from '../../shared/packageInfoValidation';
 import type { PackageDefinition } from '../../types/packageState';
-import { type Installation, openInstallation } from '../installation';
+import { openInstallation, type Installation } from '../installation';
 import {
   installPackageFlow,
   openPackageFolder,
