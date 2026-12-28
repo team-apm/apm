@@ -31,9 +31,9 @@ Download `AviUtl.Package.Manager-{version}.Setup.exe` from Assets in [Releases](
 After launching the AviUtl Package Manager, please perform the following settings.
 
 - If you are already using Aviutl
-  1. Select the folder where Aviutl is installed from "インストール先フォルダを選択".
+  1. Select the folder where Aviutl is installed from "AviUtlインストールフォルダを選択".
 - For a new installation
-  1. Select an empty folder where you want to install Aviutl from "インストール先フォルダを選択".
+  1. Select an empty folder where you want to install Aviutl from "AviUtlインストールフォルダを選択".
   2. select the version of Aviutl and Exedit and click the "インストール" button.
 
 ## Install the packages (plugins/scripts)
