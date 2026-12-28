@@ -15,7 +15,7 @@ export type WithSafePaths<
   F extends { filename: string; archivePath?: string },
 > = Omit<F, 'filename' | 'archivePath'> & {
   filename: SafeRelativePath;
-  archivePath?: SafeRelativePath;
+  archivePath?: SafeRelativePath | null;
 };
 
 /** Control characters (C0 and DEL) that never appear in legitimate values. */
@@ -68,8 +68,11 @@ export function validatePackageInfo(info: unknown): Record<string, unknown> {
     const { filename, archivePath } = file as Record<string, unknown>;
     if (typeof filename !== 'string' || !isSafeRelativePath(filename))
       throw new TypeError(`An unsafe filename was specified. ${filename}`);
+    // null は v2 からの移行(convertPackagesV2toV3)が「指定なし」として書く値。
+    // 移行の側を直すだけでは、すでに変換済みの packages.json が読めないまま残る
     if (
       archivePath !== undefined &&
+      archivePath !== null &&
       (typeof archivePath !== 'string' || !isSafeRelativePath(archivePath))
     )
       throw new TypeError(
