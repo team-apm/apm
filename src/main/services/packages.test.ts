@@ -732,6 +732,23 @@ describe('packages service', () => {
         );
       });
 
+      it('古いフォルダと同じ名前のファイルがあっても、更新を続ける', async () => {
+        const archivePath = await makeArchive('new.auf');
+        const result = await installPackageArchive(win, inst, archivePath, {
+          id: 'a/b',
+          info: {
+            name: 'x',
+            latestVersion: '2.0',
+            files: [
+              { filename: 'new.auf' },
+              { filename: 'old.auf/default.ini', isObsolete: true },
+            ],
+          },
+        } as unknown as Parameters<typeof installPackageArchive>[3]);
+
+        expect(result).toBe(true);
+      });
+
       it('使用中でごみ箱に移せなければ、確認を出さずに失敗する', async () => {
         mocks.trashItem.mockImplementation(async (file: string) => {
           if (file.endsWith('old.auf')) throw new Error('in use');
@@ -1263,6 +1280,23 @@ describe('packages service', () => {
             cancelId: 0,
           }),
         );
+      });
+
+      it('同意したあとも、ごみ箱を使えるファイルはごみ箱へ移す', async () => {
+        mocks.showMessageBox.mockResolvedValueOnce({ response: 1 });
+        mocks.trashItem.mockImplementation(async (file: string) => {
+          if (path.dirname(file) !== path.join(installationPath, 'share'))
+            await move(file, path.join(trash, path.basename(file)));
+          else throw new Error('no trash');
+        });
+        await outputFile(path.join(installationPath, 'share/x.txt'), 'x');
+
+        expect(await uninstall([{ filename: 'share/x.txt' }, ...files])).toBe(
+          'success',
+        );
+
+        expect(await pathExists(path.join(trash, 'dev/mine.anm'))).toBe(true);
+        expect(await readdir(path.join(installationPath, 'share'))).toEqual([]);
       });
 
       it('断れば何も消さず、残っているファイルを知らせる', async () => {

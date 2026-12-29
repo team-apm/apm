@@ -67,8 +67,16 @@ export async function trashFiles(
   confirmation: { message: string; onCancel: string },
 ): Promise<TrashResult> {
   // existsSync ではリンク先の無いシンボリックリンクを見落とす
-  const stat = (filename: string) =>
-    lstatSync(path.join(inst.path, filename), { throwIfNoEntry: false });
+  const stat = (filename: string) => {
+    try {
+      return lstatSync(path.join(inst.path, filename));
+    } catch (e) {
+      // throwIfNoEntry では、親がファイルのとき(ENOTDIR)に例外になる
+      const { code } = e as NodeJS.ErrnoException;
+      if (code === 'ENOENT' || code === 'ENOTDIR') return undefined;
+      throw e;
+    }
+  };
   // 不正なデータが指すインストール先の外のファイルは、ダイアログに出さない
   const remaining = () =>
     filenames.flatMap((name) => {
@@ -78,7 +86,7 @@ export async function trashFiles(
       return [stats.isDirectory() ? `${name}(フォルダごと)` : name];
     });
 
-  let permanently = false;
+  let confirmed = false;
   for (const filename of filenames) {
     const filePath = path.join(inst.path, filename);
     try {
@@ -87,14 +95,15 @@ export async function trashFiles(
           `An invalid delete operation was attempted. ${filePath}`,
         );
       if (!stat(filename)) continue;
-      if (!permanently) {
-        try {
-          await shell.trashItem(filePath);
-          continue;
-        } catch (e) {
-          if (await isTrashAvailable(path.dirname(filePath))) throw e;
-          log.warn(`The trash is unavailable. ${filePath}`, e);
-        }
+      // 同意のあともごみ箱を試す。中のフォルダだけが別のドライブのことがあるため
+      try {
+        await shell.trashItem(filePath);
+        continue;
+      } catch (e) {
+        if (await isTrashAvailable(path.dirname(filePath))) throw e;
+        log.warn(`The trash is unavailable. ${filePath}`, e);
+      }
+      if (!confirmed) {
         const { response } = await dialog.showMessageBox(win, {
           title: '確認',
           message: `インストール先ではごみ箱を使えません。${confirmation.message}`,
@@ -111,7 +120,7 @@ export async function trashFiles(
         });
         if (response !== 1)
           return { status: 'declined', remaining: remaining() };
-        permanently = true;
+        confirmed = true;
       }
       await safeRemove(filePath, inst.path);
     } catch (e) {
