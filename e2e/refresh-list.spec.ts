@@ -116,8 +116,7 @@ test('公開データが更新されていなくても、起動、インスト�
     .locator('#extra-data-url')
     .fill(`${baseUrl}/missing/packages.json`);
   await window.locator('#set-data-url').click();
-  await expect(window.locator('#set-data-url')).toHaveText(
-    '保存しました。取得できないデータがあります',
-    { timeout: 60_000 },
-  );
+  await expect(window.locator('#set-data-url')).toHaveText('保存済・取得失敗', {
+    timeout: 60_000,
+  });
 });

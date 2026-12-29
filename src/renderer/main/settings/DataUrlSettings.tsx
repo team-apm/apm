@@ -55,7 +55,7 @@ function DataUrlSettings() {
           refreshList.mutateAsync(getInstallationPath()),
         );
         if (allDownloaded) finish('設定完了', 'success');
-        else finish('保存しました。取得できないデータがあります', 'danger');
+        else finish('保存済・取得失敗', 'danger');
       } else {
         finish('エラーが発生しました。', 'danger');
       }
