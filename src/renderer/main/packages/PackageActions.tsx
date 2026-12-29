@@ -287,7 +287,9 @@ function PackageActions({
     } else {
       // 途中まで移したファイルがあると、導入の状態が変わっている
       invalidatePackages();
-      uninstall.finish('エラーが発生しました。', 'danger');
+      if (result === 'canceled')
+        uninstall.finish('アンインストールがキャンセルされました。', 'info');
+      else uninstall.finish('エラーが発生しました。', 'danger');
     }
   };
 
