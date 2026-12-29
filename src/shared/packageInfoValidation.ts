@@ -68,8 +68,8 @@ export function validatePackageInfo(info: unknown): Record<string, unknown> {
     const { filename, archivePath } = file as Record<string, unknown>;
     if (typeof filename !== 'string' || !isSafeRelativePath(filename))
       throw new TypeError(`An unsafe filename was specified. ${filename}`);
-    // null は v2 からの移行(convertPackagesV2toV3)が「指定なし」として書く値。
-    // 移行の側を直すだけでは、すでに変換済みの packages.json が読めないまま残る
+    // 以前の移行(convertPackagesV2toV3)は「指定なし」を null で書いていた。
+    // 変換済みの packages.json にはその null が残っているので、受け付け続ける
     if (
       archivePath !== undefined &&
       archivePath !== null &&
