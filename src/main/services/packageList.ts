@@ -373,6 +373,31 @@ export async function downloadPackagesData(
   return failedSources;
 }
 
+// 一覧がインストール先のファイルを直接読むと、一覧を読み直すまでの間、画面と違う
+// 定義の files でアンインストールし、元のファイルを残したまま導入記録だけを消す
+/**
+ * Copies packages.json and editorPackages.json of the installation into the
+ * data folder, where getPackages reads them.
+ * @param {ServiceContext} ctx - The service context.
+ * @param {Installation} inst - The target installation.
+ * @param {object} options - Options.
+ * @param {boolean} options.loadCache - Whether to keep the existing copies.
+ */
+export async function copyLocalPackagesData(
+  ctx: ServiceContext,
+  inst: Installation,
+  { loadCache }: { loadCache: boolean },
+): Promise<void> {
+  for (const file of [inst.localRepoPath, inst.editorRepoPath]) {
+    if (existsSync(file))
+      await downloadFile(ctx.win, file, {
+        loadCache,
+        subDir: 'package',
+        keyText: file,
+      });
+  }
+}
+
 /**
  * Refreshes the packages data: re-downloads list.json and the package
  * repositories. Records the check/mod dates unless a public data file failed.

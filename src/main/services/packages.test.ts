@@ -32,6 +32,7 @@ import {
 } from './packageInstall';
 import {
   convertPackageIds,
+  copyLocalPackagesData,
   getIdDict,
   getLedgerInstalledIds,
   getPackages,
@@ -269,6 +270,26 @@ describe('packages service', () => {
       expect(mocks.showMessageBox).toHaveBeenCalledTimes(2);
     });
 
+    it('インストール先の packages.json と editorPackages.json は、書き換えても次に取り込むまで前の内容で一覧に出る', async () => {
+      mocks.downloadFile.mockImplementation(async (_win, file: string) =>
+        writeCachedRepo(file, await readJson(file)),
+      );
+      const repo = (id: string) => ({
+        version: 3,
+        packages: [{ id, name: id, files: [] }],
+      });
+      await writeJson(inst.localRepoPath, repo('test/local'));
+      await writeJson(inst.editorRepoPath, repo('test/editor'));
+      await copyLocalPackagesData(ctx, inst, { loadCache: false });
+      await writeJson(inst.localRepoPath, repo('test/edited'));
+
+      expect((await getPackages(ctx, inst)).map((p) => p.id)).toEqual([
+        'test/local',
+        'test/editor',
+      ]);
+      mocks.downloadFile.mockReset();
+    });
+
     it('キャッシュが無い取得先は黙ってスキップする', async () => {
       config.dataUrl.setPackages(['https://example.com/nocache.json']);
       expect(await getPackages(ctx, inst)).toEqual([]);
@@ -422,6 +443,17 @@ describe('packages service', () => {
         path.join(installationPath, 'packages.json'),
       ]);
       expect(config.modDate.hasPackages()).toBe(false);
+    });
+
+    it('起動処理が終わる前でインストール先が空でも、データを取得する', async () => {
+      failDownloads([]);
+
+      await expect(caller().refreshList('')).resolves.toBe(true);
+
+      expect(mocks.downloadFile.mock.calls.map(([, url]) => url)).toEqual([
+        ...publicUrls,
+        ...extraUrls,
+      ]);
     });
 
     it('すべて取得できれば更新日時を記録し、ダイアログを出さない', async () => {
