@@ -81,7 +81,11 @@ vi.mock('node:fs', async (importOriginal) => {
   const fs = await importOriginal<typeof import('node:fs')>();
   const statSync = (file: string) => {
     const stats = fs.statSync(file);
-    if (file === mocks.otherDrive.value) stats.dev += 1;
+    if (
+      file === mocks.otherDrive.value ||
+      path.dirname(file) === mocks.otherDrive.value
+    )
+      stats.dev += 1;
     return stats;
   };
   return { ...fs, statSync };
@@ -764,7 +768,7 @@ describe('packages service', () => {
           mocks.otherDrive.value = '';
         });
 
-        const updateFlow = async () => {
+        const updateFlow = async (extra: string[] = []) => {
           const result = await installPackageFlow(
             ctx,
             inst,
@@ -775,7 +779,7 @@ describe('packages service', () => {
                 latestVersion: '2.0',
                 files: [
                   { filename: 'plugin.auf' },
-                  ...obsoletes.map((filename) => ({
+                  ...[...obsoletes, ...extra].map((filename) => ({
                     filename,
                     isObsolete: true,
                   })),
@@ -801,6 +805,26 @@ describe('packages service', () => {
                 expect.stringContaining('キャンセルすると、更新を中止します。'),
             }),
           );
+        });
+
+        it('別のドライブの中に、試し用のファイルを作れないフォルダが混ざっていても、1 つも移さない', async () => {
+          const other = path.join(installationPath, 'other');
+          const readonly = path.join(other, 'readonly');
+          mocks.otherDrive.value = other;
+          await outputFile(path.join(readonly, 'c.auf'), 'v1');
+          await chmod(readonly, 0o555);
+          mocks.trashItem.mockImplementation(async (file: string) => {
+            if (file.startsWith(other)) throw new Error('no trash');
+            await remove(file);
+          });
+          const expected = await before();
+
+          expect(await updateFlow(['other/readonly/c.auf'])).toBe(
+            'updateCanceled',
+          );
+
+          expect(await before()).toEqual(expected);
+          await chmod(readonly, 0o755);
         });
 
         it('中のフォルダだけが、ごみ箱を使えない別のドライブにあっても、1 つも移さない', async () => {

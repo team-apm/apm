@@ -109,16 +109,18 @@ export async function trashFiles(
   // 一部を移したあとで断られると、元の状態に戻せない。ふだんは確かめない。
   // 確かめるたびに、試し用のファイルが利用者のごみ箱に残るため
   try {
-    const folderOfDrive = new Map(
-      existing().map((name) => {
-        const folder = path.dirname(path.join(inst.path, name));
-        // Windows では、同じ PC の共有フォルダへのリンクも dev が同じになる
-        const { root } = path.parse(realpathSync(folder));
-        return [`${statSync(folder).dev} ${root}`, folder];
-      }),
+    const folders = new Set(
+      existing().map((name) => path.dirname(path.join(inst.path, name))),
     );
-    if (folderOfDrive.size > 1) {
-      for (const folder of folderOfDrive.values()) {
+    const drives = new Set(
+      [...folders].map(
+        // Windows では、同じ PC の共有フォルダへのリンクも dev が同じになる
+        (folder) =>
+          `${statSync(folder).dev} ${path.parse(realpathSync(folder)).root}`,
+      ),
+    );
+    if (drives.size > 1) {
+      for (const folder of folders) {
         if (await isTrashAvailable(folder)) continue;
         if (!(await confirm()))
           return { status: 'declined', remaining: remaining() };
