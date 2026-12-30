@@ -340,6 +340,119 @@ describe('packages service', () => {
     });
   });
 
+  describe('一覧の再取得', () => {
+    const main = 'https://example.com/data/';
+    const publicUrls = [`${main}a.json`, `${main}b.json`];
+    const extraUrls = [
+      'https://extra.example/bad.json',
+      'https://extra.example/good.json',
+    ];
+    const modified = '2026-01-02T00:00:00.000Z';
+    const caller = () =>
+      t.createCallerFactory(packagesRouter)({
+        event: { sender: {} } as IpcMainInvokeEvent,
+        config,
+      });
+
+    const failDownloads = (failing: string[], code?: string) => {
+      mocks.downloadFile.mockImplementation(async (_win, url: string) => {
+        if (failing.includes(url))
+          throw Object.assign(new Error(`Failed: ${url}`), { code });
+        const id = `test/${path.basename(url, '.json')}`;
+        return await writeCachedRepo(url, {
+          version: 3,
+          packages: [{ id, name: id, files: [] }],
+        });
+      });
+    };
+
+    beforeEach(async () => {
+      config.dataUrl.setMain(main);
+      config.dataUrl.setPackages([...publicUrls, ...extraUrls]);
+      mocks.getInfo.mockResolvedValue({
+        packages: [
+          { path: 'a.json', modified },
+          { path: 'b.json', modified },
+        ],
+      });
+      await writeJson(path.join(installationPath, 'packages.json'), {});
+    });
+
+    afterEach(() => {
+      mocks.downloadFile.mockReset();
+      mocks.getInfo.mockReset();
+    });
+
+    it('途中の取得先を取得できなくても、残りの取得先とインストール先の packages.json を一覧に出す', async () => {
+      failDownloads([publicUrls[0], extraUrls[0]]);
+
+      await caller().refreshList(installationPath);
+
+      expect((await getPackages(ctx, inst)).map((p) => p.id)).toEqual([
+        'test/b',
+        'test/good',
+        'test/packages',
+      ]);
+    });
+
+    it('取得できなかった取得先をダイアログに出す(公開データはファイルごとではなくデータ取得先を 1 回だけ出す)', async () => {
+      failDownloads([...publicUrls, extraUrls[0]]);
+
+      await caller().refreshList(installationPath);
+
+      expect(mocks.showMessageBox).toHaveBeenCalledOnce();
+      expect(mocks.showMessageBox).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          message: `次の取得先からデータを取得できませんでした。\n・${main}\n・${extraUrls[0]}`,
+        }),
+      );
+    });
+
+    it('公開データに接続できなければ残りの公開データは試さず、同じホストの追加データ取得先は取得する', async () => {
+      const sameHostUrl = 'https://example.com/extra.json';
+      config.dataUrl.setPackages([...publicUrls, sameHostUrl]);
+      failDownloads([publicUrls[0]], 'ETIMEDOUT');
+
+      await caller().refreshList(installationPath);
+
+      expect(mocks.downloadFile.mock.calls.map(([, url]) => url)).toEqual([
+        publicUrls[0],
+        sameHostUrl,
+        path.join(installationPath, 'packages.json'),
+      ]);
+      expect(config.modDate.hasPackages()).toBe(false);
+    });
+
+    it('すべて取得できれば更新日時を記録し、ダイアログを出さない', async () => {
+      failDownloads([]);
+
+      await caller().refreshList(installationPath);
+
+      expect(config.modDate.getPackages()).toBe(Date.parse(modified));
+      expect(config.checkDate.hasPackages()).toBe(true);
+      expect(mocks.showMessageBox).not.toHaveBeenCalled();
+    });
+
+    it('公開データを取得できなければ、次の起動で取り直すように更新日時を記録しない', async () => {
+      failDownloads([publicUrls[1]]);
+
+      await caller().refreshList(installationPath);
+
+      expect(config.modDate.hasPackages()).toBe(false);
+      expect(config.checkDate.hasPackages()).toBe(false);
+    });
+
+    it('取得できないのが追加データ取得先だけなら、起動のたびに全件を取り直さないように更新日時を記録する', async () => {
+      failDownloads([extraUrls[0]]);
+
+      await caller().refreshList(installationPath);
+
+      expect(config.modDate.getPackages()).toBe(Date.parse(modified));
+      expect(config.checkDate.hasPackages()).toBe(true);
+    });
+  });
+
   describe('手動インストールの採認', () => {
     const repo = 'https://example.com/packages.json';
     const caller = () =>
@@ -408,9 +521,7 @@ describe('packages service', () => {
       // apm.json の位置にディレクトリを置き、保存の rename を失敗させる
       await ensureDir(apmJsonPath());
 
-      await expect(
-        caller().refreshList(installationPath),
-      ).resolves.toBeUndefined();
+      await expect(caller().refreshList(installationPath)).resolves.toBe(true);
     });
 
     it('apm.json に packages キーが無ければ、記録が空のときと同じ結果を返す', async () => {

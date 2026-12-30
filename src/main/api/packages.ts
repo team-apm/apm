@@ -170,8 +170,9 @@ export const packagesRouter = t.router({
     .input(stringInput)
     .query(async ({ ctx }) => await getPackages(ctx, ctx.inst)),
   refreshList: winInstProcedure.input(stringInput).mutation(async ({ ctx }) => {
-    await refreshPackagesList(ctx, ctx.inst);
+    const allDownloaded = await refreshPackagesList(ctx, ctx.inst);
     await adoptManuallyInstalled(ctx, ctx.inst).catch(log.error);
+    return allDownloaded;
   }),
   resolveInstallationStatus: winInstProcedure
     .input(stringInput)
