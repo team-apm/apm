@@ -52,6 +52,7 @@ const mocks = vi.hoisted(() => ({
   showMessageBox: vi.fn(async () => ({ response: 0 })),
   openPath: vi.fn(),
   trashItem: vi.fn(),
+  otherDrive: { value: '' },
   downloadFile: vi.fn(),
   openBrowser: vi.fn(),
   getConvertDataUrl: vi.fn(async () => 'https://example.com/convert.json'),
@@ -75,6 +76,16 @@ vi.mock('electron', () => ({
     static fromWebContents = () => ({});
   },
 }));
+// 別のドライブにつながるフォルダは、テストでは作れない
+vi.mock('node:fs', async (importOriginal) => {
+  const fs = await importOriginal<typeof import('node:fs')>();
+  const statSync = (file: string) => {
+    const stats = fs.statSync(file);
+    if (file === mocks.otherDrive.value) stats.dev += 1;
+    return stats;
+  };
+  return { ...fs, statSync };
+});
 vi.mock('electron-log/main', () => ({
   default: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
@@ -715,21 +726,97 @@ describe('packages service', () => {
         expect(mocks.showMessageBox).not.toHaveBeenCalled();
       });
 
-      it.each([
-        ['同意すれば完全に削除する', 1, false],
-        ['断れば残して、更新を続ける', 0, true],
-      ])('ごみ箱を使えない場所では確認し、%s', async (_, response, remains) => {
+      it('ごみ箱を使えない場所では確認し、同意すれば完全に削除する', async () => {
         mocks.trashItem.mockRejectedValue(new Error('no trash'));
-        mocks.showMessageBox.mockResolvedValueOnce({ response });
+        mocks.showMessageBox.mockResolvedValueOnce({ response: 1 });
 
         expect(await update()).toBe(true);
 
-        expect(await pathExists(path.join(installationPath, 'old.auf'))).toBe(
-          remains,
-        );
-        expect(await pathExists(path.join(installationPath, 'new.auf'))).toBe(
-          true,
-        );
+        expect((await readdir(installationPath)).sort()).toEqual([
+          'apm.json',
+          'new.auf',
+        ]);
+      });
+
+      describe('ごみ箱を使えない場所で断ると、更新を中止する', () => {
+        const obsoletes = ['a.auf', 'other/b.auf', 'old.auf'];
+        const before = async () => ({
+          files: (await readdir(installationPath)).sort(),
+          other: await readdir(path.join(installationPath, 'other')),
+          ledger: await readFile(
+            path.join(installationPath, 'apm.json'),
+            'utf8',
+          ),
+          current: await readFile(
+            path.join(installationPath, 'plugin.auf'),
+            'utf8',
+          ),
+        });
+
+        beforeEach(async () => {
+          for (const file of ['a.auf', 'other/b.auf', 'plugin.auf'])
+            await outputFile(path.join(installationPath, file), 'v1');
+          const ledger = await Ledger.load(installationPath);
+          await ledger.addPackage('a/b' as PackageId, '1.0');
+        });
+
+        afterEach(() => {
+          mocks.otherDrive.value = '';
+        });
+
+        const updateFlow = async () => {
+          const result = await installPackageFlow(
+            ctx,
+            inst,
+            {
+              id: 'a/b',
+              info: {
+                name: 'x',
+                latestVersion: '2.0',
+                files: [
+                  { filename: 'plugin.auf' },
+                  ...obsoletes.map((filename) => ({
+                    filename,
+                    isObsolete: true,
+                  })),
+                ],
+              },
+            } as unknown as Parameters<typeof installPackageFlow>[2],
+            { archivePath: await makeArchive('plugin.auf') },
+          );
+          return result;
+        };
+
+        it('前のバージョンのファイルと導入記録を、そのまま残す', async () => {
+          mocks.trashItem.mockRejectedValue(new Error('no trash'));
+          const expected = await before();
+
+          expect(await updateFlow()).toBe('updateCanceled');
+
+          expect(await before()).toEqual(expected);
+          expect(mocks.showMessageBox).toHaveBeenCalledExactlyOnceWith(
+            win,
+            expect.objectContaining({
+              detail:
+                expect.stringContaining('キャンセルすると、更新を中止します。'),
+            }),
+          );
+        });
+
+        it('中のフォルダだけが、ごみ箱を使えない別のドライブにあっても、1 つも移さない', async () => {
+          const other = path.join(installationPath, 'other');
+          mocks.otherDrive.value = other;
+          mocks.trashItem.mockImplementation(async (file: string) => {
+            if (path.dirname(file) === other) throw new Error('no trash');
+            await remove(file);
+          });
+          const expected = await before();
+
+          expect(await updateFlow()).toBe('updateCanceled');
+
+          expect(await before()).toEqual(expected);
+          expect(mocks.showMessageBox).toHaveBeenCalledOnce();
+        });
       });
 
       it('古いフォルダと同じ名前のファイルがあっても、更新を続ける', async () => {

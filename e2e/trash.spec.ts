@@ -4,12 +4,14 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { serveFixtures, writeDataSet } from './fixtures';
+import { createZip, serveFixtures, writeDataSet } from './fixtures';
 import { expect, getMainWindow, test } from './helpers';
 
 // Windows のごみ箱の失敗は、実物でしか確かめられない。管理共有を使うので CI に限る
@@ -22,22 +24,31 @@ type Fixtures = Pick<
 
 /**
  * Launches the app with a manually installed plugin (plugins/a.auf), and
- * uninstalls it.
+ * uninstalls or updates it.
  * @param {Fixtures} fixtures - The test fixtures.
  * @param {object} options - Options.
  * @param {(local: string) => string} options.toInstallationPath - Converts the local path of the installation.
+ * @param {'uninstall' | 'install'} options.operation - The button to click.
+ * @param {string[]} options.obsoletes - The files of the previous version.
+ * @param {(local: string) => void} options.prepare - Runs before the launch.
  * @param {(file: string) => Promise<void>} options.beforeUninstall - Runs just before the uninstallation.
  * @param {number} options.response - The button to press in every dialog.
  * @returns {Promise<object>} The local path of the plugins folder, the messages of the dialogs, and the text of the button.
  */
-async function uninstall(
+async function run(
   { cleanup, launchApp }: Fixtures,
   {
     toInstallationPath = (local) => local,
+    operation = 'uninstall',
+    obsoletes = [],
+    prepare = () => {},
     beforeUninstall = async () => {},
     response = 0,
   }: {
     toInstallationPath?: (local: string) => string;
+    operation?: 'uninstall' | 'install';
+    obsoletes?: string[];
+    prepare?: (local: string) => void;
     beforeUninstall?: (file: string) => Promise<void>;
     response?: number;
   },
@@ -49,7 +60,11 @@ async function uninstall(
   const plugins = path.join(workDir, 'aviutl', 'plugins');
   mkdirSync(plugins, { recursive: true });
   writeFileSync(path.join(plugins, 'a.auf'), 'dummy');
+  prepare(path.join(workDir, 'aviutl'));
   const fixturesDir = path.join(workDir, 'fixtures');
+  createZip(path.join(fixturesDir, 'files', 'a.zip'), path.join(workDir, 'a'), {
+    'a.auf': 'new',
+  });
   const { baseUrl, close } = await serveFixtures(fixturesDir);
   cleanup(close);
   writeDataSet(fixturesDir, {
@@ -61,9 +76,12 @@ async function uninstall(
         description: '',
         developer: 'apm-e2e',
         pageURL: `${baseUrl}/`,
-        downloadURLs: [`${baseUrl}/`],
+        downloadURLs: [`${baseUrl}/files/a.zip`],
         latestVersion: '1.0',
-        files: [{ filename: 'plugins/a.auf' }],
+        files: [
+          { filename: 'plugins/a.auf' },
+          ...obsoletes.map((filename) => ({ filename, isObsolete: true })),
+        ],
       },
     ],
   });
@@ -98,9 +116,9 @@ async function uninstall(
     .locator('#packages-list li', { hasText: 'E2E プラグイン' })
     .click();
   await beforeUninstall(path.join(plugins, 'a.auf'));
-  const button = window.locator('#uninstall-package');
+  const button = window.locator(`#${operation}-package`);
   await button.click();
-  await expect(button).toHaveText(/完了|キャンセル|エラー/, {
+  await expect(button).toHaveText(/完了|キャンセル|中止|エラー/, {
     timeout: 60_000,
   });
   return {
@@ -119,7 +137,7 @@ test('ごみ箱を使えない共有フォルダでは、確認に同意する�
   cleanup,
   launchApp,
 }) => {
-  const { plugins, messages, button } = await uninstall(
+  const { plugins, messages, button } = await run(
     { cleanup, launchApp },
     { toInstallationPath: toShare, response: 1 },
   );
@@ -133,7 +151,7 @@ test('ごみ箱を使えない共有フォルダで確認を断ると、何も�
   cleanup,
   launchApp,
 }) => {
-  const { plugins, messages, button } = await uninstall(
+  const { plugins, messages, button } = await run(
     { cleanup, launchApp },
     { toInstallationPath: toShare, response: 0 },
   );
@@ -150,7 +168,7 @@ test('ほかのプログラムが使用中のファイルには、完全な削�
   cleanup,
   launchApp,
 }) => {
-  const { plugins, messages, button } = await uninstall(
+  const { plugins, messages, button } = await run(
     { cleanup, launchApp },
     {
       response: 1,
@@ -176,4 +194,46 @@ test('ほかのプログラムが使用中のファイルには、完全な削�
   expect(button).toBe('エラーが発生しました。');
   expect(existsSync(path.join(plugins, 'a.auf'))).toBe(true);
   expect(readdirSync(plugins)).toEqual(['a.auf']);
+});
+
+test.describe('ごみ箱を使えない共有フォルダで更新の確認を断ると、前のバージョンのまま残す', () => {
+  const linkOther = (local: string) => {
+    const real = path.join(local, '..', 'real');
+    mkdirSync(real);
+    symlinkSync(toShare(real), path.join(local, 'other'), 'dir');
+  };
+  for (const [name, toInstallationPath, makeOther] of [
+    [
+      'インストール先の全体',
+      toShare,
+      (local: string) => mkdirSync(path.join(local, 'other')),
+    ],
+    ['中のフォルダだけ', undefined, linkOther],
+  ] as const) {
+    test(name, async ({ cleanup, launchApp }) => {
+      const { plugins, messages, button } = await run(
+        { cleanup, launchApp },
+        {
+          operation: 'install',
+          toInstallationPath,
+          response: 0,
+          obsoletes: ['old.auf', 'other/old.auf'],
+          prepare: (local) => {
+            makeOther(local);
+            writeFileSync(path.join(local, 'old.auf'), 'old');
+            writeFileSync(path.join(local, 'other', 'old.auf'), 'old');
+          },
+        },
+      );
+
+      expect(messages).toEqual([
+        expect.stringContaining('完全に削除しますか?'),
+      ]);
+      expect(button).toBe('更新を中止しました。');
+      const local = path.dirname(plugins);
+      expect(readFileSync(path.join(plugins, 'a.auf'), 'utf8')).toBe('dummy');
+      expect(existsSync(path.join(local, 'old.auf'))).toBe(true);
+      expect(readdirSync(path.join(local, 'other'))).toEqual(['old.auf']);
+    });
+  }
 });

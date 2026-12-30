@@ -9,6 +9,13 @@ describe('installFailureMessage', () => {
     });
   });
 
+  it('更新の中止は、失敗と区別できるよう info で伝える', () => {
+    expect(installFailureMessage('updateCanceled')).toEqual({
+      message: '更新を中止しました。',
+      color: 'info',
+    });
+  });
+
   it('破損による中止は danger で伝える', () => {
     expect(installFailureMessage('corrupt')).toEqual({
       message: 'ファイルが一致しないため中止しました。',

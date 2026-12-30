@@ -157,6 +157,9 @@ function PackageActions({
       if (result.status === 'success') {
         invalidatePackages();
         install.finish('インストール完了', 'success');
+      } else if (result.status === 'updateCanceled') {
+        const { message, color } = installFailureMessage(result.status);
+        install.finish(message, color);
       } else {
         install.finish('エラーが発生しました。', 'danger');
       }

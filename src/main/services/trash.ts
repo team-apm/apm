@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { lstatSync } from 'node:fs';
+import { lstatSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { dialog, shell, type BrowserWindow } from 'electron';
 import log from 'electron-log/main';
@@ -52,6 +52,7 @@ export function listFiles(filenames: string[]): string[] {
 /**
  * Moves the files to the trash in order, stopping at the first failure. Where
  * the trash is unavailable, deletes them permanently if the user agrees.
+ * If the files are on several drives, asks before moving any of them.
  * @param {BrowserWindow} win - The parent window of the dialog.
  * @param {Installation} inst - The target installation.
  * @param {string[]} filenames - The files, relative to the installation path.
@@ -78,15 +79,58 @@ export async function trashFiles(
     }
   };
   // 不正なデータが指すインストール先の外のファイルは、ダイアログに出さない
+  const existing = () =>
+    filenames.filter(
+      (name) => isParent(inst.path, path.join(inst.path, name)) && stat(name),
+    );
   const remaining = () =>
-    filenames.flatMap((name) => {
-      if (!isParent(inst.path, path.join(inst.path, name))) return [];
-      const stats = stat(name);
-      if (!stats) return [];
-      return [stats.isDirectory() ? `${name}(フォルダごと)` : name];
+    existing().map((name) =>
+      stat(name)?.isDirectory() ? `${name}(フォルダごと)` : name,
+    );
+  const confirm = async () => {
+    const { response } = await dialog.showMessageBox(win, {
+      title: '確認',
+      message: `インストール先ではごみ箱を使えません。${confirmation.message}`,
+      detail: [
+        `完全に削除すると、元に戻せません。${confirmation.onCancel}`,
+        '',
+        '削除するファイル:',
+        ...listFiles(remaining()),
+      ].join('\n'),
+      type: 'warning',
+      buttons: ['キャンセル', '完全に削除'],
+      defaultId: 0,
+      cancelId: 0,
     });
+    return response === 1;
+  };
 
   let confirmed = false;
+  // 一部を移したあとで断られると、元の状態に戻せない。ふだんは確かめない。
+  // 確かめるたびに、試し用のファイルが利用者のごみ箱に残るため
+  try {
+    const folderOfDrive = new Map(
+      existing().map((name) => {
+        const folder = path.dirname(path.join(inst.path, name));
+        // Windows では、同じ PC の共有フォルダへのリンクも dev が同じになる
+        const { root } = path.parse(realpathSync(folder));
+        return [`${statSync(folder).dev} ${root}`, folder];
+      }),
+    );
+    if (folderOfDrive.size > 1) {
+      for (const folder of folderOfDrive.values()) {
+        if (await isTrashAvailable(folder)) continue;
+        if (!(await confirm()))
+          return { status: 'declined', remaining: remaining() };
+        confirmed = true;
+        break;
+      }
+    }
+  } catch (e) {
+    // 読めないファイルは、下の繰り返しでも失敗して名前が分かる
+    log.error(e);
+  }
+
   for (const filename of filenames) {
     const filePath = path.join(inst.path, filename);
     try {
@@ -104,21 +148,7 @@ export async function trashFiles(
         log.warn(`The trash is unavailable. ${filePath}`, e);
       }
       if (!confirmed) {
-        const { response } = await dialog.showMessageBox(win, {
-          title: '確認',
-          message: `インストール先ではごみ箱を使えません。${confirmation.message}`,
-          detail: [
-            `完全に削除すると、元に戻せません。${confirmation.onCancel}`,
-            '',
-            '削除するファイル:',
-            ...listFiles(remaining()),
-          ].join('\n'),
-          type: 'warning',
-          buttons: ['キャンセル', '完全に削除'],
-          defaultId: 0,
-          cancelId: 0,
-        });
-        if (response !== 1)
+        if (!(await confirm()))
           return { status: 'declined', remaining: remaining() };
         confirmed = true;
       }
