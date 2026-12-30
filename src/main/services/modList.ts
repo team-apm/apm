@@ -17,7 +17,10 @@ import { existsTempFile } from './tempFile';
  * @param {BrowserWindow} win - A browser window used for the download session.
  * @param {Config} config - The config instance.
  */
-export async function updateInfo(win: BrowserWindow, config: Config) {
+export async function updateInfo(
+  win: BrowserWindow,
+  config: Config,
+): Promise<void> {
   // 初回起動では dataURL.main の設定(initSettings)より先に renderer の
   // クエリがここへ到達しうる。空のまま進めると 'list.json' がローカルパス
   // 扱いになり紛らわしい ENOENT で落ちるため、明示的に失敗させて
@@ -25,15 +28,16 @@ export async function updateInfo(win: BrowserWindow, config: Config) {
   if (config.dataUrl.getMain() === '') {
     throw new Error('The main data URL is not set yet.');
   }
+  const mainUrl = config.dataUrl.getMain();
   try {
-    await downloadFile(
-      win,
-      joinUrlOrPath(config.dataUrl.getMain(), 'list.json'),
-    );
+    await downloadFile(win, joinUrlOrPath(mainUrl, 'list.json'));
   } catch (e) {
     // オフラインでも起動できるよう、取得済みの list.json で続ける
     log.error(e);
   }
+  // 取得の間に取得先が変わると、変更前の list.json があとから届き、変更後のものを
+  // 上書きする
+  if (config.dataUrl.getMain() !== mainUrl) return updateInfo(win, config);
 
   const modFile = existsTempFile('list.json');
   const info = parseModList(await readJson(modFile.path));

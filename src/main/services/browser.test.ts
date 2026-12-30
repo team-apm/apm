@@ -1,5 +1,5 @@
-import type { BrowserWindow } from 'electron';
 import { EventEmitter } from 'node:events';
+import type { BrowserWindow } from 'electron';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openBrowser, type OpenBrowserResult } from './browser';
 
