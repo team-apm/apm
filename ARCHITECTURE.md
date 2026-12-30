@@ -230,7 +230,7 @@ type InstalledRecord = {
 - `exe_files/NVEncC`(`rigaya/NVEnc`)
 - `exe_files/QSVEncC`(`rigaya/QSVEnc`)
 
-フォルダの指定は、apm がその中にファイルを置いたときも `generated` に書く。置いたファイルは `files` にも書き、そちらの決まりに従う。残りのファイルはフォルダごと残す。
+フォルダの指定は、apm がその中にファイルを置いたときも `generated` に書く。置いたファイルは `files` にも書くが、アンインストールではフォルダの決まりを優先し、動かさない。
 
 公開データ(2026-12-22 に取得した 285 パッケージ)での実例:
 
