@@ -44,6 +44,7 @@ const mocks = vi.hoisted(() => ({
   getScriptsDataUrl: vi.fn(),
   migrationByFolder: vi.fn(),
   convertPackageIds: vi.fn(),
+  copyLocalPackagesData: vi.fn(),
   getScriptsList: vi.fn(),
   refreshPackagesList: vi.fn(),
   adoptManuallyInstalled: vi.fn(),
@@ -88,6 +89,7 @@ vi.mock('./migration', () => ({
 vi.mock('./packageList', () => ({
   adoptManuallyInstalled: mocks.adoptManuallyInstalled,
   convertPackageIds: mocks.convertPackageIds,
+  copyLocalPackagesData: mocks.copyLocalPackagesData,
   refreshPackagesList: mocks.refreshPackagesList,
 }));
 vi.mock('./scriptInstall', () => ({
@@ -574,24 +576,44 @@ describe('core service', () => {
       expect(mocks.refreshPackagesList).toHaveBeenCalledWith(ctx, inst);
     });
 
-    it('mod 情報が古ければ何も再取得しない', async () => {
-      mocks.getInfo.mockResolvedValue(
-        modInfo({
-          scripts: '2026-01-01',
-          core: '2026-01-01',
-          packages: '2026-01-01',
-        }),
-      );
-      config.modDate.setScripts(new Date('2026-01-02').getTime());
-      config.modDate.setCore(new Date('2026-01-02').getTime());
-      config.modDate.setPackages(new Date('2026-01-02').getTime());
+    it.each([
+      {
+        title: '同じインストール先なら、packages.json の写しがないときだけ写す',
+        before: 'same',
+        loadCache: true,
+      },
+      {
+        title: 'インストール先が変わったら、packages.json を写し直す',
+        before: '/old/aviutl',
+        loadCache: false,
+      },
+    ])(
+      'mod 情報が古ければ何も再取得しない。$title',
+      async ({ before, loadCache }) => {
+        config.setInstallationPath(
+          before === 'same' ? installationPath : before,
+        );
+        mocks.getInfo.mockResolvedValue(
+          modInfo({
+            scripts: '2026-01-01',
+            core: '2026-01-01',
+            packages: '2026-01-01',
+          }),
+        );
+        config.modDate.setScripts(new Date('2026-01-02').getTime());
+        config.modDate.setCore(new Date('2026-01-02').getTime());
+        config.modDate.setPackages(new Date('2026-01-02').getTime());
 
-      await changeInstallationPath(ctx, inst);
+        await changeInstallationPath(ctx, inst);
 
-      expect(mocks.getScriptsList).not.toHaveBeenCalled();
-      expect(mocks.downloadFile).not.toHaveBeenCalled();
-      expect(mocks.refreshPackagesList).not.toHaveBeenCalled();
-    });
+        expect(mocks.getScriptsList).not.toHaveBeenCalled();
+        expect(mocks.downloadFile).not.toHaveBeenCalled();
+        expect(mocks.refreshPackagesList).not.toHaveBeenCalled();
+        expect(mocks.copyLocalPackagesData).toHaveBeenCalledWith(ctx, inst, {
+          loadCache,
+        });
+      },
+    );
 
     it('途中で失敗したら config のインストール先を書き換えない', async () => {
       config.setInstallationPath('/old/aviutl');
