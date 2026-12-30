@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
@@ -29,7 +29,7 @@ type Fixtures = Pick<
  * @param {object} options - Options.
  * @param {(local: string) => string} options.toInstallationPath - Converts the local path of the installation.
  * @param {'uninstall' | 'install'} options.operation - The button to click.
- * @param {string[]} options.obsoletes - The files of the previous version.
+ * @param {object[]} options.extraFiles - The files of the package other than plugins/a.auf.
  * @param {(local: string) => void} options.prepare - Runs before the launch.
  * @param {(file: string) => Promise<void>} options.beforeUninstall - Runs just before the uninstallation.
  * @param {number} options.response - The button to press in every dialog.
@@ -40,14 +40,14 @@ async function run(
   {
     toInstallationPath = (local) => local,
     operation = 'uninstall',
-    obsoletes = [],
+    extraFiles = [],
     prepare = () => {},
     beforeUninstall = async () => {},
     response = 0,
   }: {
     toInstallationPath?: (local: string) => string;
     operation?: 'uninstall' | 'install';
-    obsoletes?: string[];
+    extraFiles?: object[];
     prepare?: (local: string) => void;
     beforeUninstall?: (file: string) => Promise<void>;
     response?: number;
@@ -78,10 +78,7 @@ async function run(
         pageURL: `${baseUrl}/`,
         downloadURLs: [`${baseUrl}/files/a.zip`],
         latestVersion: '1.0',
-        files: [
-          { filename: 'plugins/a.auf' },
-          ...obsoletes.map((filename) => ({ filename, isObsolete: true })),
-        ],
+        files: [{ filename: 'plugins/a.auf' }, ...extraFiles],
       },
     ],
   });
@@ -164,6 +161,35 @@ test('ごみ箱を使えない共有フォルダで確認を断ると、何も�
   expect(readdirSync(plugins)).toEqual(['a.auf']);
 });
 
+test('フォルダは、確認を出さずに中身ごとごみ箱へ移す', async ({
+  cleanup,
+  launchApp,
+}) => {
+  const folder = `apm-e2e-${Date.now()}`;
+  const { plugins, messages, button } = await run(
+    { cleanup, launchApp },
+    {
+      extraFiles: [{ filename: `plugins/${folder}`, isDirectory: true }],
+      prepare: (local) => {
+        mkdirSync(path.join(local, 'plugins', folder));
+        writeFileSync(path.join(local, 'plugins', folder, 'mine.txt'), 'mine');
+      },
+    },
+  );
+
+  expect(messages).toEqual([]);
+  expect(button).toBe('アンインストール完了');
+  expect(readdirSync(plugins)).toEqual([]);
+  // Windows は、完全に消したときも成功を返すことがある
+  expect(
+    execFileSync('powershell', [
+      '-NoProfile',
+      '-Command',
+      '(New-Object -ComObject Shell.Application).NameSpace(10).Items() | % Name',
+    ]).toString(),
+  ).toContain(folder);
+});
+
 test('ほかのプログラムが使用中のファイルには、完全な削除を勧めない', async ({
   cleanup,
   launchApp,
@@ -217,7 +243,10 @@ test.describe('ごみ箱を使えない共有フォルダで更新の確認を�
           operation: 'install',
           toInstallationPath,
           response: 0,
-          obsoletes: ['old.auf', 'other/old.auf'],
+          extraFiles: [
+            { filename: 'old.auf', isObsolete: true },
+            { filename: 'other/old.auf', isObsolete: true },
+          ],
           prepare: (local) => {
             makeOther(local);
             writeFileSync(path.join(local, 'old.auf'), 'old');
