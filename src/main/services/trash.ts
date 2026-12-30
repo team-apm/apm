@@ -106,6 +106,7 @@ export async function trashFiles(
   };
 
   let confirmed = false;
+  let foldersToCheck: string[] = [];
   // 一部を移したあとで断られると、元の状態に戻せない。ふだんは確かめない。
   // 確かめるたびに、試し用のファイルが利用者のごみ箱に残るため
   try {
@@ -119,18 +120,17 @@ export async function trashFiles(
           `${statSync(folder).dev} ${path.parse(realpathSync(folder)).root}`,
       ),
     );
-    if (drives.size > 1) {
-      for (const folder of folders) {
-        if (await isTrashAvailable(folder)) continue;
-        if (!(await confirm()))
-          return { status: 'declined', remaining: remaining() };
-        confirmed = true;
-        break;
-      }
-    }
+    if (drives.size > 1) foldersToCheck = [...folders];
   } catch (e) {
     // 読めないファイルは、下の繰り返しでも失敗して名前が分かる
     log.error(e);
+  }
+  for (const folder of foldersToCheck) {
+    if (await isTrashAvailable(folder)) continue;
+    if (!(await confirm()))
+      return { status: 'declined', remaining: remaining() };
+    confirmed = true;
+    break;
   }
 
   for (const filename of filenames) {
