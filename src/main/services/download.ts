@@ -8,8 +8,8 @@ import { isParent } from '../apmPath';
 import { getHash } from '../getHash';
 import { isArchive } from '../unzip';
 
-// 受信バイト数がこの時間増えなかったらダウンロードを停滞と見なして中断する(#2399)
-const STALL_TIMEOUT_MS = 30_000;
+// 受信がこの時間進まなかったらダウンロードを停滞と見なして中断する(#2399)
+export const STALL_TIMEOUT_MS = 30_000;
 
 /**
  * Downloads a URL, cancelling the download if no bytes arrive for a while.
@@ -56,11 +56,15 @@ async function downloadWithStallGuard(
       },
     });
   } catch (e) {
-    // 停滞起因の CancelError はログから原因が分かるエラーに変換する
+    // 停滞起因の CancelError は、ログから原因が分かり、呼び出し側が code で
+    // ほかの失敗と見分けられるエラーに変換する
     if (stalled && e instanceof CancelError) {
-      throw new Error(`Download stalled for ${STALL_TIMEOUT_MS}ms: ${url}`, {
-        cause: e,
-      });
+      throw Object.assign(
+        new Error(`Download stalled for ${STALL_TIMEOUT_MS}ms: ${url}`, {
+          cause: e,
+        }),
+        { code: 'ETIMEDOUT' },
+      );
     }
     throw e;
   } finally {
