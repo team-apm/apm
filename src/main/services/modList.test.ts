@@ -59,11 +59,35 @@ describe('updateInfo', () => {
       scripts: [{ path: 'scripts.json', modified: MODIFIED }],
     });
 
-    await updateInfo(win, config);
+    expect(await updateInfo(win, config)).toBe(false);
 
     expect(config.dataUrl.getPackages()).toEqual([
       'https://example.com/data/packages.json',
     ]);
+  });
+
+  it('取得の間にデータ取得先が変わっても、変更後の list.json で取得先を更新する', async () => {
+    const listPath = path.join(mocks.userDataDir.value, 'Data', 'list.json');
+    await ensureDir(path.dirname(listPath));
+    mocks.downloadFile.mockImplementation(async (_win, url: string) => {
+      const isOld = url === 'https://example.com/data/list.json';
+      if (isOld) config.dataUrl.setMain('https://example.com/new/');
+      await writeJson(listPath, {
+        core: { path: 'core.json', modified: MODIFIED },
+        convert: { path: 'convert.json', modified: MODIFIED },
+        packages: [
+          { path: isOld ? 'old.json' : 'new.json', modified: MODIFIED },
+        ],
+        scripts: [],
+      });
+    });
+
+    expect(await updateInfo(win, config)).toBe(true);
+
+    expect(config.dataUrl.getPackages()).toEqual([
+      'https://example.com/new/new.json',
+    ]);
+    mocks.downloadFile.mockReset();
   });
 
   it('形が壊れた list.json は、読む時点でパースの失敗として扱う', async () => {

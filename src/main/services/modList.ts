@@ -30,16 +30,17 @@ export async function updateInfo(
     throw new Error('The main data URL is not set yet.');
   }
   let downloaded = true;
+  const mainUrl = config.dataUrl.getMain();
   try {
-    await downloadFile(
-      win,
-      joinUrlOrPath(config.dataUrl.getMain(), 'list.json'),
-    );
+    await downloadFile(win, joinUrlOrPath(mainUrl, 'list.json'));
   } catch (e) {
     // オフラインでも起動できるよう、取得済みの list.json で続ける
     log.error(e);
     downloaded = false;
   }
+  // 取得の間に取得先が変わると、変更前の list.json があとから届き、変更後のものを
+  // 上書きする
+  if (config.dataUrl.getMain() !== mainUrl) return updateInfo(win, config);
 
   const modFile = existsTempFile('list.json');
   const info = parseModList(await readJson(modFile.path));
