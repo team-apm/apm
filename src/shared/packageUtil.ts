@@ -1,4 +1,3 @@
-import type { Packages } from 'apm-schema';
 import { LedgerObject } from '../types/ledger';
 import type {
   PackageDefinition,
@@ -34,9 +33,7 @@ type aviutlExtention = keyof typeof typeForExtention;
  * @param {object[]} files - A list of files of the package.
  * @returns {string[]} Detected package types (duplicates removed).
  */
-export function detectPackageTypes(
-  files: Packages['packages'][number]['files'],
-) {
+export function detectPackageTypes(files: { filename: string }[]) {
   const types = files.flatMap((f) => {
     const extention = extname(f.filename);
     if (extention in typeForExtention) {

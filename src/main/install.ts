@@ -7,7 +7,7 @@ export type Files = {
   filename: SafeRelativePath;
   isUninstallOnly?: boolean;
   isObsolete?: boolean;
-  archivePath?: SafeRelativePath;
+  archivePath?: SafeRelativePath | null;
 }[];
 
 /**
