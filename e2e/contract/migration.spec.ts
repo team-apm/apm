@@ -139,19 +139,23 @@ test('v2 の apm.json と packages.xml は、起動すると v3 の形になり�
     after: v2After,
   }));
 
-// 望ましい動作: 移行したスクリプトは「インストール済み」として一覧に出て、削除できる
-test('[約束違反] v2 から移行したスクリプトは一覧に出ず、手動で追加されたファイルと表示される', ({
+test('v2 から移行したスクリプトは「インストール済み」として一覧に出て、削除できる', ({
   contract,
 }) =>
   contract({
     before: v2Before,
     operate: async (apm) => {
-      await expect(apm.strayFiles).toHaveText([
-        /sample\.anm.*手動で追加されたファイル/,
-      ]);
-      await expect(apm.window.locator('#packages-list li')).toHaveCount(0);
+      await expect(apm.row('sample')).toContainText(
+        'インストール済み: 2022/01/01',
+      );
+      await expect(apm.strayFiles).toHaveCount(0);
+      await apm.uninstall('sample');
     },
-    after: v2After,
+    after: {
+      'apm.json': ledger({}, { core: { aviutl: '1.10', exedit: '0.92' } }),
+      'packages.xml': PACKAGES_XML,
+      'script/dev/': null,
+    },
   }));
 
 for (const dataVersion of [undefined, '2']) {
