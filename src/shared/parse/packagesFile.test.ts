@@ -27,6 +27,22 @@ describe('parsePackagesFile', () => {
     ]);
   });
 
+  it('name が文字列でないエントリだけを落とす', () => {
+    const nameless: Partial<typeof valid> = { ...valid, id: 'author/nameless' };
+    delete nameless.name;
+
+    const { packages, rejected } = parsePackagesFile({
+      version: 3,
+      packages: [nameless, { ...valid, id: 'author/number', name: 1 }, valid],
+    });
+
+    expect(packages).toEqual([valid]);
+    expect(rejected).toEqual([
+      { id: 'author/nameless', reason: expect.stringMatching(/name/) },
+      { id: 'author/number', reason: expect.stringMatching(/name/) },
+    ]);
+  });
+
   it('packages が配列でなければファイルごと拒否する', () => {
     expect(() => parsePackagesFile({ version: 3 })).toThrow(TypeError);
     expect(() => parsePackagesFile('not a json object')).toThrow(TypeError);
