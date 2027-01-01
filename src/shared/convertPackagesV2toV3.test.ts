@@ -1,3 +1,5 @@
+import { Ajv } from 'ajv';
+import packagesSchema from 'apm-schema/v3/schema/packages.json';
 import { describe, expect, it } from 'vitest';
 import { convertPackagesV2toV3 } from './convertPackagesV2toV3';
 import { parsePackagesXml } from './parsePackagesXml';
@@ -9,6 +11,8 @@ const fixtureXml = `<?xml version="1.0" encoding="utf-8"?>
   <package>
     <id>demo/plugin</id>
     <name>デモプラグイン</name>
+    <overview>概要</overview>
+    <description>説明</description>
     <developer>demo-dev</developer>
     <dependencies>
       <dependency>dep/one</dependency>
@@ -19,13 +23,13 @@ const fixtureXml = `<?xml version="1.0" encoding="utf-8"?>
     <latestVersion continuous="true">1.2.3</latestVersion>
     <files>
       <file>plugin.auf</file>
-      <file optional="true">readme.txt</file>
+      <file optional="true" archivePath="docs">readme.txt</file>
     </files>
     <releases>
       <release version="1.2.3">
-        <archiveIntegrity>sha384-AAA</archiveIntegrity>
+        <archiveIntegrity>sha384-AAAA</archiveIntegrity>
         <integrities>
-          <integrity target="plugin.auf">sha384-BBB</integrity>
+          <integrity target="plugin.auf">sha384-BBBB</integrity>
         </integrities>
       </release>
     </releases>
@@ -33,6 +37,10 @@ const fixtureXml = `<?xml version="1.0" encoding="utf-8"?>
   <package>
     <id>demo/script</id>
     <name>スクリプト</name>
+    <overview>概要</overview>
+    <description>説明</description>
+    <developer>demo-dev</developer>
+    <pageURL>https://example.com/s</pageURL>
     <downloadURL>https://example.com/s.zip</downloadURL>
     <latestVersion>0.1</latestVersion>
     <files>
@@ -53,6 +61,8 @@ describe('convertPackagesV2toV3', () => {
         {
           id: 'demo/plugin',
           name: 'デモプラグイン',
+          overview: '概要',
+          description: '説明',
           developer: 'demo-dev',
           dependencies: ['dep/one'],
           pageURL: 'https://example.com/page',
@@ -69,7 +79,6 @@ describe('convertPackagesV2toV3', () => {
               isInstallOnly: false,
               isDirectory: false,
               isObsolete: false,
-              archivePath: null,
             },
             {
               filename: 'readme.txt',
@@ -77,15 +86,15 @@ describe('convertPackagesV2toV3', () => {
               isInstallOnly: false,
               isDirectory: false,
               isObsolete: false,
-              archivePath: null,
+              archivePath: 'docs',
             },
           ],
           releases: [
             {
               version: '1.2.3',
               integrity: {
-                archive: 'sha384-AAA',
-                file: [{ target: 'plugin.auf', hash: 'sha384-BBB' }],
+                archive: 'sha384-AAAA',
+                file: [{ target: 'plugin.auf', hash: 'sha384-BBBB' }],
               },
             },
           ],
@@ -93,6 +102,10 @@ describe('convertPackagesV2toV3', () => {
         {
           id: 'demo/script',
           name: 'スクリプト',
+          overview: '概要',
+          description: '説明',
+          developer: 'demo-dev',
+          pageURL: 'https://example.com/s',
           downloadURLs: ['https://example.com/s.zip'],
           latestVersion: '0.1',
           files: [
@@ -102,12 +115,21 @@ describe('convertPackagesV2toV3', () => {
               isInstallOnly: false,
               isDirectory: false,
               isObsolete: false,
-              archivePath: null,
             },
           ],
         },
       ],
     });
+  });
+
+  it('変換した結果は、apm-schema の v3 のスキーマに合う', () => {
+    const validate = new Ajv().compile(packagesSchema);
+
+    validate(
+      convertPackagesV2toV3(Object.values(parsePackagesXml(fixtureXml))),
+    );
+
+    expect(validate.errors).toBeNull();
   });
 
   it('isOptional の改名はファイル要素のキーだけに効き、説明文は書き換えない', () => {
@@ -136,7 +158,6 @@ describe('convertPackagesV2toV3', () => {
       isInstallOnly: false,
       isDirectory: false,
       isObsolete: false,
-      archivePath: null,
     });
   });
 

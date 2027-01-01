@@ -28,9 +28,12 @@ export function convertPackagesV2toV3(packages: PackageInfo[]): PackagesJsonV3 {
     if (Array.isArray(p.files)) {
       p.files = p.files.map((file: Record<string, unknown>) =>
         Object.fromEntries(
-          Object.entries(file).map(([key, value]) =>
-            key === 'isOptional' ? ['isUninstallOnly', value] : [key, value],
-          ),
+          Object.entries(file)
+            // XmlFile の null は「指定なし」。v3 のスキーマは文字列しか認めない
+            .filter(([key, value]) => key !== 'archivePath' || value !== null)
+            .map(([key, value]) =>
+              key === 'isOptional' ? ['isUninstallOnly', value] : [key, value],
+            ),
         ),
       );
     }
