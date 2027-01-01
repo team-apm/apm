@@ -18,8 +18,8 @@ export type VerifiedPackageInfo = Omit<PackageInfo, 'id' | 'files'> & {
 
 /**
  * Parses the contents of a packages.json file.
- * Entries that break the invariants of paths, commands, or URLs are returned
- * in `rejected` instead of `packages`.
+ * Entries that break the invariants of paths, commands, or URLs, and those
+ * without a name, are returned in `rejected` instead of `packages`.
  * @param {unknown} raw - The parsed JSON of a packages.json file.
  * @returns {{ packages: VerifiedPackageInfo[]; rejected: { id?: string; reason: string }[] }} The verified entries and the rejected ones.
  */
@@ -42,6 +42,9 @@ export function parsePackagesFile(raw: unknown): {
     try {
       if (typeof id !== 'string' || !isPackageId(id))
         throw new TypeError(`An unsafe id was specified. ${id}`);
+      // 一覧は name で並べ替えるので、無いものが 1 件でもあると窓全体が落ちる
+      if (typeof (entry as { name?: unknown }).name !== 'string')
+        throw new TypeError('name is expected to be a string.');
       validatePackageInfo(entry);
       result.packages.push(entry as VerifiedPackageInfo);
     } catch (e) {
