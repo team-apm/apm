@@ -5,6 +5,7 @@ import { app, shell, type BrowserWindow } from 'electron';
 import log from 'electron-log/main';
 import { existsSync, readdir as fsReaddir } from 'fs-extra';
 import { buildInstallerArgs } from '../../shared/installerArgs';
+import { isObsolete } from '../../shared/packageFiles';
 import { PackageState } from '../../types/packageState';
 import { isParent } from '../apmPath';
 import { install, verifyFilesByCount } from '../install';
@@ -84,9 +85,7 @@ export async function installPackageArchive(
       const trashed = await trashFiles(
         win,
         inst,
-        packageState.info.files
-          .filter((file) => file.isObsolete)
-          .map((file) => file.filename),
+        packageState.info.files.filter(isObsolete).map((file) => file.filename),
         {
           message: '前のバージョンのファイルを完全に削除しますか?',
           onCancel: 'キャンセルすると、更新を中止します。',

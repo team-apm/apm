@@ -6,6 +6,7 @@ import log from 'electron-log/main';
 import { existsSync, readdir as fsReaddir, readJson, statSync } from 'fs-extra';
 import { asyncFlatMap } from '../../shared/asyncFlatMap';
 import { states } from '../../shared/packageDisplay';
+import { installedFileRegex } from '../../shared/packageFiles';
 import {
   convertV1LedgerPackages,
   convertV1PackageIds,
@@ -17,7 +18,6 @@ import {
   detectPackageTypes,
   getInstalledVersionOfPackage,
   getManuallyInstalledFiles,
-  installedFileRegex,
 } from '../../shared/packageUtil';
 import { parseIdDict } from '../../shared/parse/idDict';
 import {
