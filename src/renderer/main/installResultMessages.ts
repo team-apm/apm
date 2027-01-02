@@ -2,6 +2,7 @@ type FailureMessage = { message: string; color: 'info' | 'danger' };
 
 const FAILURE_MESSAGES: Record<string, FailureMessage> = {
   canceled: { message: 'インストールがキャンセルされました。', color: 'info' },
+  updateCanceled: { message: '更新を中止しました。', color: 'info' },
   downloadFailed: {
     message: 'ダウンロード中にエラーが発生しました。',
     color: 'danger',

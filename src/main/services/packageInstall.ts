@@ -14,6 +14,7 @@ import { openBrowser } from './browser';
 import { downloadFile } from './download';
 import { runInstallFlow, type ArchiveResolution } from './installFlow';
 import type { ServiceContext } from './serviceContext';
+import { trashFiles } from './trash';
 
 /**
  * Get the date today
@@ -33,16 +34,18 @@ export function getDate() {
  * the package in the ledger.
  * 旧 src/renderer/main/package.ts の installPackage 後半
  * (展開 → インストーラ実行または配置 → 検証 → 導入記録への記帳)と同一の挙動。
+ * @param {BrowserWindow} win - The parent window of dialogs.
  * @param {Installation} inst - The target installation.
  * @param {string} archivePath - Path to the downloaded archive.
  * @param {object} packageState - A package to install.
- * @returns {Promise<boolean>} Whether the installation succeeded.
+ * @returns {Promise<boolean | 'updateCanceled'>} Whether the installation succeeded, or 'updateCanceled' if the user refused to delete the files of the previous version.
  */
 export async function installPackageArchive(
+  win: BrowserWindow,
   inst: Installation,
   archivePath: string,
   packageState: Pick<PackageState, 'id' | 'info'>,
-): Promise<boolean> {
+): Promise<boolean | 'updateCanceled'> {
   let installResult: boolean;
 
   try {
@@ -78,6 +81,22 @@ export async function installPackageArchive(
 
       installResult = verifyFilesByCount(inst.path, packageState.info.files);
     } else {
+      const trashed = await trashFiles(
+        win,
+        inst,
+        packageState.info.files
+          .filter((file) => file.isObsolete)
+          .map((file) => file.filename),
+        {
+          message: '前のバージョンのファイルを完全に削除しますか?',
+          onCancel: 'キャンセルすると、更新を中止します。',
+        },
+      );
+      if (trashed.status === 'declined') return 'updateCanceled';
+      if (trashed.status === 'failed')
+        throw new Error(
+          `Failed to remove an obsolete file: ${trashed.filename}`,
+        );
       await install(unzippedPath, inst.path, packageState.info.files);
       installResult = true;
     }
@@ -104,7 +123,8 @@ export type InstallPackageResult =
   | 'downloadFailed'
   | 'corrupt'
   | 'redownloadFailed'
-  | 'installFailed';
+  | 'installFailed'
+  | 'updateCanceled';
 
 type ArchiveSource =
   | { kind: 'local'; path: string }
@@ -218,7 +238,7 @@ export async function installPackageFlow(
         redownload: true,
       }),
     install: (resolvedArchivePath) =>
-      installPackageArchive(inst, resolvedArchivePath, packageState),
+      installPackageArchive(win, inst, resolvedArchivePath, packageState),
   });
 }
 
