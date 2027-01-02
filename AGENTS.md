@@ -28,11 +28,12 @@ PR 前に上記 3 つ(lint / lint:ts / test)がすべて緑であること。
 
 ## 確定方針(変更しない)
 
-開発方針の単一ソース(旧 ROADMAP.md を統合)。変更は PR 経由で行う(履歴 = 意思決定ログ)。
+開発方針はここにだけ書く。変更は PR で行い、決めた経緯は PR と git の履歴に残す。ここには今の決まりと理由だけを書く。
 
 - **apm は AviUtl1 専用。AviUtl2(ExEdit2)には対応しない**(#2163、2026-08 決定。理由は下の却下表)。ただしこの判断は 2026-08 時点の競争環境に依存しているため、**前提が崩れたら再評価する**(再評価条件: aviutl2-catalog の開発停止・apm-data 相当の資産が流用可能になる形式変更・インストーラ版のパス構造変更のいずれか)
-- **v4 フルリライトはしない**。main 窓のタブ移行(Strangler Fig)は完了。新規画面・大改修する画面は React + tRPC で書く(About 窓が実装パターンの前例)
-- **挙動変更と構造変更を同じ PR に混ぜない**。構造だけを変える PR では現行動作を保存し、途中で見つけたバグは issue 化して別 PR で直す
+- **一度に全部は書き直さない**。少しずつ置き換える。一度に切り替えると、機能を失ったときに気づきにくく、並行する変更との競合も解消しきれないため(#2169)
+- 画面は React + tRPC で書く
+- **挙動変更と構造変更を同じ PR に混ぜない**。構造だけを変える PR では動作を変えない。途中で見つけた不具合や変な動作は、別の PR で直す
 - v3.x を小出しリリース(v4 番号は使わない)。リリースは release-it(手順は RELEASING.md、ブランチ運用は BRANCHING.md)
 - Windows メイン。明らかなクラッシュは直す。ビルドは 3 OS 継続 — mac/Linux 版に確たる実需要があるからではなく、開発環境が macOS であること(開発者自身の動作確認に必要)と、ファイル操作中心のアプリでクロスプラットフォーム維持コストが低いことが理由。維持コストが上がったら縮小を検討してよい
 - dataURL は自由入力を維持(allowlist しない)。防御は `src/main/resolvePath.ts` の同一オリジン + 親ディレクトリ脱出禁止 + 未承認オリジン追加時の一度だけの確認ダイアログ(#2377)+ README/SECURITY での注意喚起
@@ -45,11 +46,9 @@ PR 前に上記 3 つ(lint / lint:ts / test)がすべて緑であること。
 
 | 選択肢                                 | 却下理由                                                                                                                                                                                                                                                                               |
 | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| v4 全面リライト(#2169)                 | 機能喪失リスクが大きく、コンフリクトも解消不能に近い。Strangler Fig の段階移行で置き換えた                                                                                                                                                                                             |
 | AviUtl2(ExEdit2)対応(#2163)            | プラグインが完全新形式で v1 と非互換のため apm-data の資産(285 件)が流用できない。installationPath 単一基準のパス解決がインストーラ版 AviUtl2(exe と ProgramData 分離・要管理者昇格)と構造的に不適合。専用マネージャの aviutl2-catalog が 1 年先行しており、後発参入の投資対効果がない |
 | dataURL の allowlist 化                | 自作パッケージ・サードパーティデータの検証というユースケースを壊す                                                                                                                                                                                                                     |
 | semantic-release / changesets への移行 | release-it + conventional-changelog で十分。ツール入れ替えのコストに見合わない                                                                                                                                                                                                         |
-| React 移行と同時の i18n 導入           | 移行の変更量を最小に保つため分離                                                                                                                                                                                                                                                       |
 
 ## 既知の固定と理由(上げる前に必ず読む)
 
@@ -67,7 +66,8 @@ PR 前に上記 3 つ(lint / lint:ts / test)がすべて緑であること。
 - 分からないこと・方針が割れることは質問してから進める
 - テストは意味のあるものだけ。過剰な抽象化・スコープ拡大は避ける
 - 書き分けの原則: **コードには How、テストコードには What、コミットログには Why、コードコメントには Why not**。コードコメントは「なぜこう書かないか(採らなかった選択肢・制約)」を残す場所で、コードを読めば分かることは書かない
-- 構造を移行している最中のコードは「特性化テストで現行動作を固定 → 置き換え → テスト緑」の順で進める。移行中に挙動変更の判断を持ち込まないための**作業手順**であって、現行動作を製品仕様として承認するものではない。移行が済んだ領域を設計しなおすときは、現行動作は前提ではなく検討対象
+- 構造を変える前に、残すと決めた動作をテストで固定する。今の動作がそのまま仕様だとは考えない。変な動作は固定せず、どう直すかを決めてから別の PR で直す
+- 過去の実装との対応(「旧 〜 と同一の挙動」など)は、コメントにもこの文書にも書かない。過去は git の履歴で分かる
 
 ## マージの判断
 
@@ -78,7 +78,7 @@ PR 前に上記 3 つ(lint / lint:ts / test)がすべて緑であること。
 - ラベルは判定の表示であって、マージの許可ではない。auto-merge はこのラベルではまだ動かさない。
 - スクリプトで見分けられないもの: type の偽り(refactor と名乗って `src/renderer/` の挙動を変える)、文言の並べ替え、CSS での表示の変更、テストの期待値の反転。auto-ok の PR も、差分を一度は読む。
 
-## ユビキタス言語(Phase 5 の設計しなおしで確定)
+## ユビキタス言語
 
 ドメイン概念とコード上の名前の対応。新しい識別子はこの表に合わせる。
 
@@ -96,7 +96,6 @@ PR 前に上記 3 つ(lint / lint:ts / test)がすべて緑であること。
 - ディスク形式のキー・ファイル名: `config.json` のキー(`dataURL.main` 等)、`apm.json`(ファイル名と `convertMod` 等のキー)
 - apm-schema 由来のフィールド(`pageURL` / `downloadURLs` 等)
 - インストーラ引数のプレースホルダ `$instpath`(ユーザーデータに書かれる書式)
-- JSDoc・コメントの「旧 〜 と同一の挙動」に現れる旧実装の識別子(歴史的記述)
 
 ## 言語規約
 
@@ -117,9 +116,9 @@ PR 前に上記 3 つ(lint / lint:ts / test)がすべて緑であること。
 
 - main 窓は単一 React ルートだが、複数箇所から共有する実行状態(一覧再取得の phase・installationPath・firstLaunch)は `packages/packagesListCheck.ts` のようにモジュールシングルトン(`createStore`)+ `useSyncExternalStore` で持つ(起動元と表示側が別タブにまたがるため)。main プロセスのデータを書き換えたあとは、`invalidate.ts` の `invalidatePackages` / `invalidateCore` で react-query のキャッシュを無効にし、表示側に取り直させる。コンポーネント間の通知に DOM イベントは使わない
 - `src/shared` は renderer からも import するので、fs などの副作用は呼び出し側から関数の引数で渡す(前例: `validateDataUrls` の `fileExists`、`getInstalledVersionOfPackage` の `filesExist`)。lint が止めるのは `src/shared` からの直接の import だけで、**npm パッケージの中で Node の fs などを使っているものは lint では止まらない**(renderer のビルドが落ちて初めて分かる)。`src/shared` に npm パッケージを足すときは、renderer で動くかを確かめる
-- trpc-electron(electron-trpc の tRPC 11 対応フォーク。0.7.1 までの本家は tRPC 11 非互換)は falsy なトップレベル入力(`false` / `0` / `''`)を `undefined` に変換する(main ハンドラが `input: g ? deserialize(g) : void 0` と真偽値評価しているため)。tRPC procedure の入力にプリミティブの boolean / number を直接渡さず、必ずオブジェクトで包む(`{ update: boolean }` 等)
+- trpc-electron は falsy なトップレベル入力(`false` / `0` / `''`)を `undefined` に変換する(main ハンドラが `input: g ? deserialize(g) : void 0` と真偽値評価しているため)。tRPC procedure の入力にプリミティブの boolean / number を直接渡さず、必ずオブジェクトで包む(`{ update: boolean }` 等)
 - 外から読んだ JSON は、読んだ直後に `src/shared/parse/` の `parse*` に通す(`parsePackagesFile` など)。返す形はファイルごとに違い、`Verified*` 型を返すのは `parsePackagesFile` と `parseCoreFile` の 2 つだけ。不正な値を throw で止めるか、`rejected` などに分けて返すかも揃っていない
 - **バンドルできない依存がある**(一覧は `vite.base.config.ts`)。自身の `__dirname` からファイルを読むもの(`7zip-bin` / `7zip-bin-full` の実行ファイル)で、external にして `node_modules` ごと同梱する
 - 上の一覧から漏れるとパッケージ版だけが `MODULE_NOT_FOUND` で落ちるが、**Electron が main のロード例外をダイアログに出すため stderr には何も出ず「窓が開かない」としか見えない**。`assertExternals` プラグインが静的 import(`chunk.imports`)と出力コードの生 `require()` の両方を見てビルド時に落とすので、そのエラーが出たら「バンドルできるよう静的 import に直す」か「一覧に足す」かを選ぶ。外部化した依存がさらに実行時に require する依存は external にせず同梱一覧にだけ足す(external にするとバンドル内の別の import まで外部化される)
 - **UI 要素の `id` は E2E のセレクタ契約**(`#install-package` / `#uninstall-package` / `#check-packages-list` / `#clear-cache` / `#install-aviutl` / `#installation-path` / `#packages-list` / `#data-url` / `#set-data-url` ほか)。見た目のリファクタで消しても PR 前の 3 コマンド(lint / lint:ts / test)は緑のままで、気づくのは Windows の `yarn package` → `yarn test:e2e` を通したときになる。CI では `e2e.yml` が PR ごとに Windows で同じ 2 コマンドを走らせる。手元で確かめるには同じ 2 コマンドが要る
-- renderer のエントリは `index.html` の `<script type="module">` で、webpack plugin のような JS 自動注入は無い。窓を追加するときは forge.config.ts の `renderer[]` と `vite.renderer.config.ts` の `SOURCE_DIRS` の両方に足す(前者だけだとビルドが「Unknown renderer entry point」で落ちる)
+- renderer のエントリは `index.html` の `<script type="module">`。窓を追加するときは forge.config.ts の `renderer[]` と `vite.renderer.config.ts` の `SOURCE_DIRS` の両方に足す(前者だけだとビルドが「Unknown renderer entry point」で落ちる)
