@@ -3,11 +3,12 @@ import type { Packages } from 'apm-schema';
 import { dialog } from 'electron';
 // eslint-disable-next-line no-restricted-imports -- ローカルリポジトリの packages.json は apm が書いたもので、パーサを通さない
 import { existsSync, readJson, rm } from 'fs-extra';
+import { filesToRemove } from '../../shared/packageFiles';
 import { convertV1PackageIds } from '../../shared/packageId';
 import { PackageState } from '../../types/packageState';
 import type { Installation } from '../installation';
 import { writeJsonAtomic } from '../writeJsonAtomic';
-import { getIdDict, installedFileRegex } from './packageList';
+import { getIdDict } from './packageList';
 import type { ServiceContext } from './serviceContext';
 import { listFiles, trashFiles } from './trash';
 
@@ -29,19 +30,7 @@ export async function uninstallPackageFiles(
   inst: Installation,
   packageState: Pick<PackageState, 'id' | 'info'>,
 ): Promise<UninstallPackageResult> {
-  // 導入記録に無いパッケージは、プラグインとスクリプトのファイルがすべて無くなると
-  // 未導入とみなされ、アンインストールできなくなる。途中で失敗してもやり直せるよう、
-  // 最後に移す
-  const isDetectable = (filename: string) =>
-    Number(
-      installedFileRegex.test(path.posix.basename(filename)) &&
-        /^(\.|plugins|script(\/[^/]+)?)$/.test(path.posix.dirname(filename)),
-    );
-  const filenames = packageState.info.files
-    .filter((file) => !file.isInstallOnly)
-    .map((file) => file.filename)
-    .sort((a, b) => isDetectable(a) - isDetectable(b));
-
+  const filenames = filesToRemove(packageState);
   const trashed = await trashFiles(ctx.win, inst, filenames, {
     message: 'ファイルを完全に削除しますか?',
     onCancel: 'キャンセルすると、アンインストールを中止します。',
@@ -73,22 +62,14 @@ export async function uninstallPackageFiles(
     return 'removeFailed';
   }
 
-  let filesCount = 0;
-  let notExistCount = 0;
-  for (const file of packageState.info.files) {
-    if (!file.isInstallOnly) {
-      filesCount++;
-      if (!existsSync(path.join(inst.path, file.filename))) {
-        notExistCount++;
-      }
-    }
-  }
-
   const ledger = await inst.ledger();
   await ledger.removePackage(packageState.id);
 
-  const result: UninstallPackageResult =
-    filesCount === notExistCount ? 'success' : 'filesRemain';
+  const result: UninstallPackageResult = filenames.some((name) =>
+    existsSync(path.join(inst.path, name)),
+  )
+    ? 'filesRemain'
+    : 'success';
   // スクリプト由来のパッケージはローカル packages.json からも削除する
   // (旧 renderer 側 parseJson.removePackage の呼び出しと同一の挙動)
   if (result === 'success' && packageState.id.startsWith('script_')) {

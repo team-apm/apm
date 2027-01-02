@@ -17,6 +17,7 @@ import {
   detectPackageTypes,
   getInstalledVersionOfPackage,
   getManuallyInstalledFiles,
+  installedFileRegex,
 } from '../../shared/packageUtil';
 import { parseIdDict } from '../../shared/parse/idDict';
 import {
@@ -195,10 +196,6 @@ export async function getPackages(
   }
   return packages;
 }
-
-/** Names of the files that tell whether a package is installed. */
-export const installedFileRegex =
-  /^(?!exedit).*\.(auf|aui|auo|auc|aul|anm|obj|cam|tra|scn|lua)$/;
 
 /**
  * Returns a list of installed files.
