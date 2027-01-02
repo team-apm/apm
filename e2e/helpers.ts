@@ -116,6 +116,8 @@ type Fixtures = {
    * Launches the packaged app with an isolated (temporary) userData
    * directory so that tests never touch the real profile. Closing the app
    * and removing the directory are registered to the cleanup fixture.
+   * Except on Windows, files are deleted instead of being moved to the trash
+   * so that they do not pile up in the developer's trash.
    */
   launchApp: (options?: LaunchOptions) => Promise<ElectronApplication>;
 };
@@ -162,6 +164,14 @@ export const test = base.extend<Fixtures>({
           retryDelay: 200,
         });
       });
+      // Windows で差し替えないのは、本物のごみ箱への移動を CI で確かめるため
+      // 待たないのは、待つ間に移行のダイアログが出て、テスト側の差し替えが
+      // 間に合わなくなるため。失敗は Playwright がテストの失敗として報告する
+      if (process.platform !== 'win32')
+        void app.evaluate(({ shell }) => {
+          const { rm } = process.getBuiltinModule('node:fs/promises');
+          shell.trashItem = (file) => rm(file, { recursive: true });
+        });
       return app;
     });
   },
