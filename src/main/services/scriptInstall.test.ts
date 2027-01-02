@@ -9,6 +9,8 @@ const mocks = vi.hoisted(() => ({
   installPackageFlow: vi.fn(),
   getScriptsDataUrl: vi.fn(),
   readJson: vi.fn(),
+  downloadFile: vi.fn(),
+  getInfo: vi.fn(),
 }));
 
 vi.mock('electron-log/main', () => ({
@@ -32,11 +34,9 @@ vi.mock('./browser', () => ({
 }));
 vi.mock('./modList', () => ({
   getScriptsDataUrl: mocks.getScriptsDataUrl,
-  getInfo: vi.fn(),
+  getInfo: mocks.getInfo,
 }));
-vi.mock('./download', () => ({
-  downloadFile: async (_win: unknown, url: string) => `/cache/${url}`,
-}));
+vi.mock('./download', () => ({ downloadFile: mocks.downloadFile }));
 vi.mock('./packageList', () => ({
   getIdDict: vi.fn(),
   getPackagesWithStatus: mocks.getPackagesWithStatus,
@@ -51,6 +51,9 @@ vi.mock('../unzip', () => ({
 }));
 
 const scriptsFiles = (files: Record<string, unknown>) => {
+  mocks.downloadFile.mockImplementation(
+    async (_win: unknown, url: string) => `/cache/${url}`,
+  );
   mocks.getScriptsDataUrl.mockResolvedValue(Object.keys(files));
   mocks.readJson.mockImplementation(
     async (cachePath: string) => files[cachePath.replace('/cache/', '')],
@@ -170,6 +173,25 @@ describe('scripts.json の読み込み', () => {
       await expect(getScriptsList(ctx, false)).resolves.toEqual(goodScripts);
     },
   );
+
+  it('取得できなかったときは、次の起動で取り直すように更新日時を記録しない', async () => {
+    const setScripts = vi.fn();
+    const update = () =>
+      getScriptsList(
+        { ...ctx, config: { modDate: { setScripts } } as never },
+        true,
+      );
+    const modified = '2026-01-01T00:00:00Z';
+    mocks.getInfo.mockResolvedValue({ scripts: [{ path: 's', modified }] });
+    scriptsFiles({ 'https://example.com/scripts.json': goodScripts });
+
+    mocks.downloadFile.mockRejectedValueOnce(new Error('offline'));
+    await update();
+    expect(setScripts).not.toHaveBeenCalled();
+
+    await update();
+    expect(setScripts).toHaveBeenCalledExactlyOnceWith(Date.parse(modified));
+  });
 
   it('folder が親ディレクトリへ抜けるなら、対応していないスクリプトとして扱う', async () => {
     scriptsFiles({
