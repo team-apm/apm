@@ -104,6 +104,14 @@ describe('validatePackageInfo', () => {
     ).toThrow(/unsafe archivePath/);
   });
 
+  it('以前の移行が書いた archivePath: null を受け付ける', () => {
+    const migrated = {
+      ...validInfo,
+      files: [{ filename: 'plugin.auf', archivePath: null }],
+    };
+    expect(validatePackageInfo(migrated)).toBe(migrated);
+  });
+
   it('パス区切りや制御文字を含む installer を拒否する', () => {
     expect(() =>
       validatePackageInfo({ ...validInfo, installer: 'dir/setup.exe' }),

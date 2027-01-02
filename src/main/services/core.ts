@@ -4,6 +4,7 @@ import log from 'electron-log/main';
 // eslint-disable-next-line no-restricted-imports -- 読んだ値はそのまま parseCoreFile に通す
 import { existsSync, readJson } from 'fs-extra';
 import { installedVersionText } from '../../shared/coreVersionText';
+import { mayBeStale } from '../../shared/dataFreshness';
 import {
   parseCoreFile,
   type VerifiedCore,
@@ -272,7 +273,7 @@ export async function changeInstallationPath(
   const { win, config } = ctx;
 
   // update 1
-  await updateInfo(win, config);
+  const listDownloaded = await updateInfo(win, config);
   const currentMod = await getInfo(win, config);
 
   if (existsSync(inst.path)) {
@@ -291,8 +292,6 @@ export async function changeInstallationPath(
 
   // update 2
   const oldScriptsMod = new Date(config.modDate.getScripts());
-  const oldCoreMod = new Date(config.modDate.getCore());
-  const oldPackagesMod = new Date(config.modDate.getPackages());
 
   if (
     oldScriptsMod.getTime() <
@@ -300,7 +299,22 @@ export async function changeInstallationPath(
   ) {
     await getScriptsList(ctx, true);
   }
-  if (oldCoreMod.getTime() < new Date(currentMod.core.modified).getTime()) {
+  // 公開日時が同じでも、取得が早すぎて古いかもしれなければ取り直す。オフラインでは
+  // 取り直さない。必ず失敗し、起動のたびにエラーのダイアログが出るため
+  const needsDownload = (
+    modified: number,
+    downloadedModified: number,
+    downloadedAt: number,
+  ) =>
+    downloadedModified < modified ||
+    (listDownloaded && mayBeStale(modified, downloadedAt));
+  if (
+    needsDownload(
+      new Date(currentMod.core.modified).getTime(),
+      config.modDate.getCore(),
+      config.checkDate.getCore(),
+    )
+  ) {
     // 旧 renderer の checkLatestVersion は失敗をボタン表示に丸めて
     // 後続処理を続けていたため、ここでも throw せずログのみ残す
     try {
@@ -312,9 +326,12 @@ export async function changeInstallationPath(
   // 旧 renderer の checkPackagesList も同様に失敗を throw しない
   try {
     if (
-      oldPackagesMod.getTime() <
-      Math.max(
-        ...currentMod.packages.map((p) => new Date(p.modified).getTime()),
+      needsDownload(
+        Math.max(
+          ...currentMod.packages.map((p) => new Date(p.modified).getTime()),
+        ),
+        config.modDate.getPackages(),
+        config.checkDate.getPackages(),
       )
     )
       await refreshPackagesList(ctx, inst);
