@@ -7,7 +7,7 @@ import { parseLedger } from '../shared/parse/ledger';
 import { type LedgerObject } from '../types/ledger';
 import { writeJsonAtomic } from './writeJsonAtomic';
 
-const backupPathOf = (path: string) =>
+export const backupPathOf = (path: string) =>
   `${path}.broken-${new Date().toISOString().replace(/[:.]/g, '-')}`;
 
 const stampOf = (path: string) => {
