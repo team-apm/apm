@@ -8,10 +8,13 @@ import { installedFileRegex } from './packageUtil';
  * @returns {boolean} Whether the file is looked for when detecting packages.
  */
 function isDetectable(filename: string): boolean {
-  const slash = filename.lastIndexOf('/');
+  const trimmed = filename.replace(/\/+$/, '');
+  const slash = trimmed.lastIndexOf('/');
   return (
-    installedFileRegex.test(filename.slice(slash + 1)) &&
-    /^(|plugins|script(\/[^/]+)?)$/.test(filename.slice(0, Math.max(slash, 0)))
+    installedFileRegex.test(trimmed.slice(slash + 1)) &&
+    /^(\.?|plugins|script(\/[^/]+)?)$/.test(
+      trimmed.slice(0, Math.max(slash, 0)),
+    )
   );
 }
 

@@ -62,14 +62,15 @@ export async function uninstallPackageFiles(
     return 'removeFailed';
   }
 
-  const ledger = await inst.ledger();
-  await ledger.removePackage(packageState.id);
-
   const result: UninstallPackageResult = filenames.some((name) =>
     existsSync(path.join(inst.path, name)),
   )
     ? 'filesRemain'
     : 'success';
+
+  const ledger = await inst.ledger();
+  await ledger.removePackage(packageState.id);
+
   // スクリプト由来のパッケージはローカル packages.json からも削除する
   // (旧 renderer 側 parseJson.removePackage の呼び出しと同一の挙動)
   if (result === 'success' && packageState.id.startsWith('script_')) {
