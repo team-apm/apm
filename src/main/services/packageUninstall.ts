@@ -3,7 +3,7 @@ import type { Packages } from 'apm-schema';
 import { dialog } from 'electron';
 // eslint-disable-next-line no-restricted-imports -- ローカルリポジトリの packages.json は apm が書いたもので、パーサを通さない
 import { existsSync, readJson, rm } from 'fs-extra';
-import { filesToRemove } from '../../shared/packageFiles';
+import { planUninstall } from '../../shared/packageFiles';
 import { convertV1PackageIds } from '../../shared/packageId';
 import { PackageState } from '../../types/packageState';
 import type { Installation } from '../installation';
@@ -32,26 +32,17 @@ export async function uninstallPackageFiles(
   packageState: Pick<PackageState, 'id' | 'info'>,
 ): Promise<UninstallPackageResult> {
   const recorded = await (await inst.ledger()).getPackages();
-  const packages = await getPackages(ctx, inst);
-  // 同じ ID の定義が複数あるときは、インストールと同じく先頭の定義を使う
-  const others = Object.keys(recorded)
-    .filter((id) => id !== packageState.id)
-    .flatMap((id) => packages.find((p) => p.id === id) ?? []);
-  const filenames = filesToRemove(packageState, others);
-  // 最新でないパッケージは、今のデータにあるファイルを使っているとは限らない
-  const upToDate = others.filter(
-    ({ id, info }) =>
-      info.isContinuous || recorded[id].version === info.latestVersion,
-  );
-  const possiblyUnused = filesToRemove(packageState, upToDate).filter(
-    (name) => !filenames.includes(name),
+  const { remove, possiblyUnused } = planUninstall(
+    packageState,
+    await getPackages(ctx, inst),
+    recorded,
   );
   const anyExists = () =>
-    filenames.some((name) => existsSync(path.join(inst.path, name)));
+    remove.some((name) => existsSync(path.join(inst.path, name)));
   if (!Object.hasOwn(recorded, packageState.id) && !anyExists())
     return 'notInstalled';
 
-  const trashed = await trashFiles(ctx.win, inst, filenames, {
+  const trashed = await trashFiles(ctx.win, inst, remove, {
     message: 'ファイルを完全に削除しますか?',
     onCancel: 'キャンセルすると、アンインストールを中止します。',
   });
