@@ -1614,6 +1614,69 @@ describe('packages service', () => {
       ]);
     });
 
+    describe('ほかのインストール済みパッケージと共有するファイル', () => {
+      const other = (latestVersion: string, filename: string) => ({
+        id: 'x/other',
+        name: 'x',
+        overview: 'x',
+        description: 'x',
+        developer: 'x',
+        pageURL: 'https://example.com/',
+        downloadURLs: ['https://example.com/'],
+        latestVersion,
+        files: [{ filename }],
+      });
+      const setUp = async (packages: object[]) => {
+        mocks.downloadFile.mockImplementation(async (_win, file: string) =>
+          writeCachedRepo(file, await readJson(file)),
+        );
+        await writeJson(inst.localRepoPath, { version: 3, packages });
+        await copyLocalPackagesData(ctx, inst, { loadCache: false });
+        await writeFile(path.join(installationPath, 'a.auf'), 'a');
+        const ledger = await Ledger.load(installationPath);
+        await ledger.addPackage('a/b' as PackageId, '1.0');
+        await ledger.addPackage('x/other' as PackageId, '1.0');
+      };
+
+      it('最新のバージョンを使うパッケージのファイルは、何も聞かずに残す', async () => {
+        await setUp([other('1.0', 'a.auf')]);
+
+        expect(await uninstall([{ filename: 'a.auf' }])).toBe('success');
+
+        expect(await pathExists(path.join(installationPath, 'a.auf'))).toBe(
+          true,
+        );
+        expect(mocks.showMessageBox).not.toHaveBeenCalled();
+      });
+
+      it('古いバージョンを使うパッケージのファイルは残し、残したことを知らせる', async () => {
+        await setUp([other('2.0', 'a.auf')]);
+
+        expect(await uninstall([{ filename: 'a.auf' }])).toBe('success');
+
+        expect(await pathExists(path.join(installationPath, 'a.auf'))).toBe(
+          true,
+        );
+        expect(mocks.showMessageBox).toHaveBeenCalledExactlyOnceWith(
+          win,
+          expect.objectContaining({
+            message: expect.stringContaining('残しました'),
+            detail: expect.stringMatching(/残したファイル:\n・a\.auf$/),
+          }),
+        );
+      });
+
+      it('同じ ID の定義が複数あれば、インストールに使う先頭の定義だけで判断する', async () => {
+        await setUp([other('1.0', 'b.auf'), other('1.0', 'a.auf')]);
+
+        expect(await uninstall([{ filename: 'a.auf' }])).toBe('success');
+
+        expect(await pathExists(path.join(installationPath, 'a.auf'))).toBe(
+          false,
+        );
+      });
+    });
+
     it('導入記録に無くても、消すファイルがあれば消し、無ければ「未導入」を返す', async () => {
       await writeFile(path.join(installationPath, 'a.dll'), 'a');
 

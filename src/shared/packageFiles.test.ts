@@ -1,62 +1,88 @@
 import { describe, expect, it } from 'vitest';
-import { filesToRemove } from './packageFiles';
+import { planUninstall } from './packageFiles';
 
-type Target = Parameters<typeof filesToRemove>[0];
-const pkg = (...files: object[]) => ({ info: { files } }) as unknown as Target;
+type Package = Parameters<typeof planUninstall>[0];
+const pkg = (id: string, ...files: object[]) =>
+  ({ id, info: { latestVersion: '2.0', files } }) as unknown as Package;
 
-describe('filesToRemove', () => {
+/**
+ * Plans the uninstallation of A while B is installed.
+ * @param {object[]} a - The files of A.
+ * @param {object[]} b - The files of B.
+ * @param {string} version - The installed version of B. The latest is 2.0.
+ * @returns {object} The plan.
+ */
+const plan = (a: object[], b: object[] = [], version = '2.0') =>
+  planUninstall(pkg('A', ...a), [pkg('A', ...a), pkg('B', ...b)], {
+    A: { id: 'A', version: '2.0' },
+    B: { id: 'B', version },
+  });
+
+describe('planUninstall', () => {
   it('isInstallOnly のファイルは残す', () => {
     expect(
-      filesToRemove(
-        pkg(
-          { filename: 'a.auf' },
-          { filename: 'lua51.dll', isInstallOnly: true },
-        ),
-        [],
-      ),
+      plan([
+        { filename: 'a.auf' },
+        { filename: 'lua51.dll', isInstallOnly: true },
+      ]).remove,
     ).toEqual(['a.auf']);
   });
 
-  it('ほかのパッケージも使うファイルは残す', () => {
+  it.each([
+    ['同じ書き方', 'shared/x.dll', 'shared/x.dll'],
+    ['大文字と小文字が違う', 'shared/X.dll', 'Shared/x.dll'],
+    ['末尾の / や ./ がある', 'shared/x/', './shared/x'],
+    ['消すフォルダの中にある', 'shared', 'shared/x.dll'],
+  ])('ほかのパッケージも使うファイルは残す: %s', (_, a, b) => {
     expect(
-      filesToRemove(pkg({ filename: 'a.auf' }, { filename: 'shared.dll' }), [
-        pkg({ filename: 'b.auf' }, { filename: 'shared.dll' }),
-      ]),
+      plan([{ filename: 'a.auf' }, { filename: a }], [{ filename: b }]),
+    ).toEqual({ remove: ['a.auf'], possiblyUnused: [] });
+  });
+
+  it('名前の先頭が同じだけのファイルは、フォルダの中にあるとはみなさない', () => {
+    expect(
+      plan([{ filename: 'shared' }], [{ filename: 'shared2/x.dll' }]).remove,
+    ).toEqual(['shared']);
+  });
+
+  it('パッケージデータにあっても、インストールしていないパッケージは見ない', () => {
+    const a = pkg('A', { filename: 'a.auf' });
+    expect(
+      planUninstall(a, [a, pkg('B', { filename: 'a.auf' })], {}).remove,
     ).toEqual(['a.auf']);
   });
 
-  it('ほかのパッケージが使わなくなったファイルは消す', () => {
-    expect(
-      filesToRemove(pkg({ filename: 'a.auf' }), [
-        pkg({ filename: 'a.auf', isObsolete: true }),
-      ]),
-    ).toEqual(['a.auf']);
+  it('使わなくなったファイルは、相手が最新なら消し、古いバージョンなら残す', () => {
+    const files = [{ filename: 'x.dll' }];
+    const obsolete = [{ filename: 'x.dll', isObsolete: true }];
+    expect(plan(files, obsolete)).toEqual({
+      remove: ['x.dll'],
+      possiblyUnused: [],
+    });
+    expect(plan(files, obsolete, '1.0')).toEqual({
+      remove: [],
+      possiblyUnused: ['x.dll'],
+    });
   });
 
   it('複数のパッケージが共同で置くフォルダの中でも、専用のファイルは消す', () => {
-    const folder = {
-      filename: 'exe_files',
-      isDirectory: true,
-      isInstallOnly: true,
-    };
+    const folder = { filename: 'exe_files', isInstallOnly: true };
     expect(
-      filesToRemove(pkg(folder, { filename: 'exe_files/x264.exe' }), [
-        pkg(folder, { filename: 'exe_files/x265.exe' }),
-      ]),
+      plan(
+        [folder, { filename: 'exe_files/x264.exe' }],
+        [folder, { filename: 'exe_files/x265.exe' }],
+      ).remove,
     ).toEqual(['exe_files/x264.exe']);
   });
 
   it('インストールの判定に使うファイルを最後に消す', () => {
     expect(
-      filesToRemove(
-        pkg(
-          { filename: 'a.auf' },
-          { filename: 'a.ini' },
-          { filename: 'script/dev/a.anm' },
-          { filename: 'script/dev/lib/a.lua' },
-        ),
-        [],
-      ),
+      plan([
+        { filename: 'a.auf' },
+        { filename: 'a.ini' },
+        { filename: 'script/dev/a.anm' },
+        { filename: 'script/dev/lib/a.lua' },
+      ]).remove,
     ).toEqual(['a.ini', 'script/dev/lib/a.lua', 'a.auf', 'script/dev/a.anm']);
   });
 });
