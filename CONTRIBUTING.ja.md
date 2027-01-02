@@ -12,9 +12,11 @@ AviUtl Package Managerへのコントリビュートに興味を持っていた�
 
 使用する言語は以下の通りです。
 
+- TypeScript
 - JavaScript (Node.js)
-- HTML
-- CSS
+- HTML / CSS
+- React
+- tRPC
 
 ## Issues
 
@@ -43,7 +45,7 @@ Pull Requestも大歓迎です。
 
 Pull Requestがマージされた時点で、あなたの貢献が[Contributorsリスト](https://github.com/team-apm/apm/graphs/contributors)に追加され、コードの内容には[MIT License](./LICENSE)が適用されます。
 
-その後、もしよろしければ、[クレジット](./src/about.html)に自分の名前を加えて、プルリクエストを送ってください。
+その後、もしよろしければ、[クレジット](./src/renderer/about/About.tsx)に自分の名前を加えて、プルリクエストを送ってください。
 
 [CODE OF CONDUCT](./CODE_OF_CONDUCT.md)に反する内容を含むものは受け付けません。
 
@@ -65,23 +67,7 @@ Pull Requestがマージされた時点で、あなたの貢献が[Contributors�
 
 ## ディレクトリ構造
 
-`src`下に、各画面用のHTML, CSS, プリロードJavaScriptを配置し、ライブラリと各セクションごとにディレクトリを切り、その下にモジュールを配置します。
-
-```text
-└── src
-    ├── core
-    │   └── core.js
-    ├── lib
-    │   └── someLibrary.js
-    ├── package
-    │   └── package.js
-    ├── setting
-    │   └── setting.js
-    ├── some_window.html
-    ├── some_window.css
-    ├── some_window_preload.ts
-    └── some_window_renderer.ts
-```
+ディレクトリとプロセスの構成は[ARCHITECTURE.md](./ARCHITECTURE.md)を、ブランチの運用は[BRANCHING.md](./BRANCHING.md)を参照してください。
 
 ## コミットメッセージ規約
 
@@ -91,7 +77,7 @@ AngularのCommit Message Formatをベースとした、Conventional Changelogを
 
 コミットメッセージはコミット時に[commitlint](https://commitlint.js.org/)によって自動でチェックされ、規約に沿っていない場合にはコミットに失敗します。
 
-[standard-version](https://github.com/conventional-changelog/standard-version)を利用して変更履歴を出力しているので、新機能の追加やバグ修正を含むコミットは、とくにこの規約にしたがってください。
+[release-it](https://github.com/release-it/release-it)を利用して変更履歴を出力しているので、新機能の追加やバグ修正を含むコミットは、とくにこの規約にしたがってください。
 
 ### コミットの仕方
 
@@ -115,12 +101,7 @@ AngularのCommit Message Formatをベースとした、Conventional Changelogを
 
 ### リント
 
-リントに[ESLint](https://eslint.org/)を使用しており、[Google JavaScript Style Guide](https://google.github.io/styleguide/jsguide.html)をベースに設定しています。内容は以下の通りです。
-
-- ECMAScript 2020を使用できます。
-- 変数の宣言には、基本的に`const` / `let`を使用します。
-- モジュールの読み込みには、`require`を使用します。
-- 関数にはJSDocをコメントします。
+リントに[ESLint](https://eslint.org/)を使用しています。規則は[eslint.config.mjs](./eslint.config.mjs)にあります。
 
 ### フォーマット
 
