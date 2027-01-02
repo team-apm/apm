@@ -5,7 +5,6 @@ import log from 'electron-log/main';
 // eslint-disable-next-line no-restricted-imports -- 読んだ値は parseIdDict か parsePackagesFile に通す。後者は ID 変換を先にかけるため、読み込みとパースを分けて呼ぶ
 import { existsSync, readdir as fsReaddir, readJson, statSync } from 'fs-extra';
 import { asyncFlatMap } from '../../shared/asyncFlatMap';
-import { settledModified } from '../../shared/dataFreshness';
 import { states } from '../../shared/packageDisplay';
 import {
   convertV1LedgerPackages,
@@ -129,9 +128,7 @@ export async function convertPackageIds(
   const ledger = await inst.ledger();
   const packages = await ledger.getPackages();
   convertV1LedgerPackages(packages, convDict);
-  await ledger.replacePackages(packages, {
-    convertMod: settledModified(modTime),
-  });
+  await ledger.replacePackages(packages, { convertMod: modTime });
 }
 
 // 壊れた一覧のダイアログを出したファイル(パスと更新時刻)。一覧は表示の
