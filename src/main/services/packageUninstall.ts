@@ -32,11 +32,19 @@ export async function uninstallPackageFiles(
   packageState: Pick<PackageState, 'id' | 'info'>,
 ): Promise<UninstallPackageResult> {
   const recorded = await (await inst.ledger()).getPackages();
-  const filenames = filesToRemove(
-    packageState,
-    (await getPackages(ctx, inst)).filter(
-      ({ id }) => id !== packageState.id && Object.hasOwn(recorded, id),
-    ),
+  const packages = await getPackages(ctx, inst);
+  // 同じ ID の定義が複数あるときは、インストールと同じく先頭の定義を使う
+  const others = Object.keys(recorded)
+    .filter((id) => id !== packageState.id)
+    .flatMap((id) => packages.find((p) => p.id === id) ?? []);
+  const filenames = filesToRemove(packageState, others);
+  // 最新でないパッケージは、今のデータにあるファイルを使っているとは限らない
+  const upToDate = others.filter(
+    ({ id, info }) =>
+      info.isContinuous || recorded[id].version === info.latestVersion,
+  );
+  const possiblyUnused = filesToRemove(packageState, upToDate).filter(
+    (name) => !filenames.includes(name),
   );
   const anyExists = () =>
     filenames.some((name) => existsSync(path.join(inst.path, name)));
@@ -85,6 +93,23 @@ export async function uninstallPackageFiles(
   // (旧 renderer 側 parseJson.removePackage の呼び出しと同一の挙動)
   if (result === 'success' && packageState.id.startsWith('script_')) {
     await removeScriptPackage(ctx, inst, packageState.id);
+  }
+
+  const kept = possiblyUnused.filter((name) =>
+    existsSync(path.join(inst.path, name)),
+  );
+  if (kept.length > 0) {
+    await dialog.showMessageBox(ctx.win, {
+      title: '残したファイル',
+      message: 'ほかのパッケージが使っている可能性があるファイルを残しました。',
+      detail: [
+        'そのパッケージが最新のバージョンでないため、使っているかどうかを確認できませんでした。',
+        '',
+        '残したファイル:',
+        ...listFiles(kept),
+      ].join('\n'),
+      type: 'info',
+    });
   }
   return result;
 }
