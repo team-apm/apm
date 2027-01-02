@@ -11,6 +11,7 @@ import {
   rename,
   rm,
 } from 'fs-extra';
+import { settledModified } from '../../shared/dataFreshness';
 import { convertV1PackageIds } from '../../shared/packageId';
 import { parseScriptsFile } from '../../shared/parse/scriptsFile';
 import { resolveInside } from '../apmPath';
@@ -50,6 +51,7 @@ export async function getScriptsList(ctx: ServiceContext, update: boolean) {
     scripts: [],
   };
 
+  let failed = false;
   for (const url of dictUrl) {
     let scriptsJson: string;
     try {
@@ -60,6 +62,7 @@ export async function getScriptsList(ctx: ServiceContext, update: boolean) {
       });
     } catch (e) {
       log.error(e);
+      failed = true;
       continue;
     }
     let json: Scripts;
@@ -75,11 +78,13 @@ export async function getScriptsList(ctx: ServiceContext, update: boolean) {
     result.scripts = result.scripts.concat(json.scripts);
   }
 
-  if (update) {
+  if (update && !failed) {
     const currentMod = await getInfo(win, config);
     config.modDate.setScripts(
-      Math.max(
-        ...currentMod.scripts.map((p) => new Date(p.modified).getTime()),
+      settledModified(
+        Math.max(
+          ...currentMod.scripts.map((p) => new Date(p.modified).getTime()),
+        ),
       ),
     );
   }

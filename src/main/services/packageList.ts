@@ -196,6 +196,10 @@ export async function getPackages(
   return packages;
 }
 
+/** Names of the files that tell whether a package is installed. */
+export const installedFileRegex =
+  /^(?!exedit).*\.(auf|aui|auo|auc|aul|anm|obj|cam|tra|scn|lua)$/;
+
 /**
  * Returns a list of installed files.
  * 旧 src/renderer/main/packageUtil.ts の getInstalledFiles と同一の挙動。
@@ -203,7 +207,6 @@ export async function getPackages(
  * @returns {Promise<string[]>} List of installed files
  */
 async function getInstalledFiles(installationPath: string) {
-  const regex = /^(?!exedit).*\.(auf|aui|auo|auc|aul|anm|obj|cam|tra|scn|lua)$/;
   const safeReaddir = async (path: string) => {
     try {
       return await fsReaddir(path, { withFileTypes: true });
@@ -215,7 +218,7 @@ async function getInstalledFiles(installationPath: string) {
   };
   const readdir = async (dir: string) =>
     (await safeReaddir(dir))
-      .filter((i) => i.isFile() && regex.test(i.name))
+      .filter((i) => i.isFile() && installedFileRegex.test(i.name))
       .map((i) => i.name);
   return (await readdir(installationPath)).concat(
     (await readdir(path.join(installationPath, 'plugins'))).map(

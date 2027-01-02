@@ -157,6 +157,9 @@ function PackageActions({
       if (result.status === 'success') {
         invalidatePackages();
         install.finish('インストール完了', 'success');
+      } else if (result.status === 'updateCanceled') {
+        const { message, color } = installFailureMessage(result.status);
+        install.finish(message, color);
       } else {
         install.finish('エラーが発生しました。', 'danger');
       }
@@ -285,7 +288,11 @@ function PackageActions({
       }
       uninstall.finish('アンインストール完了', 'success');
     } else {
-      uninstall.finish('エラーが発生しました。', 'danger');
+      // 途中まで移したファイルがあると、導入の状態が変わっている
+      invalidatePackages();
+      if (result === 'canceled')
+        uninstall.finish('アンインストールがキャンセルされました。', 'info');
+      else uninstall.finish('エラーが発生しました。', 'danger');
     }
   };
 

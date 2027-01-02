@@ -59,7 +59,7 @@ describe('updateInfo', () => {
       scripts: [{ path: 'scripts.json', modified: MODIFIED }],
     });
 
-    await updateInfo(win, config);
+    expect(await updateInfo(win, config)).toBe(false);
 
     expect(config.dataUrl.getPackages()).toEqual([
       'https://example.com/data/packages.json',
@@ -82,7 +82,7 @@ describe('updateInfo', () => {
       });
     });
 
-    await updateInfo(win, config);
+    expect(await updateInfo(win, config)).toBe(true);
 
     expect(config.dataUrl.getPackages()).toEqual([
       'https://example.com/new/new.json',
