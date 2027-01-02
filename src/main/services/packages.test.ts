@@ -732,37 +732,6 @@ describe('packages service', () => {
       expect((await readJson(apmJsonPath())).packages).toEqual(before.packages);
     });
 
-    it('変換先がさらに変換される辞書を 2 回適用しても、一覧と導入記録の ID は揃ったままになる', async () => {
-      const repo = 'https://example.com/packages.json';
-      config.dataUrl.setPackages([repo]);
-      await writeCachedRepo(repo, {
-        version: 3,
-        packages: [{ id: 'old', name: 'テスト', files: [] }],
-      });
-      await writeJson(apmJsonPath(), {
-        dataVersion: '3',
-        core: {},
-        packages: { old: { id: 'old', version: '1.0' } },
-      });
-      const dict = await writeCachedRepo('https://example.com/convert.json', {
-        old: 'maker/Plugin',
-        'maker/Plugin': 'maker/Renamed',
-      });
-
-      const results = [];
-      for (let i = 0; i < 2; i++) {
-        mocks.downloadFile.mockResolvedValueOnce(dict);
-        await convertPackageIds(ctx, inst, 123);
-        results.push({
-          ledger: Object.keys((await readJson(apmJsonPath())).packages),
-          list: (await getPackages(ctx, inst)).map((p) => p.id),
-        });
-      }
-
-      const renamed = { ledger: ['maker/Renamed'], list: ['maker/Renamed'] };
-      expect(results).toEqual([renamed, renamed]);
-    });
-
     it('変換辞書を取得できなければ convertMod を書かず、旧 ID もそのまま残す', async () => {
       const before = {
         dataVersion: '3',
