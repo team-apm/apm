@@ -88,62 +88,33 @@ describe('planUninstall', () => {
 });
 
 describe('planInstall', () => {
-  const planWith = (files: object[], archive: string[], folder: string[]) =>
-    planInstall(files as Parameters<typeof planInstall>[0], {
-      inArchive: (from) => archive.includes(from),
-      installed: (to) => folder.includes(to),
-    });
+  const plan = (files: object[]) =>
+    planInstall(files as Parameters<typeof planInstall>[0]);
 
   it('アーカイブの直下か archivePath のフォルダから、filename に置く', () => {
     expect(
-      planWith(
-        [
-          { filename: 'plugins/a.auf' },
-          { filename: 'plugins/lib/', archivePath: 'x64' },
-        ],
-        [],
-        [],
-      ).copy,
+      plan([
+        { filename: 'plugins/a.auf' },
+        { filename: 'plugins/lib/', archivePath: 'x64' },
+      ]).copy,
     ).toEqual([
-      { from: 'a.auf', to: 'plugins/a.auf' },
-      { from: 'x64/lib', to: 'plugins/lib/' },
+      { from: 'a.auf', to: 'plugins/a.auf', onlyIfAbsent: false },
+      { from: 'x64/lib', to: 'plugins/lib/', onlyIfAbsent: false },
     ]);
   });
 
   it('isObsolete のファイルは置かずに消す', () => {
-    expect(
-      planWith(
-        [{ filename: 'a.auf' }, { filename: 'old.auf', isObsolete: true }],
-        ['a.auf'],
-        ['old.auf'],
-      ),
-    ).toEqual({ remove: ['old.auf'], copy: [{ from: 'a.auf', to: 'a.auf' }] });
+    const { remove, copy } = plan([
+      { filename: 'a.auf' },
+      { filename: 'old.auf', isObsolete: true },
+    ]);
+    expect(remove).toEqual(['old.auf']);
+    expect(copy.map(({ to }) => to)).toEqual(['a.auf']);
   });
 
-  it.each([
-    ['既にあれば置かない', ['a.ini'], ['conf/a.ini'], []],
-    ['アーカイブに無ければ置かない', [], [], []],
-    ['既に無く、アーカイブにあれば置く', ['a.ini'], [], ['conf/a.ini']],
-  ])('isUninstallOnly のファイルは、%s', (_, archive, folder, copied) => {
-    expect(
-      planWith(
-        [{ filename: 'conf/a.ini', isUninstallOnly: true }],
-        archive,
-        folder,
-      ).copy.map(({ to }) => to),
-    ).toEqual(copied);
-  });
-
-  it('先に消すフォルダの中の isUninstallOnly のファイルは、今あっても置きなおす', () => {
-    expect(
-      planWith(
-        [
-          { filename: 'conf', isObsolete: true },
-          { filename: 'conf/a.ini', isUninstallOnly: true },
-        ],
-        ['a.ini'],
-        ['conf/a.ini'],
-      ).copy,
-    ).toEqual([{ from: 'a.ini', to: 'conf/a.ini' }]);
+  it('isUninstallOnly のファイルは、無いときだけ置く', () => {
+    expect(plan([{ filename: 'a.ini', isUninstallOnly: true }]).copy).toEqual([
+      { from: 'a.ini', to: 'a.ini', onlyIfAbsent: true },
+    ]);
   });
 });

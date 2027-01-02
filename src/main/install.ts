@@ -3,7 +3,6 @@ import { copy, existsSync } from 'fs-extra';
 import {
   isRequired,
   keepsExisting,
-  planInstall,
   type FileCopy,
 } from '../shared/packageFiles';
 import type { SafeRelativePath } from '../shared/packageInfoValidation';
@@ -39,23 +38,6 @@ export function assertInstalled(installationPath: string, files: Files) {
 }
 
 /**
- * Plans the installation from the current files, without changing them.
- * @param {string} unzippedPath - A path of the unzipped directory.
- * @param {string} installationPath - An installation path.
- * @param {object[]} files - An array of the files to be installed.
- * @returns {object} The files to remove and to copy.
- */
-export const readInstallPlan = (
-  unzippedPath: string,
-  installationPath: string,
-  files: Files,
-) =>
-  planInstall(files, {
-    inArchive: (from) => existsSync(resolveInside(unzippedPath, from)),
-    installed: (to) => existsSync(resolveInside(installationPath, to)),
-  });
-
-/**
  * Copies the files from the unzipped directory to the installation path.
  * @param {string} unzippedPath - A path of the unzipped directory.
  * @param {string} installationPath - An installation path.
@@ -68,11 +50,19 @@ export async function copyFiles(
 ): Promise<void> {
   // どちらのパスもリモート由来なので、任意のローカルファイルを読み出したり、
   // インストール先の外に書き込んだりしないことを、すべて確かめてから始める
-  const resolved = copies.map(({ from, to }) => ({
+  const resolved = copies.map(({ from, to, onlyIfAbsent }) => ({
     from: resolveInside(unzippedPath, from),
     to: resolveInside(installationPath, to),
+    onlyIfAbsent,
   }));
-  await Promise.all(resolved.map(({ from, to }) => copy(from, to)));
+  await Promise.all(
+    resolved
+      .filter(
+        ({ from, to, onlyIfAbsent }) =>
+          !onlyIfAbsent || (existsSync(from) && !existsSync(to)),
+      )
+      .map(({ from, to }) => copy(from, to)),
+  );
 }
 
 /**

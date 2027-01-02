@@ -9,13 +9,13 @@ import {
   writeFile,
 } from 'fs-extra';
 import { afterEach, describe, expect, it } from 'vitest';
+import { planInstall } from '../shared/packageFiles';
 import type { SafeRelativePath } from '../shared/packageInfoValidation';
 import {
   assertInstalled,
   copyFiles,
   hasRequiredFiles,
   installProgram,
-  readInstallPlan,
   type Files,
 } from './install';
 
@@ -66,7 +66,7 @@ describe('hasRequiredFiles', () => {
 });
 
 const install = async (src: string, inst: string, files: Files) => {
-  await copyFiles(src, inst, readInstallPlan(src, inst, files).copy);
+  await copyFiles(src, inst, planInstall(files).copy);
   assertInstalled(inst, files);
 };
 

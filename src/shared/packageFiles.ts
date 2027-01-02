@@ -142,56 +142,41 @@ export function planUninstall(
   };
 }
 
-type InstallFile = FileMarks & {
-  filename: SafeRelativePath;
-  archivePath?: SafeRelativePath | null;
-};
-
 /** A file to copy from the archive to the installation path. */
-export type FileCopy = { from: string; to: SafeRelativePath };
+export type FileCopy = {
+  from: string;
+  to: SafeRelativePath;
+  /** Copies only a file that the archive has and the installation path lacks. */
+  onlyIfAbsent: boolean;
+};
 
 /**
  * Decides which files the installation removes, and which it copies then.
  * @param {object[]} files - The files of the package.
- * @param {object} exists - Tells whether a file exists before the installation.
- * @param {(from: string) => boolean} exists.inArchive - Looks in the archive.
- * @param {(to: string) => boolean} exists.installed - Looks in the installation path.
  * @returns {object} The files to remove and to copy.
  */
 export function planInstall(
-  files: InstallFile[],
-  exists: {
-    inArchive: (from: string) => boolean;
-    installed: (to: string) => boolean;
-  },
+  files: (FileMarks & {
+    filename: SafeRelativePath;
+    archivePath?: SafeRelativePath | null;
+  })[],
 ): { remove: SafeRelativePath[]; copy: FileCopy[] } {
-  const remove = files.filter(isObsolete).map((file) => file.filename);
-  const removed = remove.map(pathKey);
-  // 先に消すフォルダの中にあるファイルは、置くときにはもう無い
-  const remains = (filename: string) => {
-    const key = pathKey(filename);
-    return (
-      exists.installed(filename) &&
-      !removed.some((r) => key === r || key.startsWith(`${r}/`))
-    );
+  return {
+    remove: files.filter(isObsolete).map((file) => file.filename),
+    copy: files
+      .filter((file) => !isObsolete(file))
+      .map((file) => {
+        const name = file.filename
+          .split(/[/\\]/)
+          .filter((s) => s !== '')
+          .pop()!;
+        return {
+          from: file.archivePath ? `${file.archivePath}/${name}` : name,
+          to: file.filename,
+          // 今あるかどうかをここで調べないのは、先に消すファイルと一緒に
+          // 消えるかを、大文字小文字の扱いやリンクのため名前から決められないから
+          onlyIfAbsent: keepsExisting(file),
+        };
+      }),
   };
-  const copy = files
-    .filter((file) => !isObsolete(file))
-    .map((file) => {
-      const name = file.filename
-        .split(/[/\\]/)
-        .filter((s) => s !== '')
-        .pop()!;
-      return {
-        file,
-        from: file.archivePath ? `${file.archivePath}/${name}` : name,
-        to: file.filename,
-      };
-    })
-    .filter(
-      ({ file, from, to }) =>
-        !keepsExisting(file) || (exists.inArchive(from) && !remains(to)),
-    )
-    .map(({ from, to }) => ({ from, to }));
-  return { remove, copy };
 }
