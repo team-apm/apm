@@ -155,20 +155,6 @@ describe('install', () => {
     );
   });
 
-  it('isObsolete のファイルは削除される', async () => {
-    const src = await makeTempDir('apm-install-src-');
-    const inst = await makeTempDir('apm-install-dst-');
-    await writeFile(path.join(src, 'plugin.auf'), 'plugin');
-    await writeFile(path.join(inst, 'old.auf'), 'old');
-
-    await install(src, inst, [
-      { filename: 'plugin.auf' as SafeRelativePath },
-      { filename: 'old.auf' as SafeRelativePath, isObsolete: true },
-    ]);
-
-    expect(await pathExists(path.join(inst, 'old.auf'))).toBe(false);
-  });
-
   it('isUninstallOnly のファイルは展開元にあり展開先に無いときだけコピーする', async () => {
     const src = await makeTempDir('apm-install-src-');
     const inst = await makeTempDir('apm-install-dst-');

@@ -1,23 +1,24 @@
 import path from 'node:path';
 import type { Packages } from 'apm-schema';
-import log from 'electron-log/main';
+import { dialog } from 'electron';
 // eslint-disable-next-line no-restricted-imports -- ローカルリポジトリの packages.json は apm が書いたもので、パーサを通さない
 import { existsSync, readJson, rm } from 'fs-extra';
 import { convertV1PackageIds } from '../../shared/packageId';
 import { PackageState } from '../../types/packageState';
 import type { Installation } from '../installation';
-import { safeRemove } from '../safeRemove';
 import { writeJsonAtomic } from '../writeJsonAtomic';
-import { getIdDict } from './packageList';
+import { getIdDict, installedFileRegex } from './packageList';
 import type { ServiceContext } from './serviceContext';
+import { listFiles, trashFiles } from './trash';
 
-export type UninstallPackageResult = 'success' | 'removeFailed' | 'filesRemain';
+export type UninstallPackageResult =
+  'success' | 'canceled' | 'removeFailed' | 'filesRemain';
 
 /**
- * Removes the files of the package, removes it from the ledger, and (for
- * script-derived packages) removes it from the local packages.json.
- * 旧 src/renderer/main/package.ts の uninstallPackage の計算部分と同一の挙動
- * (削除失敗時のメッセージ表示は renderer 側の責務)。
+ * Moves the files of the package to the trash, removes it from the ledger, and
+ * (for script-derived packages) removes it from the local packages.json.
+ * Stops at the first file that cannot be removed, keeping the package in the
+ * ledger so that uninstalling again continues with the remaining files.
  * @param {ServiceContext} ctx - The service context.
  * @param {Installation} inst - The target installation.
  * @param {object} packageState - A package to uninstall.
@@ -28,18 +29,47 @@ export async function uninstallPackageFiles(
   inst: Installation,
   packageState: Pick<PackageState, 'id' | 'info'>,
 ): Promise<UninstallPackageResult> {
-  const filesToRemove = [];
-  for (const file of packageState.info.files) {
-    if (!file.isInstallOnly)
-      filesToRemove.push(path.join(inst.path, file.filename));
-  }
-
-  try {
-    await Promise.all(
-      filesToRemove.map((filePath) => safeRemove(filePath, inst.path)),
+  // 導入記録に無いパッケージは、プラグインとスクリプトのファイルがすべて無くなると
+  // 未導入とみなされ、アンインストールできなくなる。途中で失敗してもやり直せるよう、
+  // 最後に移す
+  const isDetectable = (filename: string) =>
+    Number(
+      installedFileRegex.test(path.posix.basename(filename)) &&
+        /^(\.|plugins|script(\/[^/]+)?)$/.test(path.posix.dirname(filename)),
     );
-  } catch (e) {
-    log.error(e);
+  const filenames = packageState.info.files
+    .filter((file) => !file.isInstallOnly)
+    .map((file) => file.filename)
+    .sort((a, b) => isDetectable(a) - isDetectable(b));
+
+  const trashed = await trashFiles(ctx.win, inst, filenames, {
+    message: 'ファイルを完全に削除しますか?',
+    onCancel: 'キャンセルすると、アンインストールを中止します。',
+  });
+  if (trashed.status === 'declined') {
+    await dialog.showMessageBox(ctx.win, {
+      title: 'アンインストールの中止',
+      message: 'アンインストールを中止しました。',
+      detail: ['まだ残っているファイル:', ...listFiles(trashed.remaining)].join(
+        '\n',
+      ),
+      type: 'info',
+    });
+    return 'canceled';
+  }
+  if (trashed.status === 'failed') {
+    await dialog.showMessageBox(ctx.win, {
+      title: 'エラー',
+      message: `「${trashed.filename}」を削除できなかったため、アンインストールを中止しました。`,
+      detail: [
+        'AviUtl を起動しているときは、終了してからもう一度アンインストールしてください。',
+        'それでも削除できないときは、次のファイルを手動で削除してから、もう一度アンインストールしてください。',
+        '',
+        'まだ残っているファイル:',
+        ...listFiles(trashed.remaining),
+      ].join('\n'),
+      type: 'error',
+    });
     return 'removeFailed';
   }
 

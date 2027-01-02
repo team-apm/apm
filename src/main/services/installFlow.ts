@@ -23,7 +23,7 @@ export type ArchiveResolution<TFailure extends string> =
  * @param {string} [flow.integrity] - The ssri integrity of the archive. Skips verification if falsy.
  * @param {string} [flow.corruptLogUrl] - The URL logged when the user refuses to re-download.
  * @param {() => Promise<ArchiveResolution<TFailure>>} flow.redownloadArchive - Re-resolves the archive after a verification failure.
- * @param {(archivePath: string) => Promise<boolean>} flow.install - Installs the archive and returns whether it succeeded.
+ * @param {(archivePath: string) => Promise<boolean | TFailure>} flow.install - Installs the archive and returns whether it succeeded, or a status of the caller.
  * @returns {Promise<'success' | 'corrupt' | 'installFailed' | TFailure>} The result status ('corrupt' = the user aborted after an integrity mismatch).
  */
 export async function runInstallFlow<TFailure extends string>(
@@ -33,7 +33,7 @@ export async function runInstallFlow<TFailure extends string>(
     integrity: string | undefined;
     corruptLogUrl: string | undefined;
     redownloadArchive: () => Promise<ArchiveResolution<TFailure>>;
-    install: (archivePath: string) => Promise<boolean>;
+    install: (archivePath: string) => Promise<boolean | TFailure>;
   },
 ): Promise<'success' | 'corrupt' | 'installFailed' | TFailure> {
   const resolved = await flow.resolveArchive();
@@ -98,7 +98,9 @@ export async function runInstallFlow<TFailure extends string>(
   }
 
   try {
-    return (await flow.install(archivePath)) ? 'success' : 'installFailed';
+    const result = await flow.install(archivePath);
+    if (typeof result === 'string') return result;
+    return result ? 'success' : 'installFailed';
   } catch (e) {
     log.error(e);
     return 'installFailed';

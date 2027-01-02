@@ -2,7 +2,6 @@ import path from 'node:path';
 import { copy, existsSync } from 'fs-extra';
 import type { SafeRelativePath } from '../shared/packageInfoValidation';
 import { resolveInside } from './apmPath';
-import { safeRemove } from './safeRemove';
 
 export type Files = {
   filename: SafeRelativePath;
@@ -64,19 +63,6 @@ export async function install(
         !(protectedPaths.has(path.resolve(dest)) && existsSync(dest)),
     });
   } else {
-    // Delete obsolete files
-    for (const file of files) {
-      if (
-        file.isObsolete &&
-        existsSync(path.join(installationPath, file.filename))
-      ) {
-        await safeRemove(
-          path.join(installationPath, file.filename),
-          installationPath,
-        );
-      }
-    }
-
     // Copying files (main body of the installation)
     const filesToCopy = [];
     const filesToInstall = files.filter((file) => !file.isObsolete);
