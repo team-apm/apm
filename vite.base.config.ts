@@ -12,8 +12,7 @@
 const assetBearingDependencies = [
   // path.join(__dirname, "mac"|"win"|"linux", arch, "7za") で実行ファイルを探す
   '7zip-bin',
-  // package.json の bin を __dirname 基準で resolve する(7zip-lite/7z.exe)
-  'win-7zip',
+  '7zip-bin-full',
 ];
 
 /** Rollup の external にするもの(= バンドルから外し、node_modules ごと同梱する)。 */

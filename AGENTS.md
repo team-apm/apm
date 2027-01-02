@@ -55,9 +55,10 @@ PR 前に上記 3 つ(lint / lint:ts / test)がすべて緑であること。
 
 固定を読む道具は 3 つあり、それぞれ自分の設定ファイルしか読まない。dependabot は `.github/dependabot.yml` の `ignore`、ncu は `.ncurc.json` の `reject`、merge-gate は `.github/merge-policy.json` の `dependabot.pinned` を読む。ncu は `target` を minor にしてあるので、どの依存も major には上げない。ただし 0.x の依存(`trpc-electron` など)は minor でも破壊的変更が入りうるのに、ncu も dependabot も止めない。止めるなら、この表に行を足す。理由はこの表にだけ書き、設定ファイルには書かない。表の「依存」「止め方」列と 3 つの設定ファイルが揃っているかは `yarn lint`(`scripts/checkDependencyPins.mjs`)が確かめる。
 
-| 依存            | 止め方                                            | 理由                                                                                                                                                                  |
-| --------------- | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `monaco-editor` | 完全固定。ncu は上げない。merge-gate は判断に回す | 0.x なので、minor でも破壊的変更が入りうる。`vite.plugins.config.ts` が `min/vs` を丸ごと同梱しており、`MONACO_EXCLUDED` が古くなると、ビルドは通るのに起動時に落ちる |
+| 依存            | 止め方                                            | 理由                                                                                                                                                                                                                                                                            |
+| --------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `7zip-bin-full` | ncu は上げない。merge-gate は判断に回す           | npm に公開している人が、公式の 7-Zip の実行ファイルを入れ直して配っている。Windows 版に同梱する `7z.exe` と `7z.dll` の SHA-256 が、公式のインストーラに入っているものと一致するかを確かめてからマージする。dependabot の minor と patch は、ほかの依存と同じ PR にまとめて届く |
+| `monaco-editor` | 完全固定。ncu は上げない。merge-gate は判断に回す | 0.x なので、minor でも破壊的変更が入りうる。`vite.plugins.config.ts` が `min/vs` を丸ごと同梱しており、`MONACO_EXCLUDED` が古くなると、ビルドは通るのに起動時に落ちる                                                                                                           |
 
 ## 作業スタイル
 
@@ -118,7 +119,7 @@ PR 前に上記 3 つ(lint / lint:ts / test)がすべて緑であること。
 - `src/shared` は renderer からも import するので、fs などの副作用は呼び出し側から関数の引数で渡す(前例: `validateDataUrls` の `fileExists`、`getInstalledVersionOfPackage` の `filesExist`)。lint が止めるのは `src/shared` からの直接の import だけで、**npm パッケージの中で Node の fs などを使っているものは lint では止まらない**(renderer のビルドが落ちて初めて分かる)。`src/shared` に npm パッケージを足すときは、renderer で動くかを確かめる
 - trpc-electron(electron-trpc の tRPC 11 対応フォーク。0.7.1 までの本家は tRPC 11 非互換)は falsy なトップレベル入力(`false` / `0` / `''`)を `undefined` に変換する(main ハンドラが `input: g ? deserialize(g) : void 0` と真偽値評価しているため)。tRPC procedure の入力にプリミティブの boolean / number を直接渡さず、必ずオブジェクトで包む(`{ update: boolean }` 等)
 - 外から読んだ JSON は、読んだ直後に `src/shared/parse/` の `parse*` に通す(`parsePackagesFile` など)。返す形はファイルごとに違い、`Verified*` 型を返すのは `parsePackagesFile` と `parseCoreFile` の 2 つだけ。不正な値を throw で止めるか、`rejected` などに分けて返すかも揃っていない
-- **バンドルできない依存がある**(一覧は `vite.base.config.ts`)。自身の `__dirname` からファイルを読むもの(`7zip-bin` / `win-7zip` の実行ファイル)で、external にして `node_modules` ごと同梱する
+- **バンドルできない依存がある**(一覧は `vite.base.config.ts`)。自身の `__dirname` からファイルを読むもの(`7zip-bin` / `7zip-bin-full` の実行ファイル)で、external にして `node_modules` ごと同梱する
 - 上の一覧から漏れるとパッケージ版だけが `MODULE_NOT_FOUND` で落ちるが、**Electron が main のロード例外をダイアログに出すため stderr には何も出ず「窓が開かない」としか見えない**。`assertExternals` プラグインが静的 import(`chunk.imports`)と出力コードの生 `require()` の両方を見てビルド時に落とすので、そのエラーが出たら「バンドルできるよう静的 import に直す」か「一覧に足す」かを選ぶ。外部化した依存がさらに実行時に require する依存は external にせず同梱一覧にだけ足す(external にするとバンドル内の別の import まで外部化される)
 - **UI 要素の `id` は E2E のセレクタ契約**(`#install-package` / `#uninstall-package` / `#check-packages-list` / `#clear-cache` / `#install-aviutl` / `#installation-path` / `#packages-list` / `#data-url` / `#set-data-url` ほか)。見た目のリファクタで消しても PR 前の 3 コマンド(lint / lint:ts / test)は緑のままで、気づくのは Windows の `yarn package` → `yarn test:e2e` を通したときになる。CI では `e2e.yml` が PR ごとに Windows で同じ 2 コマンドを走らせる。手元で確かめるには同じ 2 コマンドが要る
 - renderer のエントリは `index.html` の `<script type="module">` で、webpack plugin のような JS 自動注入は無い。窓を追加するときは forge.config.ts の `renderer[]` と `vite.renderer.config.ts` の `SOURCE_DIRS` の両方に足す(前者だけだとビルドが「Unknown renderer entry point」で落ちる)

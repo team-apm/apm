@@ -1,4 +1,4 @@
 {
   "target": "minor",
-  "reject": ["monaco-editor"]
+  "reject": ["7zip-bin-full", "monaco-editor"]
 }
