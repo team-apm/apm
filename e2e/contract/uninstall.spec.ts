@@ -107,6 +107,28 @@ test('ほかのインストール済みパッケージも使うファイルは�
     },
   }));
 
+test('手動で入れたパッケージのプラグインをほかのパッケージも使っていても、専用のファイルは削除できる', ({
+  contract,
+}) =>
+  contract({
+    packages: {
+      A: { files: [{ filename: 'shared.auf' }, { filename: 'a.dll' }] },
+      B: { files: [{ filename: 'shared.auf' }] },
+    },
+    before: {
+      'apm.json': ledger({ 'e2e/B': '1.0' }),
+      'a.dll': 'a',
+      'shared.auf': 'shared',
+    },
+    operate: async (apm) => {
+      await expect(apm.row('A')).toContainText(
+        '他バージョンがインストール済み',
+      );
+      await apm.uninstall('A');
+    },
+    after: { 'apm.json': ledger({ 'e2e/B': '1.0' }), 'shared.auf': 'shared' },
+  }));
+
 // 望ましい動作: 記録にあるパッケージは、カタログに無くても一覧に出て削除できる
 test('[約束違反] カタログから消えたパッケージは一覧に出ず、削除できない', ({
   contract,
