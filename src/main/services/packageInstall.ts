@@ -8,7 +8,7 @@ import { buildInstallerArgs } from '../../shared/installerArgs';
 import { isObsolete } from '../../shared/packageFiles';
 import { PackageState } from '../../types/packageState';
 import { isParent } from '../apmPath';
-import { install, verifyFilesByCount } from '../install';
+import { hasRequiredFiles, install } from '../install';
 import type { Installation } from '../installation';
 import { unzipOrMove } from '../unzip';
 import { openBrowser } from './browser';
@@ -80,7 +80,7 @@ export async function installPackageArchive(
         buildInstallerArgs(packageState.info.installArg, inst.path),
       );
 
-      installResult = verifyFilesByCount(inst.path, packageState.info.files);
+      installResult = hasRequiredFiles(inst.path, packageState.info.files);
     } else {
       const trashed = await trashFiles(
         win,

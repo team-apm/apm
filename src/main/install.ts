@@ -17,7 +17,7 @@ export type Files = {
  * @param {object[]} files - An array of the files to be installed.
  * @returns {boolean} Whether all the required files exist.
  */
-export function verifyFilesByCount(installationPath: string, files: Files) {
+export function hasRequiredFiles(installationPath: string, files: Files) {
   return files
     .filter(isRequired)
     .every((file) => existsSync(path.join(installationPath, file.filename)));
@@ -85,7 +85,7 @@ export async function install(
     );
   }
 
-  if (!verifyFilesByCount(installationPath, files)) {
+  if (!hasRequiredFiles(installationPath, files)) {
     throw new Error('Could not verify that the files was installed.');
   }
 }

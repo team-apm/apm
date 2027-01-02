@@ -10,9 +10,9 @@ import {
 } from 'fs-extra';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { SafeRelativePath } from '../shared/packageInfoValidation';
-import { install, verifyFilesByCount } from './install';
+import { hasRequiredFiles, install } from './install';
 
-// 旧 src/renderer/main/common.ts の install / verifyFilesByCount の特性化テスト
+// 旧 src/renderer/main/common.ts の install / hasRequiredFiles の特性化テスト
 
 const tempDirs: string[] = [];
 
@@ -31,26 +31,26 @@ afterEach(async () => {
   await Promise.all(tempDirs.splice(0).map((dir) => remove(dir)));
 });
 
-describe('verifyFilesByCount', () => {
+describe('hasRequiredFiles', () => {
   it('通常ファイルがすべて存在すれば true', async () => {
     const inst = await makeTempDir('apm-verify-');
     await writeFile(path.join(inst, 'a.auf'), '');
     expect(
-      verifyFilesByCount(inst, [{ filename: 'a.auf' as SafeRelativePath }]),
+      hasRequiredFiles(inst, [{ filename: 'a.auf' as SafeRelativePath }]),
     ).toBe(true);
   });
 
   it('通常ファイルが欠けていれば false', async () => {
     const inst = await makeTempDir('apm-verify-');
     expect(
-      verifyFilesByCount(inst, [{ filename: 'a.auf' as SafeRelativePath }]),
+      hasRequiredFiles(inst, [{ filename: 'a.auf' as SafeRelativePath }]),
     ).toBe(false);
   });
 
   it('isUninstallOnly と isObsolete のファイルは数えない', async () => {
     const inst = await makeTempDir('apm-verify-');
     expect(
-      verifyFilesByCount(inst, [
+      hasRequiredFiles(inst, [
         { filename: 'old.auf' as SafeRelativePath, isObsolete: true },
         { filename: 'readme.txt' as SafeRelativePath, isUninstallOnly: true },
       ]),
