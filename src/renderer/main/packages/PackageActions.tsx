@@ -261,7 +261,11 @@ function PackageActions({
 
     // 無効化せず理由を出すのは、選択なし・インストール先未設定と同じ形に揃えるため。
     // 手動インストール済みは記録に無いだけでファイルは在るので、弾かない
-    if (uninstalledPackage.installationStatus === states.notInstalled) {
+    // 他バージョンがインストール済みなら、あるファイルはすべてほかのパッケージのもの
+    if (
+      uninstalledPackage.installationStatus === states.notInstalled ||
+      uninstalledPackage.installationStatus === states.otherInstalled
+    ) {
       uninstall.finish('インストールされていません。', 'danger');
       return;
     }

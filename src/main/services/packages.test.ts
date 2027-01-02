@@ -1594,6 +1594,26 @@ describe('packages service', () => {
       expect(await ledger2.hasPackage('a/b')).toBe(false);
     });
 
+    it('消している間に apm.json が書き戻されても、書き戻された記録を失わない', async () => {
+      await writeFile(path.join(installationPath, 'a.auf'), 'a');
+      const ledger = await Ledger.load(installationPath);
+      await ledger.addPackage('a/b' as PackageId, '1.0');
+      const file = path.join(installationPath, 'apm.json');
+      const restored = await readJson(file);
+      restored.packages['x/restored'] = { id: 'x/restored', version: '1.0' };
+      const trashItem = mocks.trashItem.getMockImplementation()!;
+      mocks.trashItem.mockImplementation(async (target: string) => {
+        await trashItem(target);
+        await writeJson(file, restored);
+      });
+
+      expect(await uninstall([{ filename: 'a.auf' }])).toBe('success');
+
+      expect(Object.keys((await readJson(file)).packages)).toEqual([
+        'x/restored',
+      ]);
+    });
+
     it('isInstallOnly のファイルは削除しない', async () => {
       await writeFile(path.join(installationPath, 'keep.txt'), 'x');
       const ledger = await Ledger.load(installationPath);

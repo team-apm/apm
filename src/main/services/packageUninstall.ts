@@ -8,7 +8,7 @@ import { convertV1PackageIds } from '../../shared/packageId';
 import { PackageState } from '../../types/packageState';
 import type { Installation } from '../installation';
 import { writeJsonAtomic } from '../writeJsonAtomic';
-import { getIdDict } from './packageList';
+import { getIdDict, getPackages } from './packageList';
 import type { ServiceContext } from './serviceContext';
 import { listFiles, trashFiles } from './trash';
 
@@ -16,8 +16,9 @@ export type UninstallPackageResult =
   'success' | 'canceled' | 'removeFailed' | 'filesRemain';
 
 /**
- * Moves the files of the package to the trash, removes it from the ledger, and
- * (for script-derived packages) removes it from the local packages.json.
+ * Moves the files of the package to the trash, except those that other recorded
+ * packages use. Then removes the package from the ledger and, if it is derived
+ * from a script, from the local packages.json.
  * Stops at the first file that cannot be removed, keeping the package in the
  * ledger so that uninstalling again continues with the remaining files.
  * @param {ServiceContext} ctx - The service context.
@@ -30,7 +31,13 @@ export async function uninstallPackageFiles(
   inst: Installation,
   packageState: Pick<PackageState, 'id' | 'info'>,
 ): Promise<UninstallPackageResult> {
-  const filenames = filesToRemove(packageState);
+  const recorded = await (await inst.ledger()).getPackages();
+  const filenames = filesToRemove(
+    packageState,
+    (await getPackages(ctx, inst)).filter(
+      ({ id }) => id !== packageState.id && Object.hasOwn(recorded, id),
+    ),
+  );
   const trashed = await trashFiles(ctx.win, inst, filenames, {
     message: 'ファイルを完全に削除しますか?',
     onCancel: 'キャンセルすると、アンインストールを中止します。',
@@ -62,8 +69,8 @@ export async function uninstallPackageFiles(
     return 'removeFailed';
   }
 
-  const ledger = await inst.ledger();
-  await ledger.removePackage(packageState.id);
+  // 消している間に apm.json が書き戻されることがあるので、読みなおしてから書く
+  await (await inst.ledger()).removePackage(packageState.id);
 
   const result: UninstallPackageResult = filenames.some((name) =>
     existsSync(path.join(inst.path, name)),
