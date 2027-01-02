@@ -28,6 +28,10 @@ const typeForExtention = {
 };
 type aviutlExtention = keyof typeof typeForExtention;
 
+/** Names of the files that tell whether a package is installed. */
+export const installedFileRegex =
+  /^(?!exedit).*\.(auf|aui|auo|auc|aul|anm|obj|cam|tra|scn|lua)$/;
+
 /**
  * Detects package types from the extensions of the files.
  * @param {object[]} files - A list of files of the package.
