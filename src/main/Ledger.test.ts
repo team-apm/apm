@@ -249,8 +249,13 @@ describe('Ledger', () => {
         const time = new Date('2026-01-01T00:00:00Z');
         await fsPromises.utimes(jsonPath, time, time);
         await Ledger.load(installationPath);
-        await writeJson(jsonPath, recorded);
-        await fsPromises.utimes(jsonPath, time, time);
+        const { ctimeMs } = await fsPromises.stat(jsonPath);
+        // 1 回だけ書き戻す形にしないのは、Windows では ctime の刻みが粗く、
+        // 直前の書き込みと同じ値になって見分けられないことがあるため
+        do {
+          await writeJson(jsonPath, recorded);
+          await fsPromises.utimes(jsonPath, time, time);
+        } while ((await fsPromises.stat(jsonPath)).ctimeMs === ctimeMs);
 
         const ledger = await Ledger.load(installationPath);
 
