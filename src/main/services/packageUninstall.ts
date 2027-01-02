@@ -3,21 +3,22 @@ import type { Packages } from 'apm-schema';
 import { dialog } from 'electron';
 // eslint-disable-next-line no-restricted-imports -- ローカルリポジトリの packages.json は apm が書いたもので、パーサを通さない
 import { existsSync, readJson, rm } from 'fs-extra';
-import { filesToRemove } from '../../shared/packageFiles';
+import { planUninstall } from '../../shared/packageFiles';
 import { convertV1PackageIds } from '../../shared/packageId';
 import { PackageState } from '../../types/packageState';
 import type { Installation } from '../installation';
 import { writeJsonAtomic } from '../writeJsonAtomic';
-import { getIdDict } from './packageList';
+import { getIdDict, getPackages } from './packageList';
 import type { ServiceContext } from './serviceContext';
 import { listFiles, trashFiles } from './trash';
 
 export type UninstallPackageResult =
-  'success' | 'canceled' | 'removeFailed' | 'filesRemain';
+  'success' | 'notInstalled' | 'canceled' | 'removeFailed' | 'filesRemain';
 
 /**
- * Moves the files of the package to the trash, removes it from the ledger, and
- * (for script-derived packages) removes it from the local packages.json.
+ * Moves the files of the package to the trash, except those that other recorded
+ * packages use. Then removes the package from the ledger and, if it is derived
+ * from a script, from the local packages.json.
  * Stops at the first file that cannot be removed, keeping the package in the
  * ledger so that uninstalling again continues with the remaining files.
  * @param {ServiceContext} ctx - The service context.
@@ -30,8 +31,18 @@ export async function uninstallPackageFiles(
   inst: Installation,
   packageState: Pick<PackageState, 'id' | 'info'>,
 ): Promise<UninstallPackageResult> {
-  const filenames = filesToRemove(packageState);
-  const trashed = await trashFiles(ctx.win, inst, filenames, {
+  const recorded = await (await inst.ledger()).getPackages();
+  const { remove, possiblyUnused } = planUninstall(
+    packageState,
+    await getPackages(ctx, inst),
+    recorded,
+  );
+  const anyExists = () =>
+    remove.some((name) => existsSync(path.join(inst.path, name)));
+  if (!Object.hasOwn(recorded, packageState.id) && !anyExists())
+    return 'notInstalled';
+
+  const trashed = await trashFiles(ctx.win, inst, remove, {
     message: 'ファイルを完全に削除しますか?',
     onCancel: 'キャンセルすると、アンインストールを中止します。',
   });
@@ -62,19 +73,34 @@ export async function uninstallPackageFiles(
     return 'removeFailed';
   }
 
-  const result: UninstallPackageResult = filenames.some((name) =>
-    existsSync(path.join(inst.path, name)),
-  )
+  const result: UninstallPackageResult = anyExists()
     ? 'filesRemain'
     : 'success';
 
-  const ledger = await inst.ledger();
-  await ledger.removePackage(packageState.id);
+  // 消している間に apm.json が書き戻されることがあるので、読みなおしてから書く
+  await (await inst.ledger()).removePackage(packageState.id);
 
   // スクリプト由来のパッケージはローカル packages.json からも削除する
   // (旧 renderer 側 parseJson.removePackage の呼び出しと同一の挙動)
   if (result === 'success' && packageState.id.startsWith('script_')) {
     await removeScriptPackage(ctx, inst, packageState.id);
+  }
+
+  const kept = possiblyUnused.filter((name) =>
+    existsSync(path.join(inst.path, name)),
+  );
+  if (kept.length > 0) {
+    await dialog.showMessageBox(ctx.win, {
+      title: '残したファイル',
+      message: 'ほかのパッケージが使っている可能性があるファイルを残しました。',
+      detail: [
+        'そのパッケージが最新のバージョンでないため、使っているかどうかを確認できませんでした。',
+        '',
+        '残したファイル:',
+        ...listFiles(kept),
+      ].join('\n'),
+      type: 'info',
+    });
   }
   return result;
 }

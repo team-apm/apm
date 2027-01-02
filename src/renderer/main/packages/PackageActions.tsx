@@ -290,7 +290,9 @@ function PackageActions({
     } else {
       // 途中まで移したファイルがあると、導入の状態が変わっている
       invalidatePackages();
-      if (result === 'canceled')
+      if (result === 'notInstalled')
+        uninstall.finish('インストールされていません。', 'danger');
+      else if (result === 'canceled')
         uninstall.finish('アンインストールがキャンセルされました。', 'info');
       else uninstall.finish('エラーが発生しました。', 'danger');
     }

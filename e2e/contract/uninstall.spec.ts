@@ -80,10 +80,7 @@ test('[約束違反] isDirectory のフォルダに利用者が足したファ�
     after: { 'apm.json': ledger({}), 'script/': null },
   }));
 
-// 望ましい動作: ほかの導入済みパッケージが使うファイルは残す(#2632)
-test('[約束違反] ほかの導入済みパッケージと共有するファイルも消える', ({
-  contract,
-}) =>
+test('ほかのインストール済みパッケージも使うファイルは残る', ({ contract }) =>
   contract({
     packages: {
       A: { files: [{ filename: 'a.auf' }, { filename: 'shared.auf' }] },
@@ -97,11 +94,65 @@ test('[約束違反] ほかの導入済みパッケージと共有するファ�
     },
     operate: async (apm) => {
       await apm.uninstall('A');
-      await expect(apm.row('B')).toContainText(
-        'インストール済み（未導入ファイルあり）',
+      await expect(apm.row('B')).toContainText('インストール済み: 1.0');
+      await expect(apm.row('A')).toContainText(
+        '他バージョンがインストール済み',
       );
+      await apm.uninstall('A', 'インストールされていません。');
     },
-    after: { 'apm.json': ledger({ 'e2e/B': '1.0' }), 'b.auf': 'b 1.0' },
+    after: {
+      'apm.json': ledger({ 'e2e/B': '1.0' }),
+      'b.auf': 'b 1.0',
+      'shared.auf': 'shared',
+    },
+  }));
+
+test('古いバージョンを使うパッケージと共有するファイルは残し、残したことを知らせる', ({
+  contract,
+}) =>
+  contract({
+    packages: {
+      A: { files: [{ filename: 'a.auf' }, { filename: 'shared.auf' }] },
+      B: {
+        latestVersion: '2.0',
+        files: [{ filename: 'b.auf' }, { filename: 'shared.auf' }],
+      },
+    },
+    before: {
+      'apm.json': ledger({ 'e2e/A': '1.0', 'e2e/B': '1.0' }),
+      'a.auf': 'a 1.0',
+      'b.auf': 'b 1.0',
+      'shared.auf': 'shared',
+    },
+    dialogs: [['使っている可能性があるファイルを残しました', 'OK']],
+    operate: (apm) => apm.uninstall('A'),
+    after: {
+      'apm.json': ledger({ 'e2e/B': '1.0' }),
+      'b.auf': 'b 1.0',
+      'shared.auf': 'shared',
+    },
+  }));
+
+test('手動で入れたパッケージのプラグインをほかのパッケージも使っていても、専用のファイルは削除できる', ({
+  contract,
+}) =>
+  contract({
+    packages: {
+      A: { files: [{ filename: 'shared.auf' }, { filename: 'a.dll' }] },
+      B: { files: [{ filename: 'shared.auf' }] },
+    },
+    before: {
+      'apm.json': ledger({ 'e2e/B': '1.0' }),
+      'a.dll': 'a',
+      'shared.auf': 'shared',
+    },
+    operate: async (apm) => {
+      await expect(apm.row('A')).toContainText(
+        '他バージョンがインストール済み',
+      );
+      await apm.uninstall('A');
+    },
+    after: { 'apm.json': ledger({ 'e2e/B': '1.0' }), 'shared.auf': 'shared' },
   }));
 
 // 望ましい動作: 記録にあるパッケージは、カタログに無くても一覧に出て削除できる
