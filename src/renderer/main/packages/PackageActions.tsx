@@ -261,11 +261,7 @@ function PackageActions({
 
     // 無効化せず理由を出すのは、選択なし・インストール先未設定と同じ形に揃えるため。
     // 手動インストール済みは記録に無いだけでファイルは在るので、弾かない
-    // 他バージョンがインストール済みなら、あるファイルはすべてほかのパッケージのもの
-    if (
-      uninstalledPackage.installationStatus === states.notInstalled ||
-      uninstalledPackage.installationStatus === states.otherInstalled
-    ) {
+    if (uninstalledPackage.installationStatus === states.notInstalled) {
       uninstall.finish('インストールされていません。', 'danger');
       return;
     }
@@ -294,7 +290,9 @@ function PackageActions({
     } else {
       // 途中まで移したファイルがあると、導入の状態が変わっている
       invalidatePackages();
-      if (result === 'canceled')
+      if (result === 'notInstalled')
+        uninstall.finish('インストールされていません。', 'danger');
+      else if (result === 'canceled')
         uninstall.finish('アンインストールがキャンセルされました。', 'info');
       else uninstall.finish('エラーが発生しました。', 'danger');
     }

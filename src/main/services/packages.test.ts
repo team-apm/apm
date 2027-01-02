@@ -1614,6 +1614,14 @@ describe('packages service', () => {
       ]);
     });
 
+    it('導入記録に無くても、消すファイルがあれば消し、無ければ「未導入」を返す', async () => {
+      await writeFile(path.join(installationPath, 'a.dll'), 'a');
+
+      expect(await uninstall([{ filename: 'a.dll' }])).toBe('success');
+      expect(await readdir(trash)).toContain('a.dll');
+      expect(await uninstall([{ filename: 'a.dll' }])).toBe('notInstalled');
+    });
+
     it('isInstallOnly のファイルは削除しない', async () => {
       await writeFile(path.join(installationPath, 'keep.txt'), 'x');
       const ledger = await Ledger.load(installationPath);

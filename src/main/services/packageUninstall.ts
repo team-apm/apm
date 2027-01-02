@@ -13,7 +13,7 @@ import type { ServiceContext } from './serviceContext';
 import { listFiles, trashFiles } from './trash';
 
 export type UninstallPackageResult =
-  'success' | 'canceled' | 'removeFailed' | 'filesRemain';
+  'success' | 'notInstalled' | 'canceled' | 'removeFailed' | 'filesRemain';
 
 /**
  * Moves the files of the package to the trash, except those that other recorded
@@ -38,6 +38,11 @@ export async function uninstallPackageFiles(
       ({ id }) => id !== packageState.id && Object.hasOwn(recorded, id),
     ),
   );
+  const anyExists = () =>
+    filenames.some((name) => existsSync(path.join(inst.path, name)));
+  if (!Object.hasOwn(recorded, packageState.id) && !anyExists())
+    return 'notInstalled';
+
   const trashed = await trashFiles(ctx.win, inst, filenames, {
     message: 'ファイルを完全に削除しますか?',
     onCancel: 'キャンセルすると、アンインストールを中止します。',
@@ -69,9 +74,7 @@ export async function uninstallPackageFiles(
     return 'removeFailed';
   }
 
-  const result: UninstallPackageResult = filenames.some((name) =>
-    existsSync(path.join(inst.path, name)),
-  )
+  const result: UninstallPackageResult = anyExists()
     ? 'filesRemain'
     : 'success';
 
