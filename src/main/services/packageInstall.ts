@@ -5,10 +5,14 @@ import { app, shell, type BrowserWindow } from 'electron';
 import log from 'electron-log/main';
 import { existsSync, readdir as fsReaddir } from 'fs-extra';
 import { buildInstallerArgs } from '../../shared/installerArgs';
-import { isObsolete } from '../../shared/packageFiles';
 import { PackageState } from '../../types/packageState';
 import { isParent } from '../apmPath';
-import { hasRequiredFiles, install } from '../install';
+import {
+  assertInstalled,
+  copyFiles,
+  hasRequiredFiles,
+  readInstallPlan,
+} from '../install';
 import type { Installation } from '../installation';
 import { unzipOrMove } from '../unzip';
 import { openBrowser } from './browser';
@@ -82,21 +86,19 @@ export async function installPackageArchive(
 
       installResult = hasRequiredFiles(inst.path, packageState.info.files);
     } else {
-      const trashed = await trashFiles(
-        win,
-        inst,
-        packageState.info.files.filter(isObsolete).map((file) => file.filename),
-        {
-          message: '前のバージョンのファイルを完全に削除しますか?',
-          onCancel: 'キャンセルすると、更新を中止します。',
-        },
-      );
+      const { files } = packageState.info;
+      const plan = readInstallPlan(unzippedPath, inst.path, files);
+      const trashed = await trashFiles(win, inst, plan.remove, {
+        message: '前のバージョンのファイルを完全に削除しますか?',
+        onCancel: 'キャンセルすると、更新を中止します。',
+      });
       if (trashed.status === 'declined') return 'updateCanceled';
       if (trashed.status === 'failed')
         throw new Error(
           `Failed to remove an obsolete file: ${trashed.filename}`,
         );
-      await install(unzippedPath, inst.path, packageState.info.files);
+      await copyFiles(unzippedPath, inst.path, plan.copy);
+      assertInstalled(inst.path, files);
       installResult = true;
     }
   } catch (e) {

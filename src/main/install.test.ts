@@ -10,7 +10,14 @@ import {
 } from 'fs-extra';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { SafeRelativePath } from '../shared/packageInfoValidation';
-import { hasRequiredFiles, install } from './install';
+import {
+  assertInstalled,
+  copyFiles,
+  hasRequiredFiles,
+  installProgram,
+  readInstallPlan,
+  type Files,
+} from './install';
 
 // 旧 src/renderer/main/common.ts の install / hasRequiredFiles の特性化テスト
 
@@ -58,6 +65,11 @@ describe('hasRequiredFiles', () => {
   });
 });
 
+const install = async (src: string, inst: string, files: Files) => {
+  await copyFiles(src, inst, readInstallPlan(src, inst, files).copy);
+  assertInstalled(inst, files);
+};
+
 describe('install', () => {
   it('isProgram はフォルダ全体をコピーする', async () => {
     const src = await makeTempDir('apm-install-src-');
@@ -65,12 +77,9 @@ describe('install', () => {
     await writeFile(path.join(src, 'aviutl.exe'), 'exe');
     await writeFile(path.join(src, 'readme.txt'), 'readme');
 
-    await install(
-      src,
-      inst,
-      [{ filename: 'aviutl.exe' as SafeRelativePath }],
-      true,
-    );
+    await installProgram(src, inst, [
+      { filename: 'aviutl.exe' as SafeRelativePath },
+    ]);
 
     expect(await readFile(path.join(inst, 'aviutl.exe'), 'utf8')).toBe('exe');
     expect(await pathExists(path.join(inst, 'readme.txt'))).toBe(true);
@@ -85,15 +94,10 @@ describe('install', () => {
     await writeFile(path.join(src, 'exedit.ini'), 'default settings');
     await writeFile(path.join(inst, 'exedit.ini'), 'user settings');
 
-    await install(
-      src,
-      inst,
-      [
-        { filename: 'exedit.auf' as SafeRelativePath },
-        { filename: 'exedit.ini' as SafeRelativePath, isUninstallOnly: true },
-      ],
-      true,
-    );
+    await installProgram(src, inst, [
+      { filename: 'exedit.auf' as SafeRelativePath },
+      { filename: 'exedit.ini' as SafeRelativePath, isUninstallOnly: true },
+    ]);
 
     expect(await readFile(path.join(inst, 'exedit.ini'), 'utf8')).toBe(
       'user settings',
@@ -109,12 +113,9 @@ describe('install', () => {
     const inst = await makeTempDir('apm-install-dst-');
     await writeFile(path.join(src, 'exedit.ini'), 'default settings');
 
-    await install(
-      src,
-      inst,
-      [{ filename: 'exedit.ini' as SafeRelativePath, isUninstallOnly: true }],
-      true,
-    );
+    await installProgram(src, inst, [
+      { filename: 'exedit.ini' as SafeRelativePath, isUninstallOnly: true },
+    ]);
 
     expect(await readFile(path.join(inst, 'exedit.ini'), 'utf8')).toBe(
       'default settings',
@@ -195,15 +196,10 @@ describe('install', () => {
     await writeFile(path.join(src, 'aviutl.exe'), 'exe');
 
     await expect(
-      install(
-        src,
-        inst,
-        [
-          { filename: 'aviutl.exe' as SafeRelativePath },
-          { filename: 'exedit.auf' as SafeRelativePath },
-        ],
-        true,
-      ),
+      installProgram(src, inst, [
+        { filename: 'aviutl.exe' as SafeRelativePath },
+        { filename: 'exedit.auf' as SafeRelativePath },
+      ]),
     ).rejects.toThrow('Could not verify that the files was installed.');
   });
 
