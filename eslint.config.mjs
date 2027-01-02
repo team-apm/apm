@@ -160,6 +160,28 @@ export default config(
     },
   },
   {
+    // 印の名前は動作と合っていないので、意味を読み違えやすい。parsePackagesXml は
+    // 旧形式のデータを今の形に直す側なので除く
+    files: ['src/**/*.ts', 'src/**/*.tsx'],
+    ignores: [
+      '**/*.test.ts',
+      '**/*.test.tsx',
+      'src/shared/packageFiles.ts',
+      'src/shared/parsePackagesXml.ts',
+    ],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            'MemberExpression[property.name=/^is(InstallOnly|UninstallOnly|Obsolete)$/]',
+          message:
+            'ファイルの印は src/shared/packageFiles.ts の関数(isShared / keepsExisting / isObsolete / isRequired)で読んでください。',
+        },
+      ],
+    },
+  },
+  {
     // テストは書き込んだ結果を確かめるために読むので対象外
     files: ['src/main/**/*.ts'],
     ignores: ['**/*.test.ts'],

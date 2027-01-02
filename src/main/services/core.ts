@@ -11,7 +11,7 @@ import {
   type VerifiedProgram,
 } from '../../shared/parse/coreFile';
 import type Config from '../Config';
-import { install, verifyFilesByCount } from '../install';
+import { hasRequiredFiles, install } from '../install';
 import type { Installation } from '../installation';
 import { checkIntegrity } from '../integrity';
 import Ledger from '../Ledger';
@@ -159,7 +159,7 @@ export async function getInstalledVersionTexts(
     for (const program of ['aviutl', 'exedit'] as const) {
       const progInfo: VerifiedProgram = coreInfo[program];
       const installedVersion = (await ledger.getCore(program)) ?? null;
-      const filesVerified = verifyFilesByCount(inst.path, progInfo.files);
+      const filesVerified = hasRequiredFiles(inst.path, progInfo.files);
       texts[program] = installedVersionText(
         installedVersion,
         progInfo.latestVersion,

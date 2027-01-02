@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { copy, existsSync } from 'fs-extra';
+import { isObsolete, isRequired, keepsExisting } from '../shared/packageFiles';
 import type { SafeRelativePath } from '../shared/packageInfoValidation';
 import { resolveInside } from './apmPath';
 
@@ -11,23 +12,15 @@ export type Files = {
 }[];
 
 /**
- * Verifys files by count.
+ * Verifies that all the required files exist.
  * @param {string} installationPath - An installation path.
  * @param {object[]} files - An array of the files to be installed.
- * @returns {boolean} Whether all files exist.
+ * @returns {boolean} Whether all the required files exist.
  */
-export function verifyFilesByCount(installationPath: string, files: Files) {
-  let filesCount = 0;
-  let existCount = 0;
-  for (const file of files) {
-    if (!file.isUninstallOnly && !file.isObsolete) {
-      filesCount++;
-      if (existsSync(path.join(installationPath, file.filename))) {
-        existCount++;
-      }
-    }
-  }
-  return filesCount === existCount;
+export function hasRequiredFiles(installationPath: string, files: Files) {
+  return files
+    .filter(isRequired)
+    .every((file) => existsSync(path.join(installationPath, file.filename)));
 }
 
 /**
@@ -55,7 +48,7 @@ export async function install(
     // 丸ごとコピーであることが配置の前提になっているため
     const protectedPaths = new Set(
       files
-        .filter((file) => file.isUninstallOnly)
+        .filter(keepsExisting)
         .map((file) => path.resolve(installationPath, file.filename)),
     );
     await copy(unzippedPath, installationPath, {
@@ -65,7 +58,7 @@ export async function install(
   } else {
     // Copying files (main body of the installation)
     const filesToCopy = [];
-    const filesToInstall = files.filter((file) => !file.isObsolete);
+    const filesToInstall = files.filter((file) => !isObsolete(file));
     for (const file of filesToInstall) {
       const filePath = [
         // archivePath もリモート由来。展開ディレクトリの外(任意のローカル
@@ -81,7 +74,7 @@ export async function install(
         // 外を指していないか確かめてから書き込む
         resolveInside(installationPath, file.filename),
       ];
-      if (file.isUninstallOnly) {
+      if (keepsExisting(file)) {
         if (existsSync(filePath[0]) && !existsSync(filePath[1]))
           filesToCopy.push(filePath);
       } else filesToCopy.push(filePath);
@@ -92,7 +85,7 @@ export async function install(
     );
   }
 
-  if (!verifyFilesByCount(installationPath, files)) {
+  if (!hasRequiredFiles(installationPath, files)) {
     throw new Error('Could not verify that the files was installed.');
   }
 }

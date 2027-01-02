@@ -6,6 +6,7 @@ import log from 'electron-log/main';
 import { existsSync, readdir as fsReaddir, readJson, statSync } from 'fs-extra';
 import { asyncFlatMap } from '../../shared/asyncFlatMap';
 import { states } from '../../shared/packageDisplay';
+import { installedFileRegex } from '../../shared/packageFiles';
 import {
   convertV1LedgerPackages,
   convertV1PackageIds,
@@ -17,7 +18,6 @@ import {
   detectPackageTypes,
   getInstalledVersionOfPackage,
   getManuallyInstalledFiles,
-  installedFileRegex,
 } from '../../shared/packageUtil';
 import { parseIdDict } from '../../shared/parse/idDict';
 import {
@@ -30,7 +30,7 @@ import type {
   ResolvedPackage,
 } from '../../types/packageState';
 import type Config from '../Config';
-import { verifyFilesByCount } from '../install';
+import { hasRequiredFiles } from '../install';
 import type { Installation } from '../installation';
 import { checkIntegrity } from '../integrity';
 import { resolvePath } from '../resolvePath';
@@ -264,7 +264,7 @@ export async function resolveInstallationStatus(
         installedFiles,
         manuallyInstalledFiles,
         ledgerPackages,
-        (files) => verifyFilesByCount(inst.path, files),
+        (files) => hasRequiredFiles(inst.path, files),
       );
       return { ...p, installationStatus, version };
     }),

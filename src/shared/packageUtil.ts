@@ -11,6 +11,7 @@ import {
   states,
   type InstallationStatus,
 } from './packageDisplay';
+import { isObsolete, isShared } from './packageFiles';
 
 // 旧 src/renderer/main/packageUtil.ts から electron 非依存の計算部分を移設
 
@@ -27,10 +28,6 @@ const typeForExtention = {
   '.scn': 'scene',
 };
 type aviutlExtention = keyof typeof typeForExtention;
-
-/** Names of the files that tell whether a package is installed. */
-export const installedFileRegex =
-  /^(?!exedit).*\.(auf|aui|auo|auc|aul|anm|obj|cam|tra|scn|lua)$/;
 
 /**
  * Detects package types from the extensions of the files.
@@ -106,7 +103,7 @@ export function getInstalledVersionOfPackage(
   let isInstalledPackage = false;
   let isManuallyInstalledPackage = false;
   for (const file of packageState.info.files) {
-    if (file.isInstallOnly) continue; // isInstallOnly is not used to determine installation status because the file is often shared by multiple packages.
+    if (isShared(file)) continue;
     if (installedFiles.includes(file.filename)) isInstalledPackage = true;
     if (manuallyInstalledFiles.includes(file.filename))
       isManuallyInstalledPackage = true;
@@ -121,7 +118,7 @@ export function getInstalledVersionOfPackage(
     installedPackages,
   )) {
     if (installedId === packageState.id) {
-      if (packageState.info.files.some((file) => file.isObsolete)) {
+      if (packageState.info.files.some(isObsolete)) {
         // There is no way to determine if a package that contains obsolete files is corrupt.
         installationStatus = states.installed;
         version = installedPackage.version;
