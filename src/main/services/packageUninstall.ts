@@ -69,14 +69,15 @@ export async function uninstallPackageFiles(
     return 'removeFailed';
   }
 
-  // 消している間に apm.json が書き戻されることがあるので、読みなおしてから書く
-  await (await inst.ledger()).removePackage(packageState.id);
-
   const result: UninstallPackageResult = filenames.some((name) =>
     existsSync(path.join(inst.path, name)),
   )
     ? 'filesRemain'
     : 'success';
+
+  // 消している間に apm.json が書き戻されることがあるので、読みなおしてから書く
+  await (await inst.ledger()).removePackage(packageState.id);
+
   // スクリプト由来のパッケージはローカル packages.json からも削除する
   // (旧 renderer 側 parseJson.removePackage の呼び出しと同一の挙動)
   if (result === 'success' && packageState.id.startsWith('script_')) {
