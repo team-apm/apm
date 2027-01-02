@@ -11,7 +11,7 @@ import {
   type VerifiedProgram,
 } from '../../shared/parse/coreFile';
 import type Config from '../Config';
-import { hasRequiredFiles, install } from '../install';
+import { hasRequiredFiles, installProgram } from '../install';
 import type { Installation } from '../installation';
 import { checkIntegrity } from '../integrity';
 import Ledger from '../Ledger';
@@ -238,7 +238,7 @@ export async function installCoreProgram(
     },
     install: async (archivePath) => {
       const unzippedPath = await unzip(archivePath);
-      await install(unzippedPath, inst.path, progInfo.files, true);
+      await installProgram(unzippedPath, inst.path, progInfo.files);
 
       const ledger = await inst.ledger();
       await ledger.setCore(program, version);

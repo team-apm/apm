@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { planUninstall } from './packageFiles';
+import { planInstall, planUninstall } from './packageFiles';
 
 type Package = Parameters<typeof planUninstall>[0];
 const pkg = (id: string, ...files: object[]) =>
@@ -84,5 +84,37 @@ describe('planUninstall', () => {
         { filename: 'script/dev/lib/a.lua' },
       ]).remove,
     ).toEqual(['a.ini', 'script/dev/lib/a.lua', 'a.auf', 'script/dev/a.anm']);
+  });
+});
+
+describe('planInstall', () => {
+  const plan = (files: object[]) =>
+    planInstall(files as Parameters<typeof planInstall>[0]);
+
+  it('アーカイブの直下か archivePath のフォルダから、filename に置く', () => {
+    expect(
+      plan([
+        { filename: 'plugins/a.auf' },
+        { filename: 'plugins/lib/', archivePath: 'x64' },
+      ]).copy,
+    ).toEqual([
+      { from: 'a.auf', to: 'plugins/a.auf', onlyIfAbsent: false },
+      { from: 'x64/lib', to: 'plugins/lib/', onlyIfAbsent: false },
+    ]);
+  });
+
+  it('isObsolete のファイルは置かずに消す', () => {
+    const { remove, copy } = plan([
+      { filename: 'a.auf' },
+      { filename: 'old.auf', isObsolete: true },
+    ]);
+    expect(remove).toEqual(['old.auf']);
+    expect(copy.map(({ to }) => to)).toEqual(['a.auf']);
+  });
+
+  it('isUninstallOnly のファイルは、無いときだけ置く', () => {
+    expect(plan([{ filename: 'a.ini', isUninstallOnly: true }]).copy).toEqual([
+      { from: 'a.ini', to: 'a.ini', onlyIfAbsent: true },
+    ]);
   });
 });
